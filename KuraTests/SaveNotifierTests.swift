@@ -36,3 +36,11 @@ struct SaveNotifierTests {
         #expect(request.content.attachments.count == 1)
     }
 }
+
+struct SaveNotifierTestGuardTests {
+    /// Tests run inside the real app; posting from them would spend Kura's one-time
+    /// notification permission prompt.
+    @Test func neverPostsDuringTests() {
+        #expect(SaveNotifier.isRunningTests)
+    }
+}

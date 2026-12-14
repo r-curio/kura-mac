@@ -21,14 +21,19 @@ final class ScreenCapture {
     }
 
     func takeScreenshot() {
-        guard !isCapturing else { return }
+        guard !isCapturing else {
+            Self.logger.notice("Screenshot ignored: a capture is already in progress")
+            return
+        }
 
         // Read before anything appears, so the source is the app the user was looking at.
         let frontmost = NSWorkspace.shared.frontmostApplication.map {
             FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
         }
 
-        switch ScreenRecordingPermission.nextStep() {
+        let step = ScreenRecordingPermission.nextStep()
+        Self.logger.notice("Screenshot requested; Screen Recording step: \(String(describing: step), privacy: .public)")
+        switch step {
         case .capture:
             selectAndCapture(source: frontmost)
         case .askSystem:
@@ -39,6 +44,7 @@ final class ScreenCapture {
             isCapturing = true
             Task {
                 let canCapture = await ScreenRecordingPermission.canCaptureNow()
+                Self.logger.notice("Screen Recording preflight was off; ScreenCaptureKit can capture: \(canCapture, privacy: .public)")
                 isCapturing = false
                 if canCapture {
                     selectAndCapture(source: frontmost)
@@ -56,7 +62,10 @@ final class ScreenCapture {
         isCapturing = true
         Task {
             defer { isCapturing = false }
-            guard let region = await overlay.selectRegion() else { return }
+            guard let region = await overlay.selectRegion() else {
+                Self.logger.notice("Screenshot cancelled: no region selected")
+                return
+            }
             await captureAndSave(region, source: source)
         }
     }
