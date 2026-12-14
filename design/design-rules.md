@@ -1,0 +1,24 @@
+# Kura design rules
+
+The interface should explain itself. If a screen needs a caption to be understood, fix the screen, not the caption.
+
+Tokens live in the Paper file "Kura · Design exploration". Use them for every value. Don't type raw hex codes or pixel sizes.
+
+## Agreed rules
+
+1. **No separator characters.** No `·`, `•`, `|`, `/` or `—` joining bits of text, as in "Inbox · 12 waiting" or "Quote · Safari". If two pieces of information belong together, use layout: put them on separate lines, in separate columns, or apart with spacing.
+2. **No eyebrows.** No small label above a heading or section that announces what follows ("INBOX", "CURATOR'S NOTE", "NEW"). The heading or the content says it.
+3. **No explanatory subtext.** No helper lines under titles, buttons, cards or settings that describe what the thing does. If a control needs explaining, rename it, change its icon or redesign it.
+4. **Show only metadata that changes what you do next.** A quote card doesn't need to say "Quote". A screenshot card doesn't need to say "Screenshot". Show the source or date only where it helps you find or act on the item, such as in the detail view.
+
+12. **No full stops on interface text.** Headlines, empty states, buttons, labels and titles end without a ".", as in "All sorted" or "Nothing here yet". Saved content (quotes, notes, recognised text) keeps its own punctuation. Question marks stay where the text really asks something.
+
+## Proposed rules (follow these unless the user says otherwise)
+
+5. **No all-caps tracked labels.** Use sentence case everywhere. Label text uses the sans font at normal tracking.
+6. **One accent, one job.** `--color-accent` (amber) means only "unread / unsorted". It's a small dot, never text and never a large fill.
+7. **The display font only for big moments.** `--font-display` (Zen Old Mincho) is for headlines, empty states and onboarding. All interface text uses `--font-sans` (Inter).
+8. **Grey second line only on display headlines.** `--color-text-subtle` is for the second line of a big headline. Small text uses `--color-text` or `--color-text-muted`, so it stays readable.
+9. **Content first.** Saved items carry the colour and personality. The interface around them stays neutral: white, surface grey, hairline borders, no shadows. The one exception: windows that float over other apps (the quick-note panel, the save toast) keep the standard macOS window shadow, so they read as above the app beneath. They get no border.
+10. **Prefer fewer elements.** When choosing between adding something and removing something, remove it.
+11. **One shape per job.** Anything you can click (buttons, search, sidebar rows, tag chips, pickers, icon buttons) uses `--radius-sm`. Containers (cards, sheets, the selection bar, saved images, text boxes, app icons) use `--radius-md`. Only status marks (the unread dot, selection checks, the Claude badge) are fully round. Controls come in two heights: regular (36px: `--spacing-2` × `--spacing-4` padding, `--text-sm`) and small (28px: `--spacing-1` × `--spacing-3`). Buttons have a 1px `--color-border-strong` outline, tag values have a `--color-surface` fill, and a dark `--color-text` fill is kept for the one primary action on screen.
