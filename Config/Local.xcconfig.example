@@ -2,6 +2,9 @@
 // builds with a real certificate. macOS then recognises Kura across rebuilds, so the
 // Screen Recording and notification permissions you grant stay granted.
 //
-// Use any code-signing identity in your keychain for the team in project.yml
-// (`security find-identity -v -p codesigning` lists them). Run `xcodegen generate` after.
-CODE_SIGN_IDENTITY[config=Debug] = Developer ID Application
+// Use a code-signing identity from your keychain (`security find-identity -v -p codesigning`
+// lists them). Only Debug builds read this file.
+CODE_SIGN_IDENTITY = Developer ID Application
+
+// If your certificate belongs to a different team than the one in project.yml, set yours too:
+// DEVELOPMENT_TEAM = YOURTEAMID

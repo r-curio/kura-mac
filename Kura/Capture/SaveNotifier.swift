@@ -49,12 +49,13 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         Task {
             guard await isAllowed() else {
                 if let attachmentURL { try? FileManager.default.removeItem(at: attachmentURL) }
-                Self.logger.notice("Notifications are off for Kura; not confirming \(note.title, privacy: .public)")
+                Self.logger.notice("Notifications are off for Kura; skipped a save confirmation")
                 return
             }
             do {
                 try await center.add(Self.request(for: note, attachmentURL: attachmentURL))
             } catch {
+                if let attachmentURL { try? FileManager.default.removeItem(at: attachmentURL) }
                 Self.logger.error("Could not post a notification: \(error)")
             }
         }
