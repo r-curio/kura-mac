@@ -1,0 +1,155 @@
+# Library format on disk
+
+Kura keeps everything in one library folder made of plain files, so the folder can
+sync through iCloud Drive (#5), be backed up, and still make sense in Finder.
+
+The code lives in `Kura/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
+on-disk wrapper and migrations), `LibraryStore.swift` (create, read, update and
+delete) and `Thumbnailer.swift`.
+
+## Where the library lives
+
+`LibraryStore` takes the library root as a URL. For now the app uses
+`~/Library/Application Support/Kura/Library` (`LibraryStore.defaultRootURL()`).
+iCloud Drive will pass a different root; nothing else changes.
+
+## Folder layout
+
+```
+Library/
+├── Items/
+│   ├── 6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B/
+│   │   ├── original.png      the saved file, written once
+│   │   ├── thumbnail.jpg     made from the original
+│   │   └── item.json         the sidecar
+│   └── 0B9E…/
+│       └── item.json         a note, quote or link can have no original
+└── Spaces/
+    ├── 3C4D….json            one file per Space
+    └── 9A8B….json
+```
+
+- **One folder per item**, named by the item's UUID.
+- **`original.<ext>`** is a copy of what was captured. The extension is kept and
+  lower-cased. It is written once when the item is created and never changed.
+  Notes and quotes keep their words in the sidecar and have no original. A link
+  may have none either.
+- **`thumbnail.jpg`** is made for images, screenshots, GIFs (first frame) and videos
+  (first frame). Its longest side is at most 800 px. Transparent pixels are drawn
+  onto white. If a thumbnail can't be made, the item is still saved without one.
+- **`item.json`** holds everything else about the item. It is the only file in the
+  folder that changes after creation.
+- **`Spaces/<uuid>.json`** holds one Space's name and dates.
+
+### Rules that make sync safe
+
+1. **Every edit writes one small file.** Renaming, tagging, sorting out of the
+   Inbox or adding to a Space rewrites only that item's `item.json`. Renaming a
+   Space rewrites only that Space's file. Two Macs editing different items or
+   different Spaces never write the same file.
+2. **Space membership lives in the item**, in `spaceIDs`, not in a list inside the
+   Space. Adding 50 items to a Space writes 50 separate sidecars and never touches
+   the Space file.
+3. **Deleting a Space removes only its file.** Items keep the old id in `spaceIDs`,
+   and readers ignore ids that have no Space file. Cleaning every member's sidecar
+   would write many files at once, and on a Mac where the Space file hasn't synced
+   yet it would wrongly drop the item from the Space.
+4. **The sidecar is written last.** A folder with no `item.json` is an unfinished
+   save, or one still syncing, and is skipped. A sidecar that can't be read is
+   skipped and logged, so one bad file never hides the whole library.
+5. **Writes are atomic** (write to a temporary file, then rename).
+6. **Deleting an item removes its whole folder.**
+
+## Sidecar schema
+
+Sidecars are UTF-8 JSON with sorted keys. Dates are ISO 8601 in UTC, to the second.
+Every file has a top-level `schemaVersion`.
+
+### `Items/<uuid>/item.json` (schema version 1)
+
+```json
+{
+  "ai" : {
+    "imageLabels" : ["poster", "orange"],
+    "ocrText" : "SUMMER SALE",
+    "processedAt" : "2025-12-06T05:48:20Z",
+    "suggestedSpaceID" : "3C4D5E6F-1A2B-4C3D-8E9F-0A1B2C3D4E5F"
+  },
+  "createdAt" : "2025-12-06T05:46:40Z",
+  "id" : "6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B",
+  "inInbox" : true,
+  "modifiedAt" : "2025-12-06T05:46:40Z",
+  "originalFilename" : "original.png",
+  "palette" : ["#F2A03D", "#1E1E1E"],
+  "schemaVersion" : 1,
+  "source" : {
+    "appName" : "Safari",
+    "bundleID" : "com.apple.Safari",
+    "url" : "https://example.com/poster"
+  },
+  "spaceIDs" : [],
+  "tags" : ["poster", "gradient"],
+  "title" : "Warm gradient poster",
+  "type" : "image"
+}
+```
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `schemaVersion` | integer | Version of this file's shape. See Migrations. |
+| `id` | UUID string | Same as the folder name. |
+| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `link`, `quote`, `note`. |
+| `title` | string | Written by AI, editable by hand. Can be empty. |
+| `text` | string, optional | The words of a quote or note. |
+| `tags` | array of strings | Added by AI, editable by hand. |
+| `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
+| `inInbox` | boolean | `true` until the item is sorted. |
+| `palette` | array of strings | `#RRGGBB`, most dominant first. |
+| `source.appName` | string, optional | App it was captured from. |
+| `source.bundleID` | string, optional | That app's bundle id. |
+| `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. |
+| `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
+| `createdAt` | date | When it was saved. Never changes. |
+| `modifiedAt` | date | When the sidecar was last saved. |
+| `ai.suggestedSpaceID` | UUID string, optional | Space suggested in the Inbox. |
+| `ai.imageLabels` | array of strings | Labels found in the picture, for search. |
+| `ai.ocrText` | string, optional | Text found in the picture, for search. |
+| `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
+
+Optional fields are left out when empty. Search embeddings are not stored here:
+they belong to the search index (#4), which can be rebuilt from the library.
+
+### `Spaces/<uuid>.json` (schema version 1)
+
+```json
+{
+  "createdAt" : "2025-12-06T05:46:40Z",
+  "id" : "3C4D5E6F-1A2B-4C3D-8E9F-0A1B2C3D4E5F",
+  "modifiedAt" : "2025-12-06T05:46:40Z",
+  "name" : "Brand refresh",
+  "schemaVersion" : 1
+}
+```
+
+Spaces are listed by name.
+
+## Migrations
+
+Item sidecars and Space files each have their own `SchemaMigrator` with a
+`currentVersion` and a list of steps. When a file is read:
+
+- **Same version:** decoded as is.
+- **Older version:** each step runs in turn on the raw JSON (`steps[1]` turns
+  version 1 into version 2, and so on), then it is decoded. Steps work on the JSON
+  object, not on Swift types, so old steps keep working as the types change.
+- **Newer version** (written by a newer Kura on another Mac): reading fails with
+  `newerSchemaVersion`, so an older app never rewrites data it doesn't understand.
+- **No version, or a missing step:** reading fails.
+
+Reading never writes. A migrated file is saved at the new version the next time
+the item or Space is edited, so opening the library on a new version of Kura
+doesn't rewrite every file at once.
+
+To change the schema: bump `currentVersion` in `SchemaMigrator.items` (or
+`.spaces`), add a step keyed by the old version, update the Swift type, add a
+test, and update this document.

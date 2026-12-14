@@ -1,0 +1,126 @@
+import Foundation
+
+/// What kind of thing an item is. Stored as its raw value in the sidecar.
+enum ItemType: String, Codable, CaseIterable, Sendable {
+    case image
+    case screenshot
+    case gif
+    case video
+    case link
+    case quote
+    case note
+}
+
+/// Where an item was captured from.
+struct ItemSource: Codable, Hashable, Sendable {
+    /// Display name of the app it came from, e.g. "Safari".
+    var appName: String?
+    /// Bundle identifier of that app, e.g. "com.apple.Safari".
+    var bundleID: String?
+    /// The page or file it came from. For a link item, this is the link.
+    var url: URL?
+
+    init(appName: String? = nil, bundleID: String? = nil, url: URL? = nil) {
+        self.appName = appName
+        self.bundleID = bundleID
+        self.url = url
+    }
+}
+
+/// What on-device (or bring-your-own-key) AI learned about an item.
+///
+/// AI writes titles and tags straight into `Item.title` and `Item.tags`, where the
+/// user can edit them. This holds the rest: things shown as suggestions or used by search.
+struct ItemAI: Codable, Hashable, Sendable {
+    /// The Space AI suggests in the Inbox. Confirmed by adding it to `Item.spaceIDs`.
+    var suggestedSpaceID: UUID?
+    /// Labels found in the picture, used by search.
+    var imageLabels: [String]
+    /// Text found inside the picture (OCR), used by search.
+    var ocrText: String?
+    /// When AI last processed the item. `nil` means it is still waiting to be processed.
+    var processedAt: Date?
+
+    init(suggestedSpaceID: UUID? = nil, imageLabels: [String] = [], ocrText: String? = nil, processedAt: Date? = nil) {
+        self.suggestedSpaceID = suggestedSpaceID
+        self.imageLabels = imageLabels
+        self.ocrText = ocrText
+        self.processedAt = processedAt
+    }
+}
+
+/// One saved thing in the library. On disk it is `Items/<id>/item.json`; see `docs/library-format.md`.
+struct Item: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var type: ItemType
+    var title: String
+    /// The words of a quote or note. `nil` for other types.
+    var text: String?
+    var tags: [String]
+    /// The Spaces this item is in. Membership lives here, not in the Space,
+    /// so editing one item never writes a file another item shares.
+    var spaceIDs: [UUID]
+    /// True until the item is sorted out of the Inbox.
+    var inInbox: Bool
+    /// Main colours as `#RRGGBB` hex strings, most dominant first.
+    var palette: [String]
+    var source: ItemSource
+    /// File name of the original inside the item's folder, e.g. `original.png`.
+    /// Set by `LibraryStore` when the item is created and never changed after.
+    var originalFilename: String?
+    var createdAt: Date
+    var modifiedAt: Date
+    var ai: ItemAI
+
+    init(
+        id: UUID = UUID(),
+        type: ItemType,
+        title: String = "",
+        text: String? = nil,
+        tags: [String] = [],
+        spaceIDs: [UUID] = [],
+        inInbox: Bool = true,
+        palette: [String] = [],
+        source: ItemSource = ItemSource(),
+        createdAt: Date = .now,
+        modifiedAt: Date? = nil,
+        ai: ItemAI = ItemAI()
+    ) {
+        self.id = id
+        self.type = type
+        self.title = title
+        self.text = text
+        self.tags = tags
+        self.spaceIDs = spaceIDs
+        self.inInbox = inInbox
+        self.palette = palette
+        self.source = source
+        self.originalFilename = nil
+        self.createdAt = createdAt.wholeSeconds
+        self.modifiedAt = (modifiedAt ?? createdAt).wholeSeconds
+        self.ai = ai
+    }
+}
+
+/// A project or mood board. On disk it is `Spaces/<id>.json`, one file per Space.
+struct Space: Codable, Hashable, Identifiable, Sendable {
+    var id: UUID
+    var name: String
+    var createdAt: Date
+    var modifiedAt: Date
+
+    init(id: UUID = UUID(), name: String, createdAt: Date = .now, modifiedAt: Date? = nil) {
+        self.id = id
+        self.name = name
+        self.createdAt = createdAt.wholeSeconds
+        self.modifiedAt = (modifiedAt ?? createdAt).wholeSeconds
+    }
+}
+
+extension Date {
+    /// Sidecars store dates as ISO 8601 to the second, so dates are kept to whole
+    /// seconds in memory too. That way a value read back equals the value written.
+    var wholeSeconds: Date {
+        Date(timeIntervalSince1970: timeIntervalSince1970.rounded(.down))
+    }
+}
