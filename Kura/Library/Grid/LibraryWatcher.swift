@@ -68,13 +68,18 @@ final class LibraryWatcher: @unchecked Sendable {
         self.stream = stream
     }
 
+    /// Stops watching. Once this returns, `onChange` won't be called again.
     func stop() {
         lock.lock()
         defer { lock.unlock() }
         guard let stream else { return }
-        FSEventStreamStop(stream)
-        FSEventStreamInvalidate(stream)
-        FSEventStreamRelease(stream)
+        // Callbacks run on `queue`, so stopping there means none is halfway through
+        // when the stream (and possibly the watcher) goes away.
+        queue.sync {
+            FSEventStreamStop(stream)
+            FSEventStreamInvalidate(stream)
+            FSEventStreamRelease(stream)
+        }
         self.stream = nil
     }
 

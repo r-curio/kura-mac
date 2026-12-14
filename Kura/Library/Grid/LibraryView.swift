@@ -105,14 +105,13 @@ private struct MasonryGrid: View {
         let heights = items.map {
             CardSizing.estimatedHeight(of: CardContent(item: $0, aspectRatio: pictures[$0.id]?.aspectRatio), width: layout.columnWidth)
         }
-        let columns = layout.columns(forHeights: heights)
+        let columns = layout.columns(forHeights: heights).map { $0.map { items[$0] } }
         HStack(alignment: .top, spacing: layout.spacing) {
             ForEach(columns.indices, id: \.self) { column in
                 LazyVStack(spacing: layout.spacing) {
-                    ForEach(columns[column], id: \.self) { index in
-                        let item = items[index]
+                    // Keyed by item, so a new save only adds its own card.
+                    ForEach(columns[column]) { item in
                         ItemCard(item: item, picture: pictures[item.id], width: layout.columnWidth)
-                            .id(item.id)
                     }
                 }
                 .frame(width: layout.columnWidth)

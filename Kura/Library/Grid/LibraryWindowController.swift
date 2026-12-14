@@ -98,9 +98,13 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         if count > 0 {
             let root = FileManager.default.temporaryDirectory
                 .appending(path: "KuraFixtures-\(count)", directoryHint: .isDirectory)
-            if !FileManager.default.fileExists(atPath: root.path) {
+            // The marker is written last, so a run that was cut short is generated again.
+            let finished = root.appending(path: ".fixtures-complete", directoryHint: .notDirectory)
+            if !FileManager.default.fileExists(atPath: finished.path) {
                 try await Task.detached {
+                    try? FileManager.default.removeItem(at: root)
                     try LibraryFixtures.generate(count: count, in: LibraryStore(rootURL: root))
+                    try Data().write(to: finished)
                 }.value
             }
             return root

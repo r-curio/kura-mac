@@ -195,6 +195,13 @@ final class LibraryModelTests {
         #expect(model.loadCount == 2)
     }
 
+    @Test func anUnreadableLibraryDoesNotLookEmpty() async {
+        struct Unreadable: Error {}
+        let model = LibraryModel { _ in throw Unreadable() }
+        await model.reload()
+        #expect(!model.hasLoaded)
+    }
+
     @Test func aDeletedSpaceFallsBackToAll() async throws {
         let space = try store.createSpace(named: "Ideas")
         let model = LibraryModel(store: store)

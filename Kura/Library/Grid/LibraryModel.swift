@@ -126,10 +126,11 @@ final class LibraryModel {
                     snapshot = next
                     keepSectionValid()
                 }
+                // Only after a successful read, so an unreadable library never looks empty.
+                hasLoaded = true
             } catch {
                 Self.logger.error("Could not read the library: \(error)")
             }
-            hasLoaded = true
         } while needsAnotherLoad
     }
 
