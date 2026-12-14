@@ -116,7 +116,7 @@ Every file has a top-level `schemaVersion`.
 | `ai.ocrText` | string, optional | Text found in the picture, for search. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
 
-Optional fields are left out when empty. Search embeddings are not stored here:
+Optional fields are left out when they have no value. Search embeddings are not stored here:
 they belong to the search index (#4), which can be rebuilt from the library.
 
 ### `Spaces/<uuid>.json` (schema version 1)

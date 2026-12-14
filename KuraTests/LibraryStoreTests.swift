@@ -164,6 +164,31 @@ final class LibraryStoreTests {
         #expect(try store.allItems().map(\.id) == [newer.id, older.id])
     }
 
+    @Test func returnedItemEqualsWhatReadsBackEvenWithFractionalDates() async throws {
+        var item = sampleItem()
+        item.createdAt = Date(timeIntervalSince1970: 1_765_000_000.75)
+        item.ai.processedAt = Date(timeIntervalSince1970: 1_765_000_050.4)
+        let created = try await store.create(item)
+        #expect(try store.item(id: item.id) == created)
+
+        var edited = created
+        edited.ai.processedAt = Date(timeIntervalSince1970: 1_765_000_099.9)
+        let updated = try store.update(edited, now: Date(timeIntervalSince1970: 1_766_000_000.5))
+        #expect(try store.item(id: item.id) == updated)
+    }
+
+    @Test func sidecarInTheWrongFolderIsRejected() async throws {
+        let item = try await store.create(sampleItem())
+        let otherID = UUID()
+        try FileManager.default.createDirectory(at: store.folderURL(for: otherID), withIntermediateDirectories: true)
+        try FileManager.default.copyItem(at: store.sidecarURL(for: item.id), to: store.sidecarURL(for: otherID))
+
+        #expect(throws: LibraryError.idMismatch(folder: otherID, sidecar: item.id)) {
+            try store.item(id: otherID)
+        }
+        #expect(try store.allItems().map(\.id) == [item.id])
+    }
+
     // MARK: - Spaces CRUD
 
     @Test func spacesCRUD() throws {
@@ -228,6 +253,12 @@ final class LibraryStoreTests {
         let item = try await store.create(Item(type: .note), original: text)
         #expect(item.originalFilename == "original.txt")
         #expect(!FileManager.default.fileExists(atPath: store.thumbnailURL(for: item.id).path))
+    }
+
+    @Test func audioFilesAreNotThumbnailed() {
+        #expect(!Thumbnailer.canMakeThumbnail(from: URL(filePath: "/tmp/song.mp3")))
+        #expect(Thumbnailer.canMakeThumbnail(from: URL(filePath: "/tmp/clip.mov")))
+        #expect(Thumbnailer.canMakeThumbnail(from: URL(filePath: "/tmp/clip.mp4")))
     }
 
     // MARK: - Schema migration

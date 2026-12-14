@@ -89,4 +89,6 @@ enum LibraryError: Error, Equatable {
     case missingSchemaVersion
     case newerSchemaVersion(found: Int, supported: Int)
     case missingMigration(from: Int)
+    /// The id inside a sidecar doesn't match the file or folder it is stored under.
+    case idMismatch(folder: UUID, sidecar: UUID)
 }

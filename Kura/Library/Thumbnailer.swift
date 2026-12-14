@@ -18,7 +18,7 @@ enum Thumbnailer {
     /// Whether a thumbnail can be made from the file at `url`, judged by its extension.
     static func canMakeThumbnail(from url: URL) -> Bool {
         guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
-        return type.conforms(to: .image) || type.conforms(to: .audiovisualContent)
+        return type.conforms(to: .image) || type.conforms(to: .movie)
     }
 
     static func makeThumbnail(from source: URL, to destination: URL, maxPixelSize: Int = maxPixelSize) async throws {
@@ -28,7 +28,7 @@ enum Thumbnailer {
         let image: CGImage
         if type.conforms(to: .image) {
             image = try imageThumbnail(from: source, maxPixelSize: maxPixelSize)
-        } else if type.conforms(to: .audiovisualContent) {
+        } else if type.conforms(to: .movie) {
             image = try await videoThumbnail(from: source, maxPixelSize: maxPixelSize)
         } else {
             throw ThumbnailError.unsupportedType

@@ -94,8 +94,7 @@ struct LibraryStore: Sendable {
                     }
                 }
             }
-            try write(item)
-            return item
+            return try write(item)
         } catch {
             try? fileManager.removeItem(at: folder)
             throw error
@@ -107,7 +106,9 @@ struct LibraryStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.itemNotFound(id)
         }
-        return try read(ItemSidecar.self, from: url, migrator: itemMigrator).value
+        let item = try read(ItemSidecar.self, from: url, migrator: itemMigrator).value
+        guard item.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: item.id) }
+        return item
     }
 
     /// Every finished item, newest first. An item whose sidecar can't be read is
@@ -138,9 +139,8 @@ struct LibraryStore: Sendable {
         var updated = item
         updated.originalFilename = existing.originalFilename
         updated.createdAt = existing.createdAt
-        updated.modifiedAt = now.wholeSeconds
-        try write(updated)
-        return updated
+        updated.modifiedAt = now
+        return try write(updated)
     }
 
     /// Removes the item's folder: original, thumbnail and sidecar.
@@ -156,9 +156,7 @@ struct LibraryStore: Sendable {
 
     @discardableResult
     func createSpace(named name: String, now: Date = .now) throws -> Space {
-        let space = Space(name: name, createdAt: now)
-        try write(space)
-        return space
+        return try write(Space(name: name, createdAt: now))
     }
 
     func space(id: UUID) throws -> Space {
@@ -166,7 +164,9 @@ struct LibraryStore: Sendable {
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.spaceNotFound(id)
         }
-        return try read(SpaceSidecar.self, from: url, migrator: spaceMigrator).value
+        let space = try read(SpaceSidecar.self, from: url, migrator: spaceMigrator).value
+        guard space.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: space.id) }
+        return space
     }
 
     /// Every Space, by name.
@@ -192,9 +192,8 @@ struct LibraryStore: Sendable {
         let existing = try self.space(id: space.id)
         var updated = space
         updated.createdAt = existing.createdAt
-        updated.modifiedAt = now.wholeSeconds
-        try write(updated)
-        return updated
+        updated.modifiedAt = now
+        return try write(updated)
     }
 
     /// Removes the Space's file. Items keep the old id in `spaceIDs` and readers
@@ -211,16 +210,28 @@ struct LibraryStore: Sendable {
 
     // MARK: - Files
 
-    private func write(_ item: Item) throws {
+    /// Writes the sidecar and returns the item exactly as it will read back.
+    @discardableResult
+    private func write(_ item: Item) throws -> Item {
+        var item = item
+        item.createdAt = item.createdAt.wholeSeconds
+        item.modifiedAt = item.modifiedAt.wholeSeconds
+        item.ai.processedAt = item.ai.processedAt?.wholeSeconds
         try FileManager.default.createDirectory(at: folderURL(for: item.id), withIntermediateDirectories: true)
         let data = try Self.encoder.encode(ItemSidecar(schemaVersion: itemMigrator.currentVersion, value: item))
         try data.write(to: sidecarURL(for: item.id), options: .atomic)
+        return item
     }
 
-    private func write(_ space: Space) throws {
+    @discardableResult
+    private func write(_ space: Space) throws -> Space {
+        var space = space
+        space.createdAt = space.createdAt.wholeSeconds
+        space.modifiedAt = space.modifiedAt.wholeSeconds
         try FileManager.default.createDirectory(at: spacesURL, withIntermediateDirectories: true)
         let data = try Self.encoder.encode(SpaceSidecar(schemaVersion: spaceMigrator.currentVersion, value: space))
         try data.write(to: spaceURL(for: space.id), options: .atomic)
+        return space
     }
 
     private func read<T: Decodable>(_ type: T.Type, from url: URL, migrator: SchemaMigrator) throws -> T {
