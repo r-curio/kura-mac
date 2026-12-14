@@ -23,6 +23,8 @@ struct KuraSidebarRow: View {
     var count: Int?
     var showsUnreadDot = false
     var isSelected = false
+    /// Something is being dragged over the row and will be saved into it when dropped.
+    var isDropTarget = false
     var emphasis: Emphasis = .medium
     var size: KuraControlSize = .regular
 
@@ -58,7 +60,7 @@ struct KuraSidebarRow: View {
         }
         .padding(.horizontal, KuraSpacing.s3)
         .frame(height: size.height)
-        .background(shape.fill(isSelected ? KuraColor.bg : (isHovered ? KuraColor.border : .clear)))
+        .background(shape.fill(isSelected ? KuraColor.bg : (isHovered || isDropTarget ? KuraColor.border : .clear)))
         .overlay {
             if isSelected {
                 shape.strokeBorder(KuraColor.border, lineWidth: KuraStroke.hairline)

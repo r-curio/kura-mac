@@ -65,7 +65,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
         window.minSize = NSSize(width: LibraryMetrics.sidebarWidth + KuraContainer.sm, height: KuraContainer.sm)
-        window.contentViewController = NSHostingController(rootView: LibraryView(model: model))
+        window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState())
         window.setFrameAutosaveName("KuraLibrary")
         if !window.setFrameUsingName("KuraLibrary") {
             window.center()

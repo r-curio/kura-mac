@@ -3,10 +3,11 @@ import SwiftUI
 /// The main library window: the sidebar on the left, the grid of the chosen place on the right.
 struct LibraryView: View {
     @Bindable var model: LibraryModel
+    var dropState = LibraryDropState()
 
     var body: some View {
         HStack(spacing: .zero) {
-            LibrarySidebar(model: model)
+            LibrarySidebar(model: model, dropState: dropState)
                 .frame(width: LibraryMetrics.sidebarWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background(KuraColor.surface.ignoresSafeArea())
@@ -21,6 +22,7 @@ struct LibraryView: View {
 
 private struct LibrarySidebar: View {
     @Bindable var model: LibraryModel
+    let dropState: LibraryDropState
 
     var body: some View {
         ScrollView {
@@ -32,7 +34,12 @@ private struct LibrarySidebar: View {
                 if !model.spaces.isEmpty {
                     VStack(alignment: .leading, spacing: KuraSpacing.s1) {
                         ForEach(model.spaces) { space in
-                            row(.space(space.id), leading: .symbol("folder"))
+                            row(.space(space.id), leading: .symbol("folder"), isDropTarget: dropState.targetedSpace == space.id)
+                                // Reported so a drop on the row lands in this Space.
+                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                                    dropState.spaceRowFrames[space.id] = frame
+                                }
+                                .onDisappear { dropState.spaceRowFrames[space.id] = nil }
                         }
                     }
                 }
@@ -43,7 +50,7 @@ private struct LibrarySidebar: View {
         .scrollIndicators(.never)
     }
 
-    private func row(_ section: LibrarySection, leading: KuraSidebarRow.Leading, count: Int = 0) -> some View {
+    private func row(_ section: LibrarySection, leading: KuraSidebarRow.Leading, count: Int = 0, isDropTarget: Bool = false) -> some View {
         Button {
             model.section = section
         } label: {
@@ -52,7 +59,8 @@ private struct LibrarySidebar: View {
                 leading: leading,
                 count: count > 0 ? count : nil,
                 showsUnreadDot: count > 0,
-                isSelected: model.section == section
+                isSelected: model.section == section,
+                isDropTarget: isDropTarget
             )
         }
         .buttonStyle(.plain)
