@@ -1,16 +1,16 @@
 # Library format on disk
 
-Kura keeps everything in one library folder made of plain files, so the folder can
+Nen keeps everything in one library folder made of plain files, so the folder can
 sync through iCloud Drive (#5), be backed up, and still make sense in Finder.
 
-The code lives in `Kura/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
+The code lives in `Nen/Library/`: `Item.swift` (the models), `Sidecar.swift` (the
 on-disk wrapper and migrations), `LibraryStore.swift` (create, read, update and
 delete) and `Thumbnailer.swift`.
 
 ## Where the library lives
 
 `LibraryStore` takes the library root as a URL. For now the app uses
-`~/Library/Application Support/Kura/Library` (`LibraryStore.defaultRootURL()`).
+`~/Library/Application Support/Nen/Library` (`LibraryStore.defaultRootURL()`).
 iCloud Drive will pass a different root; nothing else changes.
 
 ## Folder layout
@@ -142,12 +142,12 @@ Item sidecars and Space files each have their own `SchemaMigrator` with a
 - **Older version:** each step runs in turn on the raw JSON (`steps[1]` turns
   version 1 into version 2, and so on), then it is decoded. Steps work on the JSON
   object, not on Swift types, so old steps keep working as the types change.
-- **Newer version** (written by a newer Kura on another Mac): reading fails with
+- **Newer version** (written by a newer Nen on another Mac): reading fails with
   `newerSchemaVersion`, so an older app never rewrites data it doesn't understand.
 - **No version, or a missing step:** reading fails.
 
 Reading never writes. A migrated file is saved at the new version the next time
-the item or Space is edited, so opening the library on a new version of Kura
+the item or Space is edited, so opening the library on a new version of Nen
 doesn't rewrite every file at once.
 
 To change the schema: bump `currentVersion` in `SchemaMigrator.items` (or

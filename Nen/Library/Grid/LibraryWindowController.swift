@@ -1,0 +1,115 @@
+import AppKit
+import os
+import SwiftUI
+
+/// Opens the library window for the "Open library" menu item and shortcut, and keeps
+/// the grid current by watching the library folder while the window is open.
+@MainActor
+final class LibraryWindowController: NSObject, NSWindowDelegate {
+    static let shared = LibraryWindowController()
+
+    private var window: NSWindow?
+    private var model: LibraryModel?
+    private var watcher: LibraryWatcher?
+    /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
+    private var opening: Task<Void, Error>?
+
+    private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
+
+    /// Hooks the window up to `AppAction.openLibrary`. Called once when the app launches.
+    static func registerHandler() {
+        AppActions.shared.setHandler(for: .openLibrary) {
+            Task { await shared.show() }
+        }
+        #if DEBUG
+        // `-NenOpenLibraryAtLaunch YES` opens the window straight away, for trying the grid.
+        if UserDefaults.standard.bool(forKey: "NenOpenLibraryAtLaunch") {
+            Task { await shared.show() }
+        }
+        #endif
+    }
+
+    func show() async {
+        if window == nil {
+            let opening = self.opening ?? Task { try await makeWindow() }
+            self.opening = opening
+            defer { self.opening = nil }
+            do {
+                try await opening.value
+            } catch {
+                Self.logger.error("Could not open the library: \(error)")
+                return
+            }
+        }
+        // Nen is a menu bar app with no Dock icon, so it has to bring itself forward.
+        NSApp.activate()
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    private func makeWindow() async throws {
+        let store = LibraryStore(rootURL: try await Self.libraryRootURL())
+        let model = LibraryModel(store: store)
+        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model] in
+            Task { @MainActor in await model?.reload() }
+        }
+        try watcher.start()
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: NenContainer.lg + LibraryMetrics.sidebarWidth, height: NenContainer.md),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered,
+            defer: false
+        )
+        window.title = String(localized: "Nen")
+        window.titleVisibility = .hidden
+        window.titlebarAppearsTransparent = true
+        window.isReleasedWhenClosed = false
+        window.minSize = NSSize(width: LibraryMetrics.sidebarWidth + NenContainer.sm, height: NenContainer.sm)
+        window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState())
+        window.setFrameAutosaveName("NenLibrary")
+        if !window.setFrameUsingName("NenLibrary") {
+            window.center()
+        }
+        window.delegate = self
+
+        self.window = window
+        self.model = model
+        self.watcher = watcher
+        await model.reload()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        // Nothing to keep current while the window is closed; the next open reads afresh.
+        watcher?.stop()
+        watcher = nil
+        model = nil
+        window = nil
+    }
+
+    /// The library folder. Debug builds can point it elsewhere with `-NenLibraryPath <folder>`,
+    /// or fill a throwaway library with `-NenFixtureItems <count>` to try a large grid.
+    private static func libraryRootURL() async throws -> URL {
+        #if DEBUG
+        let defaults = UserDefaults.standard
+        if let path = defaults.string(forKey: "NenLibraryPath") {
+            return URL(filePath: path, directoryHint: .isDirectory)
+        }
+        let count = defaults.integer(forKey: "NenFixtureItems")
+        if count > 0 {
+            let root = FileManager.default.temporaryDirectory
+                .appending(path: "NenFixtures-\(count)", directoryHint: .isDirectory)
+            // The marker is written last, so a run that was cut short is generated again.
+            let finished = root.appending(path: ".fixtures-complete", directoryHint: .notDirectory)
+            if !FileManager.default.fileExists(atPath: finished.path) {
+                try await Task.detached {
+                    try? FileManager.default.removeItem(at: root)
+                    try LibraryFixtures.generate(count: count, in: LibraryStore(rootURL: root))
+                    try Data().write(to: finished)
+                }.value
+            }
+            return root
+        }
+        #endif
+        return try LibraryStore.defaultRootURL()
+    }
+}

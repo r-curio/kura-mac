@@ -24,20 +24,20 @@ Eagle is a reference library for visual creatives: designers, illustrators, game
 
 ## The key finding
 
-**BYOK AI and MCP no longer set Kura apart from Eagle.** Eagle shipped both in March 2026, including local models. Resurf also has MCP. If Kura's pitch leans on "bring your own AI" or "works with your agents", Eagle users will shrug. Keep both features, but don't lead with them.
+**BYOK AI and MCP no longer set Nen apart from Eagle.** Eagle shipped both in March 2026, including local models. Resurf also has MCP. If Nen's pitch leans on "bring your own AI" or "works with your agents", Eagle users will shrug. Keep both features, but don't lead with them.
 
-## Where Kura can win
+## Where Nen can win
 
 Don't try to be a smaller Eagle. Be the thing Eagle isn't: **capture in a second, everything in one place, calm to come back to.**
 
-1. **Capture is the product.** Eagle starts in a browser extension and asks you to file things as you save them. Kura lives in the menu bar: one shortcut from any app, and the item lands in the Inbox with no decisions. Win on how few seconds and how few choices a save takes.
+1. **Capture is the product.** Eagle starts in a browser extension and asks you to file things as you save them. Nen lives in the menu bar: one shortcut from any app, and the item lands in the Inbox with no decisions. Win on how few seconds and how few choices a save takes.
 2. **More than images.** Store a quote, a link, a screenshot with its text read out, a note and an image side by side. Taste and research are rarely only pictures. Eagle's centre of gravity is image files.
 3. **iPhone capture.** This is Eagle's top complaint and it isn't on their roadmap. Even a share-sheet extension that saves into the same library is a clear "Eagle can't do this". It also matches the planned mobile app.
 4. **Sync that just works.** Built-in iCloud sync against Eagle's put-your-library-in-Dropbox workaround.
 5. **Plain files.** Keep items as normal files plus readable metadata, so users aren't locked in. This answers a direct complaint about Eagle and costs little to promise.
-6. **AI that sorts for you, not search add-ons.** Eagle's AI comes as plugins bolted onto a manual filing system. Kura's AI empties the Inbox: it suggests Spaces and tags, and you confirm with one key. Pitch it as "your Inbox sorts itself", not as "AI features".
-7. **Calm and Mac-native.** Eagle is a busy cross-platform pro tool. Kura's quiet Japanese-minimal look and native feel are a real reason to choose it for people who find Eagle overwhelming. The design rules (no separators, no eyebrows, content first) already point this way.
-8. **Price as an easy entry.** Eagle is about $30 one-time. Kura can match it, or come in lower for Mac plus iPhone. Don't add a subscription unless sync costs you money, because Eagle's "no subscription" line is a selling point.
+6. **AI that sorts for you, not search add-ons.** Eagle's AI comes as plugins bolted onto a manual filing system. Nen's AI empties the Inbox: it suggests Spaces and tags, and you confirm with one key. Pitch it as "your Inbox sorts itself", not as "AI features".
+7. **Calm and Mac-native.** Eagle is a busy cross-platform pro tool. Nen's quiet Japanese-minimal look and native feel are a real reason to choose it for people who find Eagle overwhelming. The design rules (no separators, no eyebrows, content first) already point this way.
+8. **Price as an easy entry.** Eagle is about $30 one-time. Nen can match it, or come in lower for Mac plus iPhone. Don't add a subscription unless sync costs you money, because Eagle's "no subscription" line is a selling point.
 
 ## Where not to compete
 
@@ -47,17 +47,17 @@ Don't try to be a smaller Eagle. Be the thing Eagle isn't: **capture in a second
 - Team libraries, permissions and audit logs (Eagle V5's direction)
 - Windows
 
-Users who need these should use Eagle. Saying so openly helps Kura's positioning.
+Users who need these should use Eagle. Saying so openly helps Nen's positioning.
 
 ## Who to target
 
 - **Eagle's audience** (pro designers with large asset libraries) is the wrong primary target.
 - **Better targets** are people who collect taste and ideas all day across apps: product designers, writers, founders, researchers and students. Some of them bounced off Eagle as overkill, and some don't think of themselves as needing an asset manager at all.
-- **A possible tagline angle:** "Eagle is for your asset library. Kura is for everything that catches your eye."
+- **A possible tagline angle:** "Eagle is for your asset library. Nen is for everything that catches your eye."
 
 ## Watch Resurf more closely
 
-Resurf is a closer competitor than Eagle. It has capture, an Inbox, Spaces, OCR, MCP, iPhone, iCloud, and its own AI Inbox sorting ("Organizes itself"). Most of the points above set Kura apart from Eagle but not from Resurf. See `Competing with Resurf.md`.
+Resurf is a closer competitor than Eagle. It has capture, an Inbox, Spaces, OCR, MCP, iPhone, iCloud, and its own AI Inbox sorting ("Organizes itself"). Most of the points above set Nen apart from Eagle but not from Resurf. See `Competing with Resurf.md`.
 
 ## Sources
 

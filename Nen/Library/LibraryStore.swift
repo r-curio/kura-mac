@@ -1,0 +1,261 @@
+import Foundation
+import os
+
+/// Reads and writes the library folder. The layout is described in `docs/library-format.md`:
+///
+///     <root>/
+///       Items/<item id>/original.<ext>   the saved file, written once
+///       Items/<item id>/thumbnail.jpg    made from the original
+///       Items/<item id>/item.json        the sidecar, the only file edits touch
+///       Spaces/<space id>.json           one file per Space
+///
+/// Every edit writes exactly one small file, so two Macs editing different items
+/// or different Spaces never write the same file.
+struct LibraryStore: Sendable {
+    let rootURL: URL
+    var itemMigrator: SchemaMigrator
+    var spaceMigrator: SchemaMigrator
+
+    static let sidecarFilename = "item.json"
+    static let thumbnailFilename = "thumbnail.jpg"
+
+    private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
+
+    init(rootURL: URL, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
+        self.rootURL = rootURL
+        self.itemMigrator = itemMigrator
+        self.spaceMigrator = spaceMigrator
+    }
+
+    /// `~/Library/Application Support/Nen/Library`. iCloud Drive comes later.
+    static func defaultRootURL() throws -> URL {
+        try FileManager.default
+            .url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+            .appending(path: "Nen/Library", directoryHint: .isDirectory)
+    }
+
+    // MARK: - Layout
+
+    var itemsURL: URL { rootURL.appending(path: "Items", directoryHint: .isDirectory) }
+    var spacesURL: URL { rootURL.appending(path: "Spaces", directoryHint: .isDirectory) }
+
+    func folderURL(for itemID: UUID) -> URL {
+        itemsURL.appending(path: itemID.uuidString, directoryHint: .isDirectory)
+    }
+
+    func sidecarURL(for itemID: UUID) -> URL {
+        folderURL(for: itemID).appending(path: Self.sidecarFilename, directoryHint: .notDirectory)
+    }
+
+    func thumbnailURL(for itemID: UUID) -> URL {
+        folderURL(for: itemID).appending(path: Self.thumbnailFilename, directoryHint: .notDirectory)
+    }
+
+    func originalURL(for item: Item) -> URL? {
+        item.originalFilename.map { folderURL(for: item.id).appending(path: $0, directoryHint: .notDirectory) }
+    }
+
+    func spaceURL(for spaceID: UUID) -> URL {
+        spacesURL.appending(path: "\(spaceID.uuidString).json", directoryHint: .notDirectory)
+    }
+
+    // MARK: - Items
+
+    /// Saves a new item. If `original` is given, it is copied into the item's folder
+    /// and a thumbnail is made from it when it is an image, GIF or video.
+    ///
+    /// The sidecar is written last, so a folder without `item.json` is an unfinished
+    /// save (or one still syncing) and is ignored by readers.
+    @discardableResult
+    func create(_ item: Item, original: URL? = nil) async throws -> Item {
+        let fileManager = FileManager.default
+        let folder = folderURL(for: item.id)
+        guard !fileManager.fileExists(atPath: folder.path) else {
+            throw LibraryError.itemAlreadyExists(item.id)
+        }
+        try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+
+        do {
+            var item = item
+            item.originalFilename = nil
+            if let original {
+                let ext = original.pathExtension.lowercased()
+                let filename = ext.isEmpty ? "original" : "original.\(ext)"
+                let destination = folder.appending(path: filename, directoryHint: .notDirectory)
+                try fileManager.copyItem(at: original, to: destination)
+                item.originalFilename = filename
+
+                if Thumbnailer.canMakeThumbnail(from: destination) {
+                    do {
+                        try await Thumbnailer.makeThumbnail(from: destination, to: thumbnailURL(for: item.id))
+                    } catch {
+                        // The item is still worth keeping; the grid falls back to the original.
+                        Self.logger.error("Could not make a thumbnail for \(item.id): \(error)")
+                    }
+                }
+            }
+            return try write(item)
+        } catch {
+            try? fileManager.removeItem(at: folder)
+            throw error
+        }
+    }
+
+    func item(id: UUID) throws -> Item {
+        let url = sidecarURL(for: id)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw LibraryError.itemNotFound(id)
+        }
+        let item = try read(ItemSidecar.self, from: url, migrator: itemMigrator).value
+        guard item.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: item.id) }
+        return item
+    }
+
+    /// Every finished item, newest first. An item whose sidecar can't be read is
+    /// skipped and logged, so one bad file never hides the whole library.
+    func allItems() throws -> [Item] {
+        try subfolderIDs(of: itemsURL)
+            .compactMap { id -> Item? in
+                guard FileManager.default.fileExists(atPath: sidecarURL(for: id).path) else { return nil }
+                do {
+                    return try item(id: id)
+                } catch {
+                    Self.logger.error("Skipping item \(id): \(error)")
+                    return nil
+                }
+            }
+            .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+    }
+
+    func items(inSpace spaceID: UUID) throws -> [Item] {
+        try allItems().filter { $0.spaceIDs.contains(spaceID) }
+    }
+
+    /// Saves changes to an item's sidecar. The original, thumbnail and creation
+    /// date can't be changed: they are kept as they are on disk.
+    @discardableResult
+    func update(_ item: Item, now: Date = .now) throws -> Item {
+        let existing = try self.item(id: item.id)
+        var updated = item
+        updated.originalFilename = existing.originalFilename
+        updated.createdAt = existing.createdAt
+        updated.modifiedAt = now
+        return try write(updated)
+    }
+
+    /// Removes the item's folder: original, thumbnail and sidecar.
+    func delete(itemID: UUID) throws {
+        let folder = folderURL(for: itemID)
+        guard FileManager.default.fileExists(atPath: folder.path) else {
+            throw LibraryError.itemNotFound(itemID)
+        }
+        try FileManager.default.removeItem(at: folder)
+    }
+
+    // MARK: - Spaces
+
+    @discardableResult
+    func createSpace(named name: String, now: Date = .now) throws -> Space {
+        return try write(Space(name: name, createdAt: now))
+    }
+
+    func space(id: UUID) throws -> Space {
+        let url = spaceURL(for: id)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw LibraryError.spaceNotFound(id)
+        }
+        let space = try read(SpaceSidecar.self, from: url, migrator: spaceMigrator).value
+        guard space.id == id else { throw LibraryError.idMismatch(folder: id, sidecar: space.id) }
+        return space
+    }
+
+    /// Every Space, by name.
+    func allSpaces() throws -> [Space] {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: spacesURL.path) else { return [] }
+        return try fileManager.contentsOfDirectory(at: spacesURL, includingPropertiesForKeys: nil)
+            .filter { $0.pathExtension == "json" }
+            .compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) }
+            .compactMap { id -> Space? in
+                do {
+                    return try space(id: id)
+                } catch {
+                    Self.logger.error("Skipping space \(id): \(error)")
+                    return nil
+                }
+            }
+            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    @discardableResult
+    func update(_ space: Space, now: Date = .now) throws -> Space {
+        let existing = try self.space(id: space.id)
+        var updated = space
+        updated.createdAt = existing.createdAt
+        updated.modifiedAt = now
+        return try write(updated)
+    }
+
+    /// Removes the Space's file. Items keep the old id in `spaceIDs` and readers
+    /// ignore ids with no Space file. Rewriting every member's sidecar would touch
+    /// many files at once, and could drop membership on a Mac where the Space file
+    /// simply hasn't synced yet.
+    func delete(spaceID: UUID) throws {
+        let url = spaceURL(for: spaceID)
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            throw LibraryError.spaceNotFound(spaceID)
+        }
+        try FileManager.default.removeItem(at: url)
+    }
+
+    // MARK: - Files
+
+    /// Writes the sidecar and returns the item exactly as it will read back.
+    @discardableResult
+    private func write(_ item: Item) throws -> Item {
+        var item = item
+        item.createdAt = item.createdAt.wholeSeconds
+        item.modifiedAt = item.modifiedAt.wholeSeconds
+        item.ai.processedAt = item.ai.processedAt?.wholeSeconds
+        try FileManager.default.createDirectory(at: folderURL(for: item.id), withIntermediateDirectories: true)
+        let data = try Self.encoder.encode(ItemSidecar(schemaVersion: itemMigrator.currentVersion, value: item))
+        try data.write(to: sidecarURL(for: item.id), options: .atomic)
+        return item
+    }
+
+    @discardableResult
+    private func write(_ space: Space) throws -> Space {
+        var space = space
+        space.createdAt = space.createdAt.wholeSeconds
+        space.modifiedAt = space.modifiedAt.wholeSeconds
+        try FileManager.default.createDirectory(at: spacesURL, withIntermediateDirectories: true)
+        let data = try Self.encoder.encode(SpaceSidecar(schemaVersion: spaceMigrator.currentVersion, value: space))
+        try data.write(to: spaceURL(for: space.id), options: .atomic)
+        return space
+    }
+
+    private func read<T: Decodable>(_ type: T.Type, from url: URL, migrator: SchemaMigrator) throws -> T {
+        let data = try migrator.migrate(Data(contentsOf: url))
+        return try Self.decoder.decode(T.self, from: data)
+    }
+
+    private func subfolderIDs(of url: URL) throws -> [UUID] {
+        let fileManager = FileManager.default
+        guard fileManager.fileExists(atPath: url.path) else { return [] }
+        return try fileManager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+            .compactMap { UUID(uuidString: $0.lastPathComponent) }
+    }
+
+    static var encoder: JSONEncoder {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        encoder.dateEncodingStrategy = .iso8601
+        return encoder
+    }
+
+    static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+}

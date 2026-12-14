@@ -1,4 +1,4 @@
-# Kura as a better mymind
+# Nen as a better mymind
 
 Researched 2026-12-14. Sources at the end.
 
@@ -36,9 +36,9 @@ Researched 2026-12-14. Sources at the end.
 5. **Bugs.** Note edits not saving, iPad layout glitches, and a slow sync after a major update.
 6. **Features locked behind tiers.** The reading mode and Same Vibe sit on the $129/yr plan.
 
-## Why mymind needs a subscription, and why Kura doesn't
+## Why mymind needs a subscription, and why Nen doesn't
 
-mymind charges every month mostly because its **AI runs on its servers** (Bedrock, Cloudflare, Google). Kura can run all of that on the Mac itself:
+mymind charges every month mostly because its **AI runs on its servers** (Bedrock, Cloudflare, Google). Nen can run all of that on the Mac itself:
 
 | mymind feature | On-device equivalent | Cost to you |
 |---|---|---|
@@ -48,7 +48,7 @@ mymind charges every month mostly because its **AI runs on its servers** (Bedroc
 | Same Vibe and search by meaning | On-device image and text embeddings (Core ML), stored in a local index | $0 |
 | Summaries | Apple Foundation Models, or the user's own key or Ollama for better quality | $0 |
 
-**No server means no running cost, which means Kura can be pay-once and still include the AI.** That's the strongest "better mymind" claim: **the same calm, AI-sorted library, with no subscription and no key to set up.**
+**No server means no running cost, which means Nen can be pay-once and still include the AI.** That's the strongest "better mymind" claim: **the same calm, AI-sorted library, with no subscription and no key to set up.**
 
 This changes the earlier bring-your-own-key decision. **AI on the device becomes the default**, so it works the moment you install. Bring your own key is an optional upgrade for people who want stronger models.
 
@@ -58,7 +58,7 @@ This changes the earlier bring-your-own-key decision. **AI on the device becomes
 
 **Fix what users complain about:**
 
-1. **Pay once.** For example $39 with 2 years of updates and a $19 renewal, or $79 lifetime. A free tier could allow about 100 items. The pitch: "a year of mymind costs more than Kura forever".
+1. **Pay once.** For example $39 with 2 years of updates and a $19 renewal, or $79 lifetime. A free tier could allow about 100 items. The pitch: "a year of mymind costs more than Nen forever".
 2. **All features, no tiers.** Reading mode, Same Vibe and summaries come with every licence.
 3. **Easy to move in, easy to leave.**
    - Importers for mymind's export, Pinterest boards, Raindrop, Pocket/Instapaper exports and Are.na.
@@ -68,11 +68,11 @@ This changes the earlier bring-your-own-key decision. **AI on the device becomes
 5. **Mac-first capture.** A menu bar shortcut, a screenshot region straight into the library, and selected text from any app saved as a quote card. mymind's Mac capture leans on its browser extension.
 6. **Calm sharing that's optional.** Export a Space as an image, PDF or static page. Nothing social and no feed, so it still fits the privacy-first idea while answering the "no sharing" complaint.
 7. **Bringing old saves back, done properly.** A daily resurfacing moment that's part of the app, not unlocked after 20 cards.
-8. **A distinct look.** Kura's Japanese-minimal style, not a copy of mymind's look. Being "a better mymind" is the pitch, not the visual style.
+8. **A distinct look.** Nen's Japanese-minimal style, not a copy of mymind's look. Being "a better mymind" is the pitch, not the visual style.
 
 ## Watch out for
 
-- **Resurf already pitches itself as a pay-once mymind.** Its testimonials compare it favourably to mymind, it costs $39 and it runs locally, but its AI needs your own key or Ollama. Kura's edges over Resurf would be:
+- **Resurf already pitches itself as a pay-once mymind.** Its testimonials compare it favourably to mymind, it costs $39 and it runs locally, but its AI needs your own key or Ollama. Nen's edges over Resurf would be:
   - **AI that works out of the box**, with no key to set up
   - **Importing from mymind**
   - A **visual-first, mymind-like feel**, where Resurf feels more like a knowledge base
