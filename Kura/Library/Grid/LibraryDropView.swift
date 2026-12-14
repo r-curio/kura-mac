@@ -68,8 +68,14 @@ final class LibraryDropView: NSView {
         dropState.targetedSpace = nil
     }
 
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        dropState.targetedSpace = nil
+    }
+
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        PasteboardReader.canRead(sender.draggingPasteboard)
+        let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
+        if !canRead { dropState.targetedSpace = nil }
+        return canRead
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {

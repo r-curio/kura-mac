@@ -48,7 +48,7 @@ struct PasteboardReaderTests {
         try withPasteboard { pasteboard in
             let tiff = try #require(NSImage(data: try pngData())?.tiffRepresentation)
             pasteboard.setData(tiff, forType: .tiff)
-            let image = try #require(PasteboardReader.read(pasteboard).image)
+            let image = try #require(PasteboardReader.prepared(PasteboardReader.read(pasteboard)).image)
             #expect(image.type == .png)
             #expect(NSImage(data: image.data)?.size == NSSize(width: 4, height: 2))
         }
@@ -61,11 +61,59 @@ struct PasteboardReaderTests {
         defer { try? FileManager.default.removeItem(at: url) }
         try withPasteboard { pasteboard in
             pasteboard.writeObjects([url as NSURL])
-            let contents = PasteboardReader.read(pasteboard)
+            let contents = PasteboardReader.prepared(PasteboardReader.read(pasteboard))
             #expect(contents.files.map(\.url.standardizedFileURL) == [url.standardizedFileURL])
             #expect(contents.files.first?.byteCount == Int64(png.count))
             #expect(contents.files.first?.isPromised == false)
             #expect(contents.webURL == nil)
+            #expect(contents.files.first?.contentType == .png)
+        }
+    }
+
+    @Test func fileReferenceURLsAreResolvedToPaths() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "Kura-\(UUID().uuidString).png")
+        try pngData().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        // Asked for through Objective-C: bridging to Swift's URL would turn it back into a path.
+        let reference = try #require(
+            (url as NSURL).perform(#selector(NSURL.fileReferenceURL))?.takeUnretainedValue() as? NSURL
+        )
+        #expect(reference.absoluteString?.contains("/.file/id=") == true)
+        try withPasteboard { pasteboard in
+            pasteboard.writeObjects([reference])
+            let contents = PasteboardReader.prepared(PasteboardReader.read(pasteboard))
+            let file = try #require(contents.files.first)
+            #expect(file.url.lastPathComponent == url.lastPathComponent)
+            #expect(file.contentType == .png)
+
+            let plan = PasteboardImport.plan(for: contents, destination: .inbox, sourceApp: nil, ownBundleID: nil)
+            #expect(plan.refusals.isEmpty)
+            #expect(plan.candidates.first?.item.type == .image)
+            #expect(plan.candidates.first?.original == .file(file.url, fileExtension: "png"))
+        }
+    }
+
+    @Test func extensionlessPromisedPicturesAreTypedFromTheirContents() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: "Kura-\(UUID().uuidString)")
+        try pngData().write(to: url)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let file = PasteboardReader.inspected(DroppedFile(url: url, isPromised: true))
+        #expect(file.contentType == .png)
+        #expect(file.byteCount > 0)
+
+        let contents = PasteboardContents(files: [file], webURL: URL(string: "https://example.com/image?id=4"))
+        let plan = PasteboardImport.plan(for: contents, destination: .inbox, sourceApp: nil, ownBundleID: nil)
+        #expect(plan.candidates.first?.item.type == .image)
+        #expect(plan.candidates.first?.item.source.url == URL(string: "https://example.com/image?id=4"))
+        #expect(plan.candidates.first?.original == .file(url, fileExtension: "png"))
+    }
+
+    @Test func declaredSourceAppIsUsed() {
+        withPasteboard { pasteboard in
+            pasteboard.declareTypes([.string, NSPasteboard.PasteboardType("org.nspasteboard.source")], owner: nil)
+            pasteboard.setString("A note", forType: .string)
+            pasteboard.setString("com.apple.Safari", forType: NSPasteboard.PasteboardType("org.nspasteboard.source"))
+            #expect(PasteboardReader.sourceApp(of: pasteboard)?.bundleID == "com.apple.Safari")
         }
     }
 

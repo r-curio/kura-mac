@@ -35,7 +35,7 @@ struct PasteboardImportTests {
         #expect(result.refusals.isEmpty)
         let candidate = try #require(result.candidates.first)
         #expect(candidate.item.type == type)
-        #expect(candidate.original == .file(URL(filePath: "/tmp/\(name)")))
+        #expect(candidate.original == .file(URL(filePath: "/tmp/\(name)"), fileExtension: (name as NSString).pathExtension))
         #expect(candidate.item.inInbox)
         #expect(candidate.item.spaceIDs.isEmpty)
         #expect(candidate.item.source == ItemSource(appName: "Finder", bundleID: "com.apple.finder"))
@@ -66,6 +66,21 @@ struct PasteboardImportTests {
         let contents = PasteboardContents(files: [file("photo.jpg")], webURL: URL(string: "https://example.com/photo.jpg"))
         let candidate = try #require(plan(contents).candidates.first)
         #expect(candidate.item.source.url == nil)
+    }
+
+    @Test func fileTypeComesFromItsContentTypeWhenGiven() throws {
+        // A browser promise written with no extension, typed from its contents.
+        let promised = DroppedFile(url: URL(filePath: "/tmp/download"), byteCount: 10, contentType: .png, isPromised: true)
+        let source = URL(string: "https://example.com/image?id=4")!
+        let candidate = try #require(plan(PasteboardContents(files: [promised], webURL: source)).candidates.first)
+        #expect(candidate.item.type == .image)
+        #expect(candidate.item.source.url == source)
+        #expect(candidate.original == .file(URL(filePath: "/tmp/download"), fileExtension: "png"))
+    }
+
+    @Test func unknownContentTypeIsRefused() {
+        let data = DroppedFile(url: URL(filePath: "/tmp/blob"), byteCount: 10, contentType: .data)
+        #expect(plan(PasteboardContents(files: [data])).refusals == [.unsupported(name: "blob")])
     }
 
     // MARK: - Browsers
@@ -149,14 +164,14 @@ struct PasteboardImportTests {
         let result = plan(PasteboardContents(files: [file(name)]))
         #expect(result.candidates.isEmpty)
         #expect(result.refusals == [.unsupported(name: name)])
-        #expect(ImportFeedback(plan: result) == .refused("Kura can’t save “\(name)”"))
+        #expect(ImportFeedback(plan: result) == .message("Kura can’t save “\(name)”"))
     }
 
     @Test func filesOverTheCapAreRefused() {
         let result = plan(PasteboardContents(files: [file("long.mov", bytes: 100_000_001)]))
         #expect(result.candidates.isEmpty)
         #expect(result.refusals == [.tooLarge(name: "long.mov")])
-        #expect(ImportFeedback(plan: result) == .refused("“long.mov” is over 100 MB"))
+        #expect(ImportFeedback(plan: result) == .message("“long.mov” is over 100 MB"))
     }
 
     @Test func filesAtTheCapAreSaved() {
@@ -169,24 +184,29 @@ struct PasteboardImportTests {
         let result = plan(PasteboardContents(files: [file("a.png"), file("b.pdf"), file("c.zip")]))
         #expect(result.candidates.map(\.item.type) == [.image])
         #expect(result.refusals.count == 2)
-        #expect(ImportFeedback(plan: result) == .refused("Kura can’t save 2 of these files"))
+        #expect(ImportFeedback(plan: result) == .message("Saved 1, couldn’t save 2 files"))
+    }
+
+    @Test func savingSomeAndRefusingOneNamesIt() {
+        let result = plan(PasteboardContents(files: [file("a.png"), file("b.gif"), file("Report.pdf")]))
+        #expect(ImportFeedback(plan: result) == .message("Saved 2, couldn’t save “Report.pdf”"))
     }
 
     @Test func refusingEveryFileSaysSo() {
         let result = plan(PasteboardContents(files: [file("a.pdf"), file("b.zip")]))
-        #expect(ImportFeedback(plan: result) == .refused("Kura can’t save these files"))
+        #expect(ImportFeedback(plan: result) == .message("Kura can’t save these files"))
     }
 
     @Test func emptyOrBlankContentsAreRefused() {
         #expect(plan(PasteboardContents()).refusals == [.nothingToSave])
         #expect(plan(PasteboardContents(text: "  \n ")).refusals == [.nothingToSave])
-        #expect(ImportFeedback(plan: plan(PasteboardContents())) == .refused("Kura can’t save this"))
+        #expect(ImportFeedback(plan: plan(PasteboardContents())) == .message("Kura can’t save this"))
     }
 
     @Test func oversizedCopiedPictureIsRefused() {
         let big = DroppedImage(data: Data(count: 100_000_001), type: .png)
         let result = plan(PasteboardContents(image: big))
         #expect(result.refusals == [.tooLarge(name: nil)])
-        #expect(ImportFeedback(plan: result) == .refused("This picture is over 100 MB"))
+        #expect(ImportFeedback(plan: result) == .message("This picture is over 100 MB"))
     }
 }

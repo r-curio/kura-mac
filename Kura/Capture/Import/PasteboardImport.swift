@@ -19,7 +19,9 @@ struct PasteboardContents: Equatable, Sendable {
 
 struct DroppedFile: Equatable, Sendable {
     var url: URL
-    var byteCount: Int64
+    var byteCount: Int64 = 0
+    /// What the file is, from the file system or its contents. When `nil`, the extension decides.
+    var contentType: UTType?
     /// True when the source app wrote the file for this drop (a file promise), as browsers
     /// do for pictures. Such a file came from `webURL`; a file from Finder did not.
     var isPromised = false
@@ -38,7 +40,9 @@ enum ImportDestination: Equatable, Sendable {
 
 /// What to copy into the new item's folder.
 enum ImportOriginal: Equatable, Sendable {
-    case file(URL)
+    /// A file to copy. `fileExtension` is the one the original is saved with, which can differ
+    /// from the file's own when it had none.
+    case file(URL, fileExtension: String)
     case data(Data, fileExtension: String)
 }
 
@@ -101,9 +105,15 @@ enum PasteboardImport {
                     continue
                 }
                 let url = file.isPromised ? webURL : nil
-                switch kind(ofFileAt: file.url) {
+                let fileType = file.contentType ?? UTType(filenameExtension: file.url.pathExtension)
+                switch fileType.flatMap(kind) {
                 case .picture(let type):
-                    plan.candidates.append(ImportCandidate(item: item(type, url: url), original: .file(file.url)))
+                    let ownExtension = file.url.pathExtension
+                    let fileExtension = ownExtension.isEmpty ? fileType?.preferredFilenameExtension ?? "" : ownExtension
+                    plan.candidates.append(ImportCandidate(
+                        item: item(type, url: url),
+                        original: .file(file.url, fileExtension: fileExtension)
+                    ))
                 case .text:
                     guard let text = try? String(contentsOf: file.url, encoding: .utf8), !text.trimmed.isEmpty else {
                         plan.refusals.append(.unsupported(name: name))
@@ -160,8 +170,7 @@ enum PasteboardImport {
         case text
     }
 
-    private static func kind(ofFileAt url: URL) -> FileKind? {
-        guard let type = UTType(filenameExtension: url.pathExtension) else { return nil }
+    private static func kind(of type: UTType) -> FileKind? {
         if let pictureType = pictureType(for: type) { return .picture(pictureType) }
         if type.conforms(to: .plainText) { return .text }
         return nil
@@ -199,24 +208,37 @@ extension ImportDestination {
 /// What the toast says after a drop or paste.
 enum ImportFeedback: Equatable, Sendable {
     case saved
-    case refused(String)
+    case message(String)
 
     init(plan: ImportPlan) {
         guard !plan.refusals.isEmpty else {
             self = .saved
             return
         }
-        if plan.refusals.count == 1 {
-            self = .refused(plan.refusals[0].message)
-        } else if plan.candidates.isEmpty {
-            self = .refused(String(localized: "Kura can’t save these files"))
-        } else {
-            self = .refused(String(localized: "Kura can’t save \(plan.refusals.count) of these files"))
+        let saved = plan.candidates.count
+        switch (saved, plan.refusals.count) {
+        case (0, 1):
+            self = .message(plan.refusals[0].message)
+        case (0, _):
+            self = .message(String(localized: "Kura can’t save these files"))
+        case (_, 1):
+            self = .message(String(localized: "Saved \(saved), couldn’t save \(plan.refusals[0].shortName)"))
+        case (_, let refused):
+            self = .message(String(localized: "Saved \(saved), couldn’t save \(refused) files"))
         }
     }
 }
 
 extension ImportRefusal {
+    /// How the refused thing is named after "couldn’t save".
+    var shortName: String {
+        switch self {
+        case .unsupported(let name), .tooLarge(let name?): "“\(name)”"
+        case .tooLarge(nil): String(localized: "this picture")
+        case .nothingToSave: String(localized: "the rest")
+        }
+    }
+
     var message: String {
         switch self {
         case .unsupported(let name):

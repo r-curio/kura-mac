@@ -118,35 +118,70 @@ struct LibraryDropTests {
     }
 }
 
-/// The menu bar icon's button window passes drags to its delegate, `StatusItemController`.
+/// The view over the menu bar button takes drops and hands clicks to the button.
 @MainActor
 struct StatusItemDropTests {
-    @Test func windowPassesDragsToTheStatusItemController() throws {
-        let controller = StatusItemController()
+    @Test func dropViewAcceptsReadableDragsAndImportsThem() throws {
+        var targeted: [Bool] = []
+        var imported: [NSPasteboard] = []
+        var clicks = 0
+        let view = StatusItemDropView(
+            setTargeted: { targeted.append($0) },
+            click: { clicks += 1 },
+            importDrop: { imported.append($0) }
+        )
+        #expect(view.registeredDraggedTypes.contains(.fileURL))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 22, height: 22), styleMask: [.borderless], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         defer { window.close() }
-        window.registerForDraggedTypes(PasteboardReader.acceptedTypes)
-        window.delegate = controller
 
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("KuraTests-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("A note", forType: .string)
-        #expect(dragEntered(window, FakeDrag(pasteboard: pasteboard, location: .zero, window: window)) == .copy)
+        let drag = FakeDrag(pasteboard: pasteboard, location: .zero, window: window)
 
-        pasteboard.clearContents()
-        pasteboard.setData(Data([1]), forType: NSPasteboard.PasteboardType("com.example.private"))
-        #expect(dragEntered(window, FakeDrag(pasteboard: pasteboard, location: .zero, window: window)) == [])
+        #expect(view.draggingEntered(drag) == .copy)
+        #expect(targeted == [true])
+        #expect(view.prepareForDragOperation(drag))
+        #expect(view.performDragOperation(drag))
+        #expect(targeted == [true, false])
+        #expect(imported.count == 1)
+
+        let click = try #require(NSEvent.mouseEvent(
+            with: .leftMouseDown, location: .zero, modifierFlags: [], timestamp: 0,
+            windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1
+        ))
+        view.mouseDown(with: click)
+        #expect(clicks == 1)
     }
 
-    /// Sends AppKit's own `draggingEntered:` to the window, as a real drag would.
-    private func dragEntered(_ window: NSWindow, _ drag: NSDraggingInfo) -> NSDragOperation {
-        let selector = #selector(NSDraggingDestination.draggingEntered(_:))
-        #expect(window.responds(to: selector))
-        typealias Send = @convention(c) (AnyObject, Selector, NSDraggingInfo) -> UInt
-        let send = unsafeBitCast(window.method(for: selector), to: Send.self)
-        return NSDragOperation(rawValue: send(window, selector, drag))
+    @Test func dropViewDeclinesOtherContentAndClearsTheHighlight() {
+        var targeted: [Bool] = []
+        let view = StatusItemDropView(setTargeted: { targeted.append($0) }, click: {}, importDrop: { _ in })
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 22, height: 22), styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("KuraTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setData(Data([1]), forType: NSPasteboard.PasteboardType("com.example.private"))
+        let drag = FakeDrag(pasteboard: pasteboard, location: .zero, window: window)
+
+        #expect(view.draggingEntered(drag) == [])
+        #expect(!view.prepareForDragOperation(drag))
+        #expect(targeted == [false, false])
+    }
+
+    @Test func dropViewCoversTheMenuBarButton() throws {
+        let controller = StatusItemController()
+        controller.install()
+        defer { controller.uninstall() }
+        let button = try #require(controller.button)
+        let dropView = try #require(button.subviews.compactMap { $0 as? StatusItemDropView }.first)
+        button.layoutSubtreeIfNeeded()
+        #expect(dropView.frame == button.bounds)
+        #expect(!dropView.isAccessibilityElement())
     }
 }
 

@@ -15,17 +15,23 @@ enum PasteboardReader {
     /// Picture formats, best first. TIFF is last: browsers and Preview add it alongside a better format.
     private static let imageTypes: [UTType] = [.gif, .png, .jpeg, .heic, .webP, .tiff]
 
+    /// The bundle id of the app that wrote the pasteboard, which some apps declare.
+    /// See nspasteboard.org.
+    private static let sourceType = NSPasteboard.PasteboardType("org.nspasteboard.source")
+
     static func canRead(_ pasteboard: NSPasteboard) -> Bool {
         pasteboard.availableType(from: acceptedTypes) != nil
     }
 
     /// Everything on the pasteboard except promised files, read at once: a drag pasteboard
-    /// can change as soon as the drop is over.
+    /// can change as soon as the drop is over. Only the raw values are read here; anything
+    /// slow happens later, off the main thread, in `prepared(_:)`.
     static func read(_ pasteboard: NSPasteboard) -> PasteboardContents {
         var contents = PasteboardContents()
 
         let fileURLs = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        contents.files = fileURLs.map { DroppedFile(url: $0, byteCount: byteCount(of: $0)) }
+        // Finder can hand over file reference URLs (file:///.file/id=…), which have no name or extension.
+        contents.files = fileURLs.map { DroppedFile(url: ($0 as NSURL).filePathURL ?? $0) }
 
         let urls = pasteboard.readObjects(forClasses: [NSURL.self]) as? [URL] ?? []
         contents.webURL = urls.first { !$0.isFileURL }
@@ -33,12 +39,36 @@ enum PasteboardReader {
 
         for type in imageTypes {
             if let data = pasteboard.data(forType: NSPasteboard.PasteboardType(type.identifier)) {
-                contents.image = type == .tiff ? pngData(fromTIFF: data) : DroppedImage(data: data, type: type)
+                contents.image = DroppedImage(data: data, type: type)
                 break
             }
         }
 
         contents.text = pasteboard.string(forType: .string)
+        return contents
+    }
+
+    /// The app the content came from: the one the pasteboard names, else the app in front.
+    /// During a drop that is the app dragged from. During ⌘V it is Kura, which is never
+    /// recorded, so a paste has a source only when the copying app declared itself.
+    static func sourceApp(of pasteboard: NSPasteboard) -> FrontmostApp? {
+        if let bundleID = pasteboard.string(forType: sourceType), !bundleID.isEmpty {
+            let name = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID)
+                .map { FileManager.default.displayName(atPath: $0.path).replacingOccurrences(of: ".app", with: "") }
+            return FrontmostApp(name: name, bundleID: bundleID)
+        }
+        return NSWorkspace.shared.frontmostApplication.map {
+            FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
+        }
+    }
+
+    /// Fills in what `read(_:)` left for later: each file's size and type, and TIFF pictures as PNG.
+    nonisolated static func prepared(_ contents: PasteboardContents) -> PasteboardContents {
+        var contents = contents
+        contents.files = contents.files.map(inspected)
+        if let image = contents.image, image.type == .tiff {
+            contents.image = pngData(fromTIFF: image.data)
+        }
         return contents
     }
 
@@ -59,12 +89,26 @@ enum PasteboardReader {
         return collector
     }
 
-    private static func byteCount(of url: URL) -> Int64 {
-        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+    /// A file's size, and its type from its contents where the name doesn't say: browsers can
+    /// write promised pictures with no extension, which macOS then types as plain data.
+    nonisolated static func inspected(_ file: DroppedFile) -> DroppedFile {
+        var file = file
+        let values = try? file.url.resourceValues(forKeys: [.fileSizeKey, .contentTypeKey])
+        file.byteCount = Int64(values?.fileSize ?? 0)
+        var type = values?.contentType ?? UTType(filenameExtension: file.url.pathExtension)
+        let isKnown = type.map { PasteboardImport.pictureType(for: $0) != nil || $0.conforms(to: .plainText) } ?? false
+        if !isKnown,
+           let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
+           let identifier = CGImageSourceGetType(source) as String?,
+           let sniffed = UTType(identifier) {
+            type = sniffed
+        }
+        file.contentType = type
+        return file
     }
 
     /// TIFF copies are large and uncompressed, so they are kept as PNG.
-    private static func pngData(fromTIFF data: Data) -> DroppedImage? {
+    nonisolated private static func pngData(fromTIFF data: Data) -> DroppedImage? {
         guard
             let source = CGImageSourceCreateWithData(data as CFData, nil),
             let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
@@ -86,6 +130,7 @@ final class PromisedFiles: @unchecked Sendable {
     private var expected: Int
     private var urls: [URL] = []
     private var continuation: CheckedContinuation<[URL], Never>?
+    private var timeout: Task<Void, Never>?
 
     init(expected: Int) {
         self.expected = expected
@@ -101,11 +146,10 @@ final class PromisedFiles: @unchecked Sendable {
         finish?.resume(returning: urls)
     }
 
-    /// The files that arrived, once all have or `timeout` passes.
+    /// The files that arrived, once all have or `timeout` passes. Sizes and types are
+    /// filled in by `PasteboardReader.prepared(_:)`.
     func files(timeout: Duration = .seconds(30)) async -> [DroppedFile] {
-        await urls(timeout: timeout).map {
-            DroppedFile(url: $0, byteCount: Int64((try? $0.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0), isPromised: true)
-        }
+        await urls(timeout: timeout).map { DroppedFile(url: $0, isPromised: true) }
     }
 
     private func urls(timeout: Duration) async -> [URL] {
@@ -117,11 +161,12 @@ final class PromisedFiles: @unchecked Sendable {
                 return
             }
             self.continuation = continuation
-            lock.unlock()
-            Task {
+            self.timeout = Task {
                 try? await Task.sleep(for: timeout)
+                guard !Task.isCancelled else { return }
                 self.expire()
             }
+            lock.unlock()
         }
     }
 
@@ -134,9 +179,13 @@ final class PromisedFiles: @unchecked Sendable {
         finish?.resume(returning: urls)
     }
 
-    /// Call with the lock held.
+    /// Call with the lock held. Also stops the timeout, which has nothing left to wait for.
     private func takeContinuation() -> CheckedContinuation<[URL], Never>? {
-        defer { continuation = nil }
+        defer {
+            continuation = nil
+            timeout?.cancel()
+            timeout = nil
+        }
         return continuation
     }
 }
@@ -158,12 +207,11 @@ enum DropImporter {
     }
 
     /// Call from `performDragOperation` (`acceptsPromises: true`) or a paste. Reads the pasteboard
-    /// straight away, then saves in the background.
+    /// straight away, then works out and saves the items off the main thread.
     static func importContents(of pasteboard: NSPasteboard, to target: Target, acceptsPromises: Bool) {
-        // During a drop or a paste the app in front is still the one the content came from.
-        let sourceApp = NSWorkspace.shared.frontmostApplication.map {
-            FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
-        }
+        let sourceApp = PasteboardReader.sourceApp(of: pasteboard)
+        let ownBundleID = Bundle.main.bundleIdentifier
+        let destination = target.destination
         let display = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
             .flatMap(CaptureDisplay.init(screen:))
 
@@ -180,12 +228,15 @@ enum DropImporter {
             if let promised {
                 contents.files = await promised.files()
             }
-            let plan = PasteboardImport.plan(
-                for: contents,
-                destination: target.destination,
-                sourceApp: sourceApp,
-                ownBundleID: Bundle.main.bundleIdentifier
-            )
+            let raw = contents
+            let plan = await Task.detached(priority: .userInitiated) {
+                PasteboardImport.plan(
+                    for: PasteboardReader.prepared(raw),
+                    destination: destination,
+                    sourceApp: sourceApp,
+                    ownBundleID: ownBundleID
+                )
+            }.value
             await save(plan, to: target, display: display)
         }
     }
@@ -210,7 +261,7 @@ enum DropImporter {
         }
 
         switch ImportFeedback(plan: plan) {
-        case .refused(let message):
+        case .message(let message):
             CapturePanels.showMessage(message, on: display)
         case .saved where saved.isEmpty:
             CapturePanels.showMessage(String(localized: "Couldn’t save that"), on: display)
@@ -235,15 +286,24 @@ enum DropImporter {
     }
 
     nonisolated private static func write(_ candidate: ImportCandidate, to store: LibraryStore) async throws -> Item {
+        let fileManager = FileManager.default
         switch candidate.original {
         case nil:
             return try await store.create(candidate.item)
-        case .file(let url):
+        case .file(let url, let fileExtension) where url.pathExtension.lowercased() == fileExtension.lowercased():
             return try await store.create(candidate.item, original: url)
+        case .file(let url, let fileExtension):
+            // The store names the original by its extension, and thumbnails go by it too.
+            let folder = fileManager.temporaryDirectory.appending(path: "Kura-\(candidate.item.id.uuidString)", directoryHint: .isDirectory)
+            try fileManager.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? fileManager.removeItem(at: folder) }
+            let named = folder.appending(path: "original.\(fileExtension)", directoryHint: .notDirectory)
+            try fileManager.copyItem(at: url, to: named)
+            return try await store.create(candidate.item, original: named)
         case .data(let data, let fileExtension):
-            let temporary = FileManager.default.temporaryDirectory
+            let temporary = fileManager.temporaryDirectory
                 .appending(path: "Kura-\(candidate.item.id.uuidString).\(fileExtension)", directoryHint: .notDirectory)
-            defer { try? FileManager.default.removeItem(at: temporary) }
+            defer { try? fileManager.removeItem(at: temporary) }
             try data.write(to: temporary)
             return try await store.create(candidate.item, original: temporary)
         }

@@ -4,7 +4,7 @@ import KeyboardShortcuts
 /// Kura's menu bar icon and its menu. Built in AppKit rather than with SwiftUI's
 /// `MenuBarExtra`, whose icon can't take drops: anything dropped on the icon is saved to the Inbox.
 @MainActor
-final class StatusItemController: NSObject, NSWindowDelegate, NSDraggingDestination {
+final class StatusItemController: NSObject {
     static let shared = StatusItemController()
 
     private var statusItem: NSStatusItem?
@@ -18,12 +18,28 @@ final class StatusItemController: NSObject, NSWindowDelegate, NSDraggingDestinat
             let image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Kura")
             image?.isTemplate = true
             button.image = image
-            // The button's window passes drag events to its delegate.
-            button.window?.registerForDraggedTypes(PasteboardReader.acceptedTypes)
-            button.window?.delegate = self
+            // A view Kura owns takes the drops. It moves with the button wherever AppKit
+            // puts it, such as onto another display's menu bar.
+            let dropView = StatusItemDropView(setTargeted: { [weak button] isTargeted in
+                button?.highlight(isTargeted)
+            }, click: { [weak button] in
+                button?.performClick(nil)
+            })
+            dropView.frame = button.bounds
+            dropView.autoresizingMask = [.width, .height]
+            button.addSubview(dropView)
         }
         item.menu = makeMenu()
         statusItem = item
+    }
+
+    /// The menu bar button, once installed.
+    var button: NSStatusBarButton? { statusItem?.button }
+
+    /// Takes the icon out of the menu bar. Used by tests.
+    func uninstall() {
+        if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
+        statusItem = nil
     }
 
     private func makeMenu() -> NSMenu {
@@ -59,35 +75,78 @@ final class StatusItemController: NSObject, NSWindowDelegate, NSDraggingDestinat
         })
         return menu
     }
+}
 
-    // MARK: - Drops
+/// Sits over the menu bar button and saves anything dropped on it to the Inbox.
+///
+/// It stays hit-testable, because AppKit finds a drop's destination by hit testing, and
+/// hands clicks on to the button so the menu still opens. Accessibility sees only the button.
+@MainActor
+final class StatusItemDropView: NSView {
+    private let setTargeted: (Bool) -> Void
+    private let click: () -> Void
+    private let importDrop: (NSPasteboard) -> Void
 
-    func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    init(
+        setTargeted: @escaping (Bool) -> Void,
+        click: @escaping () -> Void,
+        importDrop: @escaping (NSPasteboard) -> Void = { pasteboard in
+            DropImporter.importContents(of: pasteboard, to: .inbox, acceptsPromises: true)
+        }
+    ) {
+        self.setTargeted = setTargeted
+        self.click = click
+        self.importDrop = importDrop
+        super.init(frame: .zero)
+        setAccessibilityElement(false)
+        registerForDraggedTypes(PasteboardReader.acceptedTypes)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) is not used")
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        click()
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        click()
+    }
+
+    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
         dragOperation(for: sender)
     }
 
-    func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
+    override func draggingUpdated(_ sender: NSDraggingInfo) -> NSDragOperation {
         dragOperation(for: sender)
     }
 
-    func draggingExited(_ sender: NSDraggingInfo?) {
-        statusItem?.button?.highlight(false)
+    override func draggingExited(_ sender: NSDraggingInfo?) {
+        setTargeted(false)
     }
 
-    func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        PasteboardReader.canRead(sender.draggingPasteboard)
+    override func draggingEnded(_ sender: NSDraggingInfo) {
+        setTargeted(false)
     }
 
-    func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        statusItem?.button?.highlight(false)
-        DropImporter.importContents(of: sender.draggingPasteboard, to: .inbox, acceptsPromises: true)
+    override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
+        if !canRead { setTargeted(false) }
+        return canRead
+    }
+
+    override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+        setTargeted(false)
+        importDrop(sender.draggingPasteboard)
         return true
     }
 
     private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
-        guard PasteboardReader.canRead(sender.draggingPasteboard) else { return [] }
-        statusItem?.button?.highlight(true)
-        return .copy
+        let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
+        setTargeted(canRead)
+        return canRead ? .copy : []
     }
 }
 
