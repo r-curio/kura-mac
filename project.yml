@@ -34,7 +34,13 @@ targets:
     type: application
     platform: macOS
     sources:
-      - Kura
+      - path: Kura
+        excludes:
+          - Resources/Fonts
+      # Bundled as a folder so the fonts and their licences land in Contents/Resources/Fonts.
+      - path: Kura/Resources/Fonts
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: KeyboardShortcuts
     info:
