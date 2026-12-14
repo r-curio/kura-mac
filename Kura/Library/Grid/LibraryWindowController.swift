@@ -11,6 +11,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var model: LibraryModel?
     private var watcher: LibraryWatcher?
+    /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
+    private var opening: Task<Void, Error>?
 
     private static let logger = Logger(subsystem: "com.rcurio.Kura", category: "Library")
 
@@ -29,8 +31,11 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
     func show() async {
         if window == nil {
+            let opening = self.opening ?? Task { try await makeWindow() }
+            self.opening = opening
+            defer { self.opening = nil }
             do {
-                try await makeWindow()
+                try await opening.value
             } catch {
                 Self.logger.error("Could not open the library: \(error)")
                 return

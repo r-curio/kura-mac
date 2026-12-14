@@ -50,7 +50,7 @@ enum LibraryFixtures {
                 break
             }
             try store.writeFixture(item)
-            if type.isVisual || index % 2 == 0 && type == .link {
+            if type.isVisual || (type == .link && index % 2 == 0) {
                 let shape = shapes[index % shapes.count]
                 try writeJPEG(width: shape.0 * 16, height: shape.1 * 16, colour: colour, to: store.thumbnailURL(for: item.id))
             }
