@@ -42,8 +42,15 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.delegate = self
     }
 
+    /// True inside the test runner, which hosts the tests in the real app. Tests must never
+    /// post or ask for permission: macOS asks only once, and a test run would use that up.
+    nonisolated static let isRunningTests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+        || ProcessInfo.processInfo.environment["XCTestSessionIdentifier"] != nil
+        || NSClassFromString("XCTestCase") != nil
+
     /// Posts `note`, with `thumbnail` attached when there is one.
     func post(_ note: SaveNote, thumbnail: CGImage? = nil) {
+        guard !Self.isRunningTests else { return }
         // Encode now, while the image is in hand; the notification store takes the file over.
         let attachmentURL = thumbnail.flatMap(Self.writeAttachment)
         Task {
