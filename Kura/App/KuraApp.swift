@@ -7,6 +7,7 @@ struct KuraApp: App {
 
     init() {
         AppActions.shared.registerGlobalShortcuts()
+        ScreenCapture.register()
     }
 
     var body: some Scene {
