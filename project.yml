@@ -1,0 +1,72 @@
+name: Kura
+options:
+  bundleIdPrefix: com.rcurio
+  deploymentTarget:
+    macOS: "14.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+
+settings:
+  base:
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "6.0"
+    DEVELOPMENT_TEAM: 6H2HPMNB84
+    ENABLE_HARDENED_RUNTIME: YES
+    DEAD_CODE_STRIPPING: YES
+  configs:
+    # Debug is ad-hoc signed so anyone (and CI) can build and run it without an Apple account.
+    Debug:
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "-"
+    # Release is signed for direct distribution outside the Mac App Store.
+    Release:
+      CODE_SIGN_STYLE: Manual
+      CODE_SIGN_IDENTITY: "Developer ID Application"
+
+targets:
+  Kura:
+    type: application
+    platform: macOS
+    sources:
+      - Kura
+    info:
+      path: Kura/Info.plist
+      properties:
+        CFBundleDisplayName: Kura
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        # Menu bar app: no Dock icon or app menu.
+        LSUIElement: true
+        NSHumanReadableCopyright: ""
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.Kura
+        PRODUCT_NAME: Kura
+        GENERATE_INFOPLIST_FILE: NO
+
+  KuraTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - KuraTests
+    dependencies:
+      - target: Kura
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.KuraTests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Kura.app/Contents/MacOS/Kura"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
+schemes:
+  Kura:
+    build:
+      targets:
+        Kura: all
+        KuraTests: [test]
+    test:
+      targets:
+        - KuraTests
+      gatherCoverageData: true
