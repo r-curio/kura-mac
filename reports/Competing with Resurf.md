@@ -38,14 +38,14 @@ Resurf calls itself "A Personal Context Library": a local-first Mac app for savi
 - Onboarding doesn't make clear what syncs through iCloud and what stays local.
 - Price pushback from hobbyists, who suggested about €10 instead of $29–49.
 - One early report that the Intel build didn't work (January, possibly fixed).
-- Built and supported by one person, which is a risk for buyers. Kura has the same issue, so it isn't an angle to sell on.
+- Built and supported by one person, which is a risk for buyers. Nen has the same issue, so it isn't an angle to sell on.
 - It's growing in every direction: reader, PDF annotation, voice memos, AI assistant, knowledge base, bookmark manager. The relaunch name shows it moving toward DEVONthink, mymind and Raindrop.
 
 ## The hard truth
 
-**Resurf already ships nearly every feature Kura has planned**, including the ones that looked like Kura's edges in the Eagle report:
+**Resurf already ships nearly every feature Nen has planned**, including the ones that looked like Nen's edges in the Eagle report:
 
-| Kura plan | Resurf |
+| Nen plan | Resurf |
 |---|---|
 | Menu bar capture shortcut | ✅ |
 | Inbox, then sort | ✅ |
@@ -58,20 +58,20 @@ Resurf calls itself "A Personal Context Library": a local-first Mac app for savi
 | iCloud sync, local-first, no account | ✅ |
 | One-time price | ✅ $39 |
 
-A Kura that matches this list launches a year behind a well-reviewed, actively shipped competitor. **Kura needs a different core idea, not a different coat of paint.**
+A Nen that matches this list launches a year behind a well-reviewed, actively shipped competitor. **Nen needs a different core idea, not a different coat of paint.**
 
-## Where Kura can win
+## Where Nen can win
 
-Resurf is turning into a library for knowledge workers: things to read, recall and feed to AI. Eagle is a library for professional asset managers. The space between them is open: **somewhere to keep what inspires you and come back to it.** Pick one or two of these and build Kura around them.
+Resurf is turning into a library for knowledge workers: things to read, recall and feed to AI. Eagle is a library for professional asset managers. The space between them is open: **somewhere to keep what inspires you and come back to it.** Pick one or two of these and build Nen around them.
 
 1. **Visual first, for taste rather than knowledge.**
-   - Resurf's centre is articles, PDFs, notes and reading. Kura's centre would be images, screenshots, colours, type and quotes.
+   - Resurf's centre is articles, PDFs, notes and reading. Nen's centre would be images, screenshots, colours, type and quotes.
    - The library looks like a gallery or mood board, not a list.
    - This fits the "Gallery dark" design direction, and Resurf's plain white look is the opposite.
-2. **Bring things back to you** (the "kura" storehouse idea: treasures you take out again).
+2. **Bring things back to you** (the "nen" storehouse idea: treasures you take out again).
    - Most libraries are save-and-forget.
-   - Kura could show you old saves every day, put together "you saved these three months ago" sets, or offer a random walk through the library. A calm, deliberate ritual.
-   - Resurf is about search and asking. Kura can be about seeing your things again.
+   - Nen could show you old saves every day, put together "you saved these three months ago" sets, or offer a random walk through the library. A calm, deliberate ritual.
+   - Resurf is about search and asking. Nen can be about seeing your things again.
    - Check whether Resurf's "Similar Vibe" heads this way.
 3. **Boards you make and share.**
    - Turn a Space into an arranged board or canvas and export it as an image, PDF or private link to send to a client or friend.
@@ -82,7 +82,7 @@ Resurf is turning into a library for knowledge workers: things to read, recall a
    - Every import is a direct pitch to someone else's users.
 5. **Price for the hobbyist.**
    - Resurf costs $39 for 2 years of updates or $79 for life, and hobbyists push back on that.
-   - Kura at $19–25 one-time, or a free tier with a size cap, takes the price-sensitive buyers.
+   - Nen at $19–25 one-time, or a free tier with a size cap, takes the price-sensitive buyers.
 6. **Sync you can see.** Show clearly what syncs and what's local, which is a direct fix for a Resurf complaint. It's small, but it's the kind of polish that wins comparison posts.
 
 ## Where not to compete with Resurf
@@ -101,7 +101,7 @@ Resurf is ahead on all of these and is investing in them. Keep MCP and bring-you
 |---|---|---|
 | **Eagle** | Professionals with big asset libraries | Organise every file |
 | **Resurf** | Knowledge workers and their AI agents | Remember and recall everything |
-| **Kura** | People who collect taste | Keep what moves you, and see it again |
+| **Nen** | People who collect taste | Keep what moves you, and see it again |
 
 ## Sources
 

@@ -1,4 +1,4 @@
-name: Kura
+name: Nen
 options:
   bundleIdPrefix: com.rcurio
   deploymentTarget:
@@ -30,25 +30,25 @@ packages:
     from: "3.1.0"
 
 targets:
-  Kura:
+  Nen:
     type: application
     platform: macOS
     configFiles:
       Debug: Config/Signing.xcconfig
     sources:
-      - path: Kura
+      - path: Nen
         excludes:
           - Resources/Fonts
       # Bundled as a folder so the fonts and their licences land in Contents/Resources/Fonts.
-      - path: Kura/Resources/Fonts
+      - path: Nen/Resources/Fonts
         type: folder
         buildPhase: resources
     dependencies:
       - package: KeyboardShortcuts
     info:
-      path: Kura/Info.plist
+      path: Nen/Info.plist
       properties:
-        CFBundleDisplayName: Kura
+        CFBundleDisplayName: Nen
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
@@ -57,33 +57,33 @@ targets:
         NSHumanReadableCopyright: ""
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.Kura
-        PRODUCT_NAME: Kura
+        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.Nen
+        PRODUCT_NAME: Nen
         GENERATE_INFOPLIST_FILE: NO
 
-  KuraTests:
+  NenTests:
     type: bundle.unit-test
     platform: macOS
     configFiles:
       Debug: Config/Signing.xcconfig
     sources:
-      - KuraTests
+      - NenTests
     dependencies:
-      - target: Kura
+      - target: Nen
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.KuraTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.rcurio.NenTests
         GENERATE_INFOPLIST_FILE: YES
-        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Kura.app/Contents/MacOS/Kura"
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Nen.app/Contents/MacOS/Nen"
         BUNDLE_LOADER: "$(TEST_HOST)"
 
 schemes:
-  Kura:
+  Nen:
     build:
       targets:
-        Kura: all
-        KuraTests: [test]
+        Nen: all
+        NenTests: [test]
     test:
       targets:
-        - KuraTests
+        - NenTests
       gatherCoverageData: true

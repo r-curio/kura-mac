@@ -1,0 +1,217 @@
+import AppKit
+import SwiftUI
+
+// Nen's design tokens. Every value comes from the Paper file "Nen · Design exploration".
+// Views use these names and never raw hex codes or point sizes, so a change here
+// changes the whole app. Names follow the Paper CSS variables (`--color-surface` → `NenColor.surface`).
+
+// MARK: - Colour
+
+/// One colour token. Nen ships light colours only for now; a dark set can be added here
+/// later without touching any view.
+struct ColorToken: Sendable, Equatable {
+    let name: String
+    let value: UInt32
+
+    var color: Color { Color(nsColor: nsColor) }
+    var nsColor: NSColor { NSColor(rgb: value) }
+}
+
+extension NSColor {
+    convenience init(rgb: UInt32) {
+        self.init(
+            srgbRed: CGFloat((rgb >> 16) & 0xFF) / 255,
+            green: CGFloat((rgb >> 8) & 0xFF) / 255,
+            blue: CGFloat(rgb & 0xFF) / 255,
+            alpha: 1
+        )
+    }
+}
+
+/// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
+enum NenPalette {
+    static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
+    static let surface = ColorToken(name: "surface", value: 0xF4F4F2)
+    static let border = ColorToken(name: "border", value: 0xE6E6E6)
+    static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
+    static let text = ColorToken(name: "text", value: 0x161616)
+    static let textMuted = ColorToken(name: "text-muted", value: 0x6E6E6E)
+    static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
+    /// Text and icons on a `text` fill (the one primary action, the selection bar).
+    static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
+    /// Amber means only "unread / unsorted". A small dot, never text or a large fill.
+    static let accent = ColorToken(name: "accent", value: 0xFFB000)
+
+    static let all: [ColorToken] = [
+        bg, surface, border, borderStrong, text, textMuted, textSubtle, onDark, accent,
+    ]
+}
+
+enum NenColor {
+    static let bg = NenPalette.bg.color
+    static let surface = NenPalette.surface.color
+    static let border = NenPalette.border.color
+    static let borderStrong = NenPalette.borderStrong.color
+    static let text = NenPalette.text.color
+    static let textMuted = NenPalette.textMuted.color
+    static let textSubtle = NenPalette.textSubtle.color
+    static let onDark = NenPalette.onDark.color
+    static let accent = NenPalette.accent.color
+}
+
+// MARK: - Spacing, radius, size
+
+enum NenSpacing {
+    static let s1: CGFloat = 4
+    static let s2: CGFloat = 8
+    static let s3: CGFloat = 12
+    static let s4: CGFloat = 16
+    static let s5: CGFloat = 24
+    static let s6: CGFloat = 32
+    static let s7: CGFloat = 48
+    static let s8: CGFloat = 56
+    static let s9: CGFloat = 80
+}
+
+enum NenRadius {
+    /// Anything you can click: buttons, fields, sidebar rows, tag chips, icon buttons.
+    static let sm: CGFloat = 6
+    /// Containers: cards, sheets, the selection bar, saved images, text boxes.
+    static let md: CGFloat = 10
+    static let lg: CGFloat = 12
+}
+
+enum NenContainer {
+    static let sm: CGFloat = 420
+    static let md: CGFloat = 720
+    static let lg: CGFloat = 1000
+}
+
+enum NenStroke {
+    /// The single hairline used for outlines.
+    static let hairline: CGFloat = 1
+}
+
+enum NenOpacity {
+    static let muted: Double = 0.6
+    /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
+    static let wash: Double = 0.12
+}
+
+enum NenIconSize {
+    static let regular: CGFloat = NenSpacing.s4
+    static let small: CGFloat = NenSpacing.s3
+}
+
+// MARK: - Type
+
+enum NenTextSize {
+    static let xs: CGFloat = 12
+    static let sm: CGFloat = 14
+    static let base: CGFloat = 15
+    static let lg: CGFloat = 17
+    static let xl: CGFloat = 24
+    static let display: CGFloat = 56
+}
+
+enum NenLeading {
+    static let sm: CGFloat = 20
+    static let base: CGFloat = 23
+    static let lg: CGFloat = 26
+    static let display: CGFloat = 66
+}
+
+enum NenTracking {
+    /// Em values; multiply by the font size for SwiftUI's point-based tracking.
+    static let tight: CGFloat = -0.02
+    static let normal: CGFloat = 0
+}
+
+enum NenFontWeight: Sendable, CaseIterable {
+    case regular, medium, semibold
+}
+
+/// A complete text style: family, size, line height, tracking and weight.
+struct NenTextStyle: Sendable, Equatable {
+    enum Family: Sendable { case display, sans }
+
+    let family: Family
+    let size: CGFloat
+    let leading: CGFloat
+    let tracking: CGFloat
+    let weight: NenFontWeight
+
+    func weight(_ weight: NenFontWeight) -> NenTextStyle {
+        NenTextStyle(family: family, size: size, leading: leading, tracking: tracking, weight: weight)
+    }
+
+    var font: Font {
+        switch family {
+        case .display: NenFonts.display(size: size)
+        case .sans: NenFonts.sans(size: size, weight: weight)
+        }
+    }
+
+    var nsFont: NSFont {
+        switch family {
+        case .display: NenFonts.nsDisplay(size: size)
+        case .sans: NenFonts.nsSans(size: size, weight: weight)
+        }
+    }
+
+    /// Tracking in points for SwiftUI.
+    var trackingPoints: CGFloat { tracking * size }
+
+    /// Extra space between lines so lines sit `leading` apart.
+    var lineSpacing: CGFloat { max(0, leading - nsFont.nenLineHeight) }
+
+    /// Display headlines: Zen Old Mincho, only for big moments.
+    static let display = NenTextStyle(family: .display, size: NenTextSize.display, leading: NenLeading.display, tracking: NenTracking.tight, weight: .regular)
+    /// View titles.
+    static let title = NenTextStyle(family: .display, size: NenTextSize.xl, leading: NenLeading.lg, tracking: NenTracking.tight, weight: .regular)
+    static let lg = NenTextStyle(family: .sans, size: NenTextSize.lg, leading: NenLeading.lg, tracking: NenTracking.normal, weight: .regular)
+    static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)
+    /// Interface text: controls, rows, labels.
+    static let sm = NenTextStyle(family: .sans, size: NenTextSize.sm, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
+    static let xs = NenTextStyle(family: .sans, size: NenTextSize.xs, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
+}
+
+extension NSFont {
+    var nenLineHeight: CGFloat { ceil(ascender - descender + leading) }
+}
+
+extension View {
+    /// Applies a Nen text style: font, tracking and line height.
+    func nenText(_ style: NenTextStyle) -> some View {
+        font(style.font)
+            .tracking(style.trackingPoints)
+            .lineSpacing(style.lineSpacing)
+    }
+}
+
+// MARK: - Controls
+
+/// Controls come in two heights: regular (36) and small (28).
+enum NenControlSize: Sendable, CaseIterable {
+    case regular, small
+
+    var verticalPadding: CGFloat {
+        switch self {
+        case .regular: NenSpacing.s2
+        case .small: NenSpacing.s1
+        }
+    }
+
+    var horizontalPadding: CGFloat {
+        switch self {
+        case .regular: NenSpacing.s4
+        case .small: NenSpacing.s3
+        }
+    }
+
+    var textStyle: NenTextStyle { .sm }
+
+    var height: CGFloat { textStyle.leading + verticalPadding * 2 }
+
+    var iconSize: CGFloat { NenIconSize.regular }
+}

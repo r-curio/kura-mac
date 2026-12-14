@@ -5,6 +5,6 @@ DerivedData/
 .build/
 build/
 # Generated from project.yml by XcodeGen
-Kura.xcodeproj/
+Nen.xcodeproj/
 # Local signing override, see Config/Local.xcconfig.example
 Config/Local.xcconfig

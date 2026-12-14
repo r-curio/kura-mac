@@ -1,4 +1,4 @@
-# Kura
+# Nen
 
 A calm Mac library for visual inspiration. Save images, screenshots, GIFs, links, quotes and notes with one shortcut. AI that runs on your Mac sorts them into Spaces. Pay once.
 
@@ -9,15 +9,15 @@ You need macOS 14 or later, Xcode 26 or later and [XcodeGen](https://github.com/
 ```sh
 brew install xcodegen
 xcodegen generate
-open Kura.xcodeproj
+open Nen.xcodeproj
 ```
 
-Run the `Kura` scheme. Kura lives in the menu bar and has no Dock icon.
+Run the `Nen` scheme. Nen lives in the menu bar and has no Dock icon.
 
 To build and run the tests from the command line:
 
 ```sh
-xcodebuild test -project Kura.xcodeproj -scheme Kura -destination 'platform=macOS'
+xcodebuild test -project Nen.xcodeproj -scheme Nen -destination 'platform=macOS'
 ```
 
 Run `xcodegen generate` again after pulling changes that add, move or remove files, or that change `project.yml`.
@@ -27,19 +27,19 @@ Run `xcodegen generate` again after pulling changes that add, move or remove fil
 - **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
 - **Release** builds are signed with a Developer ID Application certificate for direct distribution, with the hardened runtime on.
 
-The bundle ID is `com.rcurio.Kura`. The team and signing settings live in `project.yml`.
+The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `project.yml`.
 
 ### Requirements at runtime
 
-Kura runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
+Nen runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
 
 ## Repo layout
 
-- `Kura/`: the app
-- `KuraTests/`: unit tests
+- `Nen/`: the app
+- `NenTests/`: unit tests
 - `project.yml`: XcodeGen project definition
 
-- `spec/Kura v1 spec.md`: what v1 does
+- `spec/Nen v1 spec.md`: what v1 does
 - `design/`: design rules and redesign explorations
 - `reports/`: competitor research (Eagle, Resurf, mymind), the idea council and naming research
 - `research_notes/`: naming research notes

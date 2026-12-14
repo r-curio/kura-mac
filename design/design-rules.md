@@ -1,8 +1,8 @@
-# Kura design rules
+# Nen design rules
 
 The interface should explain itself. If a screen needs a caption to be understood, fix the screen, not the caption.
 
-Tokens live in the Paper file "Kura · Design exploration". Use them for every value. Don't type raw hex codes or pixel sizes.
+Tokens live in the Paper file "Nen · Design exploration". Use them for every value. Don't type raw hex codes or pixel sizes.
 
 ## Agreed rules
 
