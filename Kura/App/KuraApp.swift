@@ -30,6 +30,12 @@ struct KuraApp: App {
             }
             .keyboardShortcut(",")
 
+            #if DEBUG
+            Button("Design gallery") {
+                DesignGalleryWindow.show()
+            }
+            #endif
+
             Button("Quit Kura") {
                 NSApplication.shared.terminate(nil)
             }
