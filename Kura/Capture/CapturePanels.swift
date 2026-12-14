@@ -1,28 +1,34 @@
 import AppKit
 import SwiftUI
 
-/// Small windows that float over other apps after a capture. Per the design rules they keep
-/// the standard macOS window shadow and have no border.
+/// What Kura shows after a capture or a drop. Confirmations go out as macOS notifications
+/// (`SaveNotifier`); the toast here is only the fallback when notifications are off. Floating
+/// windows keep the standard macOS window shadow and have no border, per the design rules.
 @MainActor
 enum CapturePanels {
     private static var toast: NSPanel?
     private static var toastDismissal: Task<Void, Never>?
     private static var permissionPanel: NSPanel?
 
-    // MARK: - Saved toast
+    // MARK: - Save confirmations
 
-    /// A brief "Saved to Inbox" near the top of the display the capture came from.
+    /// Confirms a save with a macOS notification, such as “Saved to Inbox”. When notifications
+    /// are off for Kura, a brief toast near the top of `display` says the same thing instead.
     static func showSaved(thumbnail: CGImage?, on display: CaptureDisplay?, place: SavedPlace = .inbox) {
-        showToast(SavedToast(thumbnail: thumbnail, place: place), on: display)
+        SaveNotifier.shared.post(.saved(place), thumbnail: thumbnail) {
+            showToast(SavedToast(thumbnail: thumbnail, place: place), on: display)
+        }
     }
 
     static func showFailed(on display: CaptureDisplay?) {
         showMessage(String(localized: "Couldn’t save the screenshot"), on: display)
     }
 
-    /// A brief line of text in the same toast, such as why a drop wasn't saved.
+    /// Says why something wasn't saved, as a notification, or a toast when notifications are off.
     static func showMessage(_ message: String, on display: CaptureDisplay?) {
-        showToast(MessageToast(message: message), on: display)
+        SaveNotifier.shared.post(.problem(message)) {
+            showToast(MessageToast(message: message), on: display)
+        }
     }
 
     private static func showToast(_ content: some View, on display: CaptureDisplay?) {
@@ -124,6 +130,8 @@ private struct SavedToast: View {
     let thumbnail: CGImage?
     let place: SavedPlace
 
+    private var title: String { SaveNote.saved(place).title }
+
     var body: some View {
         HStack(spacing: KuraSpacing.s3) {
             if let thumbnail {
@@ -146,13 +154,6 @@ private struct SavedToast: View {
         .padding(.vertical, KuraSpacing.s2)
         .padding(.leading, thumbnail == nil ? KuraSpacing.s4 : KuraSpacing.s2)
         .padding(.trailing, KuraSpacing.s4)
-    }
-
-    private var title: String {
-        switch place {
-        case .inbox: String(localized: "Saved to Inbox")
-        case .space(let name): String(localized: "Saved to \(name)")
-        }
     }
 }
 

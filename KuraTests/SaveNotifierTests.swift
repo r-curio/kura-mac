@@ -1,0 +1,38 @@
+import CoreGraphics
+import Foundation
+import Testing
+import UserNotifications
+@testable import Kura
+
+struct SaveNotifierTests {
+    @Test func savedToTheInbox() {
+        #expect(SaveNote.saved(.inbox).title == "Saved to Inbox")
+    }
+
+    @Test func savedToASpaceNamesIt() {
+        #expect(SaveNote.saved(.space("Brand refresh")).title == "Saved to Brand refresh")
+    }
+
+    @Test func problemsUseTheirMessage() {
+        #expect(SaveNote.problem("Kura can’t save “Report.pdf”").title == "Kura can’t save “Report.pdf”")
+    }
+
+    @Test @MainActor func requestHasOnlyATitleAndIsGrouped() {
+        let request = SaveNotifier.request(for: .saved(.inbox), attachmentURL: nil)
+        #expect(request.content.title == "Saved to Inbox")
+        #expect(request.content.subtitle.isEmpty)
+        #expect(request.content.body.isEmpty)
+        #expect(request.content.threadIdentifier == SaveNotifier.threadIdentifier)
+        #expect(request.content.attachments.isEmpty)
+        #expect(request.trigger == nil)
+    }
+
+    @Test @MainActor func requestAttachesTheThumbnail() throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appending(path: "thumbnail.png")
+        try Fixtures.writeImage(width: 40, height: 20, to: url)
+
+        let request = SaveNotifier.request(for: .saved(.inbox), attachmentURL: url)
+        #expect(request.content.attachments.count == 1)
+    }
+}

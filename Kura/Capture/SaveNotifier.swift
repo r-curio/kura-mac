@@ -1,0 +1,124 @@
+import AppKit
+import ImageIO
+import OSLog
+import UniformTypeIdentifiers
+import UserNotifications
+
+/// What a save confirmation says.
+enum SaveNote: Equatable, Sendable {
+    /// Something was saved, and where.
+    case saved(SavedPlace)
+    /// Something wasn't saved, and why, such as “Kura can’t save “Report.pdf””.
+    case problem(String)
+
+    var title: String {
+        switch self {
+        case .saved(.inbox): String(localized: "Saved to Inbox")
+        case .saved(.space(let name)): String(localized: "Saved to \(name)")
+        case .problem(let message): message
+        }
+    }
+}
+
+/// Posts save confirmations and errors as macOS notifications.
+///
+/// Kura asks for notification permission the first time it has something to confirm.
+/// When notifications are turned off for Kura, the caller's fallback runs instead, so a
+/// save or a refusal is never silent. Clicking a notification opens the library.
+@MainActor
+final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
+    static let shared = SaveNotifier()
+
+    /// Groups Kura's confirmations into one stack in Notification Center.
+    static let threadIdentifier = "com.rcurio.Kura.saves"
+
+    private static let logger = Logger(subsystem: "com.rcurio.Kura", category: "Notifications")
+
+    private var center: UNUserNotificationCenter { .current() }
+
+    /// Becomes the notification delegate, so banners also show while Kura is in front and
+    /// clicks open the library. Call when the app finishes launching.
+    func install() {
+        center.delegate = self
+    }
+
+    /// Posts `note`, with `thumbnail` attached when there is one. Runs `fallback` when Kura
+    /// isn't allowed to post notifications or posting fails.
+    func post(_ note: SaveNote, thumbnail: CGImage? = nil, fallback: @escaping @MainActor () -> Void) {
+        // Encode now, while the image is in hand; the notification store takes the file over.
+        let attachmentURL = thumbnail.flatMap(Self.writeAttachment)
+        Task {
+            guard await isAllowed() else {
+                if let attachmentURL { try? FileManager.default.removeItem(at: attachmentURL) }
+                fallback()
+                return
+            }
+            do {
+                try await center.add(Self.request(for: note, attachmentURL: attachmentURL))
+            } catch {
+                Self.logger.error("Could not post a notification: \(error)")
+                fallback()
+            }
+        }
+    }
+
+    /// The notification for `note`. Title only: the confirmation explains itself.
+    static func request(for note: SaveNote, attachmentURL: URL?) -> UNNotificationRequest {
+        let content = UNMutableNotificationContent()
+        content.title = note.title
+        content.threadIdentifier = threadIdentifier
+        if let attachmentURL,
+           let attachment = try? UNNotificationAttachment(identifier: "thumbnail", url: attachmentURL) {
+            content.attachments = [attachment]
+        }
+        return UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
+    }
+
+    private func isAllowed() async -> Bool {
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .authorized, .provisional:
+            return settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
+        case .notDetermined:
+            do {
+                return try await center.requestAuthorization(options: [.alert])
+            } catch {
+                Self.logger.error("Could not ask for notification permission: \(error)")
+                return false
+            }
+        default:
+            return false
+        }
+    }
+
+    /// Writes `image` as a PNG in a temporary folder, for a notification attachment.
+    private static func writeAttachment(_ image: CGImage) -> URL? {
+        let url = FileManager.default.temporaryDirectory
+            .appending(path: "Kura-notification-\(UUID().uuidString).png", directoryHint: .notDirectory)
+        guard let destination = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        CGImageDestinationAddImage(destination, image, nil)
+        return CGImageDestinationFinalize(destination) ? url : nil
+    }
+
+    // MARK: - UNUserNotificationCenterDelegate
+
+    /// Kura is often the app in front when it saves (a paste into the library window), and
+    /// macOS hides banners from the frontmost app unless asked.
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification
+    ) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse
+    ) async {
+        await MainActor.run {
+            AppActions.shared.perform(.openLibrary)
+        }
+    }
+}
