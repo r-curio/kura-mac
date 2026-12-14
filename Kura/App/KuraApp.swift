@@ -24,6 +24,7 @@ final class KuraAppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         MainActor.assumeIsolated {
             StatusItemController.shared.install()
+            SaveNotifier.shared.install()
         }
     }
 }
