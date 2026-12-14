@@ -24,7 +24,7 @@ Run `xcodegen generate` again after pulling changes that add, move or remove fil
 
 ### Signing
 
-- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account.
+- **Debug** builds are ad-hoc signed, so they build and run without an Apple developer account. macOS sees every ad-hoc rebuild as a new app, so permissions such as Screen Recording stop applying after a rebuild. To keep them, copy `Config/Local.xcconfig.example` to `Config/Local.xcconfig` (it's git-ignored), set a signing identity from your keychain (and your team, if it differs) and run `xcodegen generate`.
 - **Release** builds are signed with a Developer ID Application certificate for direct distribution, with the hardened runtime on.
 
 The bundle ID is `com.rcurio.Kura`. The team and signing settings live in `project.yml`.

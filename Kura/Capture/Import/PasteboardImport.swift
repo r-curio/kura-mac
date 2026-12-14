@@ -205,7 +205,7 @@ extension ImportDestination {
     }
 }
 
-/// What the toast says after a drop or paste.
+/// What the confirmation says after a drop or paste.
 enum ImportFeedback: Equatable, Sendable {
     case saved
     case message(String)

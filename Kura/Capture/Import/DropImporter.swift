@@ -190,15 +190,15 @@ final class PromisedFiles: @unchecked Sendable {
     }
 }
 
-/// Saves drops and pastes, from the menu bar icon or the library window, and shows the toast.
+/// Saves drops and pastes, from the menu bar icon or the library window, and confirms with a notification.
 @MainActor
 enum DropImporter {
     private static let logger = Logger(subsystem: "com.rcurio.Kura", category: "Import")
 
-    /// Where a drop or paste is going, as the toast names it.
+    /// Where a drop or paste is going, as the confirmation names it.
     struct Target {
         var destination: ImportDestination
-        /// The Space's name, for the toast. Ignored for the Inbox.
+        /// The Space's name, for the confirmation. Ignored for the Inbox.
         var spaceName: String?
         /// The library to save into. `nil` means the default library.
         var store: LibraryStore?
@@ -212,8 +212,6 @@ enum DropImporter {
         let sourceApp = PasteboardReader.sourceApp(of: pasteboard)
         let ownBundleID = Bundle.main.bundleIdentifier
         let destination = target.destination
-        let display = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }
-            .flatMap(CaptureDisplay.init(screen:))
 
         var contents = PasteboardReader.read(pasteboard)
         let promiseFolder = FileManager.default.temporaryDirectory
@@ -237,17 +235,17 @@ enum DropImporter {
                     ownBundleID: ownBundleID
                 )
             }.value
-            await save(plan, to: target, display: display)
+            await save(plan, to: target)
         }
     }
 
-    private static func save(_ plan: ImportPlan, to target: Target, display: CaptureDisplay?) async {
+    private static func save(_ plan: ImportPlan, to target: Target) async {
         let store: LibraryStore
         do {
             store = try target.store ?? LibraryStore(rootURL: defaultRootURL())
         } catch {
             logger.error("Could not open the library: \(error)")
-            CapturePanels.showMessage(String(localized: "Couldn’t save that"), on: display)
+            CapturePanels.showMessage(String(localized: "Couldn’t save that"))
             return
         }
 
@@ -262,16 +260,16 @@ enum DropImporter {
 
         switch ImportFeedback(plan: plan) {
         case .message(let message):
-            CapturePanels.showMessage(message, on: display)
+            CapturePanels.showMessage(message)
         case .saved where saved.isEmpty:
-            CapturePanels.showMessage(String(localized: "Couldn’t save that"), on: display)
+            CapturePanels.showMessage(String(localized: "Couldn’t save that"))
         case .saved:
             let place: SavedPlace = switch target.destination {
             case .inbox: .inbox
             case .space: .space(target.spaceName ?? "")
             }
             let thumbnail = saved.lazy.compactMap { thumbnailImage(for: $0, in: store) }.first
-            CapturePanels.showSaved(thumbnail: thumbnail, on: display, place: place)
+            CapturePanels.showSaved(thumbnail: thumbnail, place: place)
         }
     }
 
