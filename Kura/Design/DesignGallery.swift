@@ -120,15 +120,8 @@ enum DesignGalleryWindow {
     }
 }
 
-#Preview("Light") {
+#Preview {
     DesignGallery()
         .frame(width: KuraContainer.lg, height: KuraContainer.md)
-        .preferredColorScheme(.light)
-}
-
-#Preview("Dark") {
-    DesignGallery()
-        .frame(width: KuraContainer.lg, height: KuraContainer.md)
-        .preferredColorScheme(.dark)
 }
 #endif

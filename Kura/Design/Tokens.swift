@@ -7,22 +7,14 @@ import SwiftUI
 
 // MARK: - Colour
 
-/// One colour token with a value for light and dark appearance.
+/// One colour token. Kura ships light colours only for now; a dark set can be added here
+/// later without touching any view.
 struct ColorToken: Sendable, Equatable {
     let name: String
-    let light: UInt32
-    let dark: UInt32
+    let value: UInt32
 
     var color: Color { Color(nsColor: nsColor) }
-
-    var nsColor: NSColor {
-        let light = light
-        let dark = dark
-        return NSColor(name: NSColor.Name(name)) { appearance in
-            let isDark = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-            return NSColor(rgb: isDark ? dark : light)
-        }
-    }
+    var nsColor: NSColor { NSColor(rgb: value) }
 }
 
 extension NSColor {
@@ -36,22 +28,19 @@ extension NSColor {
     }
 }
 
-/// The palette. The interface stays neutral; saved content carries the colour.
-///
-/// Light values are the Paper tokens. The Paper file has no dark set yet, so the dark
-/// values are provisional until they are added there.
+/// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
 enum KuraPalette {
-    static let bg = ColorToken(name: "bg", light: 0xFFFFFF, dark: 0x161616)
-    static let surface = ColorToken(name: "surface", light: 0xF4F4F2, dark: 0x1F1F1E)
-    static let border = ColorToken(name: "border", light: 0xE6E6E6, dark: 0x2A2A2A)
-    static let borderStrong = ColorToken(name: "border-strong", light: 0xDADADA, dark: 0x3A3A3A)
-    static let text = ColorToken(name: "text", light: 0x161616, dark: 0xF4F4F2)
-    static let textMuted = ColorToken(name: "text-muted", light: 0x6E6E6E, dark: 0xA3A3A3)
-    static let textSubtle = ColorToken(name: "text-subtle", light: 0xA3A3A3, dark: 0x6E6E6E)
+    static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
+    static let surface = ColorToken(name: "surface", value: 0xF4F4F2)
+    static let border = ColorToken(name: "border", value: 0xE6E6E6)
+    static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
+    static let text = ColorToken(name: "text", value: 0x161616)
+    static let textMuted = ColorToken(name: "text-muted", value: 0x6E6E6E)
+    static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
     /// Text and icons on a `text` fill (the one primary action, the selection bar).
-    static let onDark = ColorToken(name: "on-dark", light: 0xFFFFFF, dark: 0x161616)
+    static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
     /// Amber means only "unread / unsorted". A small dot, never text or a large fill.
-    static let accent = ColorToken(name: "accent", light: 0xFFB000, dark: 0xFFB000)
+    static let accent = ColorToken(name: "accent", value: 0xFFB000)
 
     static let all: [ColorToken] = [
         bg, surface, border, borderStrong, text, textMuted, textSubtle, onDark, accent,

@@ -4,7 +4,7 @@ import Testing
 @testable import Kura
 
 struct DesignTokensTests {
-    /// The light palette must match the Paper file "Kura · Design exploration".
+    /// The palette must match the Paper file "Kura · Design exploration".
     @Test(arguments: [
         (KuraPalette.bg, 0xFFFFFF),
         (KuraPalette.surface, 0xF4F4F2),
@@ -16,22 +16,14 @@ struct DesignTokensTests {
         (KuraPalette.onDark, 0xFFFFFF),
         (KuraPalette.accent, 0xFFB000),
     ] as [(ColorToken, UInt32)])
-    func lightPaletteMatchesPaper(token: ColorToken, hex: UInt32) {
-        #expect(token.light == hex)
+    func paletteMatchesPaper(token: ColorToken, hex: UInt32) {
+        #expect(token.value == hex)
     }
 
-    @Test func colorsResolvePerAppearance() throws {
-        let token = KuraPalette.text
-        let light = try resolved(token, .aqua)
-        let dark = try resolved(token, .darkAqua)
-        #expect(light == token.light)
-        #expect(dark == token.dark)
-        #expect(light != dark)
-    }
-
-    @Test func onDarkContrastsWithTextFillInBothAppearances() {
-        #expect(KuraPalette.onDark.light != KuraPalette.text.light)
-        #expect(KuraPalette.onDark.dark != KuraPalette.text.dark)
+    @Test func colorsResolveToTheirTokenValue() {
+        for token in KuraPalette.all {
+            #expect(srgb(token.nsColor) == token.value, "\(token.name)")
+        }
     }
 
     @Test func spacingScaleMatchesPaper() {
@@ -66,18 +58,12 @@ struct DesignTokensTests {
         #expect(KuraTextStyle.display.trackingPoints == KuraTracking.tight * KuraTextSize.display)
     }
 
-    private func resolved(_ token: ColorToken, _ name: NSAppearance.Name) throws -> UInt32 {
-        let appearance = try #require(NSAppearance(named: name))
-        var rgb: UInt32 = 0
-        appearance.performAsCurrentDrawingAppearance {
-            if let color = token.nsColor.usingColorSpace(.sRGB) {
-                let r = UInt32((color.redComponent * 255).rounded())
-                let g = UInt32((color.greenComponent * 255).rounded())
-                let b = UInt32((color.blueComponent * 255).rounded())
-                rgb = (r << 16) | (g << 8) | b
-            }
-        }
-        return rgb
+    private func srgb(_ color: NSColor) -> UInt32? {
+        guard let color = color.usingColorSpace(.sRGB) else { return nil }
+        let r = UInt32((color.redComponent * 255).rounded())
+        let g = UInt32((color.greenComponent * 255).rounded())
+        let b = UInt32((color.blueComponent * 255).rounded())
+        return (r << 16) | (g << 8) | b
     }
 }
 
