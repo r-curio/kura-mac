@@ -13,21 +13,6 @@ struct CaptureGeometryTests {
     let above = CaptureDisplay(id: 3, frame: CGRect(x: 0, y: 982, width: 2560, height: 1440), scale: 2)
     let left = CaptureDisplay(id: 4, frame: CGRect(x: -1440, y: 0, width: 1440, height: 900), scale: 2)
 
-    var displays: [CaptureDisplay] { [laptop, external, above, left] }
-
-    @Test func findsTheDisplayUnderAPoint() {
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 100, y: 100), in: displays) == laptop)
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 2000, y: -100), in: displays) == external)
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 100, y: 2000), in: displays) == above)
-        #expect(CaptureGeometry.display(containing: CGPoint(x: -10, y: 10), in: displays) == left)
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 5000, y: 5000), in: displays) == nil)
-    }
-
-    @Test func sharedEdgesBelongToTheDisplayThatStartsThere() {
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 1512, y: 10), in: displays) == external)
-        #expect(CaptureGeometry.display(containing: CGPoint(x: 10, y: 982), in: displays) == above)
-    }
-
     @Test func selectionWorksInEveryDragDirection() {
         let bounds = laptop.frame
         let expected = CGRect(x: 100, y: 200, width: 300, height: 400)

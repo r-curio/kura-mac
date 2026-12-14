@@ -23,27 +23,41 @@ final class ScreenCapture {
     func takeScreenshot() {
         guard !isCapturing else { return }
 
-        switch ScreenRecordingPermission.nextStep() {
-        case .capture:
-            break
-        case .askSystem:
-            ScreenRecordingPermission.askSystem()
-            return
-        case .explainFix:
-            CapturePanels.showScreenRecordingOff()
-            return
-        }
-
-        // Read before the overlay appears, so the source is the app the user was looking at.
+        // Read before anything appears, so the source is the app the user was looking at.
         let frontmost = NSWorkspace.shared.frontmostApplication.map {
             FrontmostApp(name: $0.localizedName, bundleID: $0.bundleIdentifier)
         }
 
+        switch ScreenRecordingPermission.nextStep() {
+        case .capture:
+            selectAndCapture(source: frontmost)
+        case .askSystem:
+            ScreenRecordingPermission.request()
+        case .explainFix:
+            // The preflight check can stay false until Kura relaunches, even after the user
+            // turned the permission on, so ask ScreenCaptureKit before explaining anything.
+            isCapturing = true
+            Task {
+                let canCapture = await ScreenRecordingPermission.canCaptureNow()
+                isCapturing = false
+                if canCapture {
+                    selectAndCapture(source: frontmost)
+                } else {
+                    // Also puts Kura back in the Screen Recording list if it was reset.
+                    ScreenRecordingPermission.request()
+                    CapturePanels.showScreenRecordingOff()
+                }
+            }
+        }
+    }
+
+    private func selectAndCapture(source: FrontmostApp?) {
+        guard !isCapturing else { return }
         isCapturing = true
         Task {
             defer { isCapturing = false }
             guard let region = await overlay.selectRegion() else { return }
-            await captureAndSave(region, source: frontmost)
+            await captureAndSave(region, source: source)
         }
     }
 
@@ -122,11 +136,22 @@ enum ScreenRecordingPermission {
         )
     }
 
-    /// Shows the macOS prompt, which offers to open System Settings. The next press of the
-    /// shortcut captures if the user allowed it, or explains the fix if they didn't.
-    static func askSystem(defaults: UserDefaults = .standard) {
+    /// Shows the macOS prompt the first time, which offers to open System Settings. Once the
+    /// user has answered it shows nothing, but it still adds Kura to the Screen Recording list
+    /// if that list was reset. The next press captures if allowed, or explains the fix if not.
+    static func request(defaults: UserDefaults = .standard) {
         defaults.set(true, forKey: askedKey)
         _ = CGRequestScreenCaptureAccess()
+    }
+
+    /// Whether ScreenCaptureKit will capture right now, whatever the preflight check says.
+    static func canCaptureNow() async -> Bool {
+        do {
+            _ = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// Whether a capture error means the permission is off, rather than something else going wrong.

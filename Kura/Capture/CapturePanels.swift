@@ -54,7 +54,7 @@ enum CapturePanels {
                 closePermissionPanel()
             },
             dismiss: { closePermissionPanel() }
-        ), canBecomeKey: true)
+        ), canBecomeKey: true, onCancel: { closePermissionPanel() })
         panel.center()
         NSApp.activate(ignoringOtherApps: true)
         panel.makeKeyAndOrderFront(nil)
@@ -68,7 +68,7 @@ enum CapturePanels {
 
     // MARK: - Helpers
 
-    private static func floatingPanel(content: some View, canBecomeKey: Bool = false) -> NSPanel {
+    private static func floatingPanel(content: some View, canBecomeKey: Bool = false, onCancel: (() -> Void)? = nil) -> NSPanel {
         let hosting = NSHostingView(rootView: content
             .background(KuraColor.bg)
             .clipShape(RoundedRectangle(cornerRadius: KuraRadius.md, style: .continuous)))
@@ -80,6 +80,7 @@ enum CapturePanels {
             defer: false
         )
         panel.allowsKey = canBecomeKey
+        panel.onCancel = onCancel
         panel.contentView = hosting
         panel.isOpaque = false
         panel.backgroundColor = .clear
@@ -100,10 +101,11 @@ enum CapturePanels {
 
 private final class FloatingPanel: NSPanel {
     var allowsKey = false
+    var onCancel: (() -> Void)?
     override var canBecomeKey: Bool { allowsKey }
 
     override func cancelOperation(_ sender: Any?) {
-        if allowsKey { orderOut(nil) }
+        onCancel?()
     }
 }
 

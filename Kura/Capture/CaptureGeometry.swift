@@ -34,15 +34,6 @@ enum CaptureGeometry {
     /// Selections smaller than this on either side are treated as a stray click and cancel.
     static let minimumSide: CGFloat = 4
 
-    /// The display under a point. Display frames touch but don't overlap, so a point on a
-    /// shared edge belongs to the display whose frame starts there.
-    static func display(containing point: CGPoint, in displays: [CaptureDisplay]) -> CaptureDisplay? {
-        displays.first { display in
-            let frame = display.frame
-            return point.x >= frame.minX && point.x < frame.maxX && point.y >= frame.minY && point.y < frame.maxY
-        }
-    }
-
     /// The rectangle dragged from `start` to `current`, in any direction, clamped to `bounds`.
     /// A selection stays on the display it started on, like the system screenshot tool.
     static func selection(from start: CGPoint, to current: CGPoint, clampedTo bounds: CGRect) -> CGRect {

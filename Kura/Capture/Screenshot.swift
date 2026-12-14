@@ -48,7 +48,8 @@ enum ScreenRecordingStep: Equatable, Sendable {
     case capture
     /// Never asked before: let macOS show its own prompt, at the moment of first capture.
     case askSystem
-    /// Asked before and still off (denied, revoked, or macOS asking again): explain the fix.
+    /// Asked before and the preflight check says off: confirm with ScreenCaptureKit, then
+    /// explain the fix if it really is off (denied, revoked, or macOS asking again).
     case explainFix
 
     static func next(hasAccess: Bool, hasAskedBefore: Bool) -> ScreenRecordingStep {
