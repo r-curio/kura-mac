@@ -61,8 +61,11 @@ enum CapturePanels {
         permissionPanel?.orderOut(nil)
         let panel = floatingPanel(content: ScreenRecordingOffView(
             openSettings: {
-                NSWorkspace.shared.open(ScreenRecordingPermission.settingsURL)
                 closePermissionPanel()
+                // Puts Kura back in the Screen Recording list if it was reset, so there is a
+                // switch to turn on. Done after the panel closes, so it can't cover a macOS prompt.
+                ScreenRecordingPermission.request()
+                NSWorkspace.shared.open(ScreenRecordingPermission.settingsURL)
             },
             dismiss: { closePermissionPanel() }
         ), canBecomeKey: true, onCancel: { closePermissionPanel() })

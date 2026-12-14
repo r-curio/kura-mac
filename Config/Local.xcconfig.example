@@ -1,0 +1,7 @@
+// Copy this file to Config/Local.xcconfig (it is git-ignored) to sign your local Debug
+// builds with a real certificate. macOS then recognises Kura across rebuilds, so the
+// Screen Recording and notification permissions you grant stay granted.
+//
+// Use any code-signing identity in your keychain for the team in project.yml
+// (`security find-identity -v -p codesigning` lists them). Run `xcodegen generate` after.
+CODE_SIGN_IDENTITY[config=Debug] = Developer ID Application

@@ -43,8 +43,8 @@ final class ScreenCapture {
                 if canCapture {
                     selectAndCapture(source: frontmost)
                 } else {
-                    // Also puts Kura back in the Screen Recording list if it was reset.
-                    ScreenRecordingPermission.request()
+                    // Only Kura's panel here: asking macOS now could raise its own prompt
+                    // underneath. The panel asks macOS when the user chooses to fix it.
                     CapturePanels.showScreenRecordingOff()
                 }
             }

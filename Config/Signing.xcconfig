@@ -1,0 +1,3 @@
+// Applied to both targets. Debug builds are ad-hoc signed unless Config/Local.xcconfig,
+// which is not checked in, says otherwise. See Config/Local.xcconfig.example.
+#include? "Local.xcconfig"

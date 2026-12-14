@@ -33,6 +33,9 @@ targets:
   Kura:
     type: application
     platform: macOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     sources:
       - path: Kura
         excludes:
@@ -62,6 +65,9 @@ targets:
   KuraTests:
     type: bundle.unit-test
     platform: macOS
+    configFiles:
+      Debug: Config/Signing.xcconfig
+      Release: Config/Signing.xcconfig
     sources:
       - KuraTests
     dependencies:
