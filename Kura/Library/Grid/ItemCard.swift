@@ -1,0 +1,182 @@
+import SwiftUI
+
+/// One card in the grid. Saved content carries the colour; the card around it stays neutral.
+/// No card names its type: a quote looks like a quote, a screenshot like a screenshot.
+struct ItemCard: View {
+    let item: Item
+    let picture: CardPicture?
+    let width: CGFloat
+
+    var body: some View {
+        let content = CardContent(item: item, aspectRatio: picture?.aspectRatio)
+        Group {
+            switch content {
+            case .picture(let ratio):
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
+            case .link(let title, let host, let ratio):
+                LinkCard(item: item, title: title, host: host, url: picture?.url, aspectRatio: ratio, width: width)
+            case .quote(let text):
+                TextCard(text: text, style: content.quoteStyle, fill: KuraColor.bg, outlined: true)
+            case .note(let text):
+                TextCard(text: text, style: KuraTextStyle.base.weight(.medium), fill: KuraColor.surface, outlined: false)
+            }
+        }
+        .frame(width: width)
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private let cardShape = RoundedRectangle(cornerRadius: KuraRadius.md, style: .continuous)
+
+/// Images, screenshots, GIFs and videos: the picture fills the card.
+private struct PictureCard: View {
+    let item: Item
+    let url: URL?
+    let aspectRatio: CGFloat?
+    let width: CGFloat
+
+    var body: some View {
+        CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? KuraColor.surface, width: width)
+            .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
+            .overlay(alignment: .topTrailing) {
+                if item.type == .video {
+                    StatusMark(systemName: "play.fill")
+                        .padding(KuraSpacing.s3)
+                }
+            }
+            .clipShape(cardShape)
+            .overlay(PictureEdge())
+            .accessibilityLabel(item.title)
+    }
+}
+
+/// A link: its picture when it has one, then its title and the site it's on.
+private struct LinkCard: View {
+    let item: Item
+    let title: String
+    let host: String?
+    let url: URL?
+    let aspectRatio: CGFloat?
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            if let aspectRatio {
+                CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? KuraColor.border, width: width)
+                    .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
+                    .clipped()
+            }
+            VStack(alignment: .leading, spacing: KuraSpacing.s1) {
+                Text(title)
+                    .kuraText(KuraTextStyle.base.weight(.medium))
+                    .foregroundStyle(KuraColor.text)
+                    .lineLimit(LibraryMetrics.linkTitleLineLimit)
+                if let host {
+                    Text(host)
+                        .kuraText(.sm)
+                        .foregroundStyle(KuraColor.textMuted)
+                        .lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(LibraryMetrics.cardPadding)
+        }
+        .background(KuraColor.surface)
+        .clipShape(cardShape)
+    }
+}
+
+/// Quotes (white with a hairline) and notes (surface fill). The words keep their own punctuation.
+private struct TextCard: View {
+    let text: String
+    let style: KuraTextStyle
+    let fill: Color
+    let outlined: Bool
+
+    var body: some View {
+        Text(text)
+            .kuraText(style)
+            .foregroundStyle(KuraColor.text)
+            .lineLimit(LibraryMetrics.textCardLineLimit)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(LibraryMetrics.cardPadding)
+            .background(cardShape.fill(fill))
+            .overlay {
+                if outlined {
+                    cardShape.strokeBorder(KuraColor.border, lineWidth: KuraStroke.hairline)
+                }
+            }
+    }
+}
+
+/// A small round mark on a picture, such as the play mark on a video.
+private struct StatusMark: View {
+    let systemName: String
+
+    var body: some View {
+        KuraIcon(systemName, size: KuraIconSize.small)
+            .foregroundStyle(KuraColor.text)
+            .frame(width: KuraSpacing.s5, height: KuraSpacing.s5)
+            .background(Circle().fill(KuraColor.bg))
+    }
+}
+
+/// A hairline that shows on light pictures, so they don't melt into the white page,
+/// and all but disappears on dark ones.
+private struct PictureEdge: View {
+    var body: some View {
+        cardShape
+            .strokeBorder(KuraColor.border, lineWidth: KuraStroke.hairline)
+            .blendMode(.multiply)
+            .allowsHitTesting(false)
+    }
+}
+
+/// Draws a picture filling its frame, decoded at the size it's shown.
+/// Shows the item's main colour until the picture is ready.
+private struct CardImage: View {
+    let url: URL?
+    let placeholder: Color
+    let width: CGFloat
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: CGImage?
+
+    private var maxPixelSize: Int { Int((width * displayScale).rounded(.up)) }
+
+    var body: some View {
+        placeholder
+            .overlay {
+                if let image = image ?? url.flatMap({ ThumbnailCache.shared.cachedImage(at: $0, maxPixelSize: maxPixelSize) }) {
+                    Image(decorative: image, scale: displayScale)
+                        .resizable()
+                        .scaledToFill()
+                }
+            }
+            .clipped()
+            .task(id: TaskID(url: url, size: ThumbnailCache.bucket(maxPixelSize))) {
+                guard let url else {
+                    image = nil
+                    return
+                }
+                image = await ThumbnailCache.shared.image(at: url, maxPixelSize: maxPixelSize)
+            }
+    }
+
+    private struct TaskID: Equatable {
+        let url: URL?
+        let size: Int
+    }
+}
+
+extension Color {
+    /// A colour from a saved item's palette (`#RRGGBB`). Content colour only; the
+    /// interface itself uses the palette tokens.
+    init?(hexString: String?) {
+        guard var hex = hexString?.trimmingCharacters(in: .whitespaces) else { return nil }
+        if hex.hasPrefix("#") { hex.removeFirst() }
+        guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
+        self.init(nsColor: NSColor(rgb: value))
+    }
+}
