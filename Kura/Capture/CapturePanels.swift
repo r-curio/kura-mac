@@ -1,57 +1,27 @@
 import AppKit
 import SwiftUI
 
-/// What Kura shows after a capture or a drop. Confirmations go out as macOS notifications
-/// (`SaveNotifier`); the toast here is only the fallback when notifications are off. Floating
-/// windows keep the standard macOS window shadow and have no border, per the design rules.
+/// What Kura shows after a capture or a drop. Save confirmations and errors are macOS
+/// notifications (`SaveNotifier`). The one window here, the Screen Recording panel, keeps the
+/// standard macOS window shadow and has no border, per the design rules.
 @MainActor
 enum CapturePanels {
-    private static var toast: NSPanel?
-    private static var toastDismissal: Task<Void, Never>?
     private static var permissionPanel: NSPanel?
 
     // MARK: - Save confirmations
 
-    /// Confirms a save with a macOS notification, such as “Saved to Inbox”. When notifications
-    /// are off for Kura, a brief toast near the top of `display` says the same thing instead.
-    static func showSaved(thumbnail: CGImage?, on display: CaptureDisplay?, place: SavedPlace = .inbox) {
-        SaveNotifier.shared.post(.saved(place), thumbnail: thumbnail) {
-            showToast(SavedToast(thumbnail: thumbnail, place: place), on: display)
-        }
+    /// Confirms a save with a macOS notification, such as “Saved to Inbox”.
+    static func showSaved(thumbnail: CGImage?, place: SavedPlace = .inbox) {
+        SaveNotifier.shared.post(.saved(place), thumbnail: thumbnail)
     }
 
-    static func showFailed(on display: CaptureDisplay?) {
-        showMessage(String(localized: "Couldn’t save the screenshot"), on: display)
+    static func showFailed() {
+        showMessage(String(localized: "Couldn’t save the screenshot"))
     }
 
-    /// Says why something wasn't saved, as a notification, or a toast when notifications are off.
-    static func showMessage(_ message: String, on display: CaptureDisplay?) {
-        SaveNotifier.shared.post(.problem(message)) {
-            showToast(MessageToast(message: message), on: display)
-        }
-    }
-
-    private static func showToast(_ content: some View, on display: CaptureDisplay?) {
-        toastDismissal?.cancel()
-        toast?.orderOut(nil)
-
-        let panel = floatingPanel(content: content)
-        let screenFrame = screen(for: display)?.visibleFrame ?? NSScreen.main?.visibleFrame ?? .zero
-        let size = panel.frame.size
-        panel.setFrameOrigin(CGPoint(x: screenFrame.midX - size.width / 2, y: screenFrame.maxY - size.height - KuraSpacing.s5))
-        panel.alphaValue = 0
-        panel.orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { $0.duration = 0.15; panel.animator().alphaValue = 1 }
-        toast = panel
-
-        toastDismissal = Task { @MainActor in
-            try? await Task.sleep(for: .seconds(1.6))
-            guard !Task.isCancelled, toast === panel else { return }
-            await NSAnimationContext.runAnimationGroup { $0.duration = 0.3; panel.animator().alphaValue = 0 }
-            guard toast === panel else { return }
-            panel.orderOut(nil)
-            toast = nil
-        }
+    /// Says why something wasn't saved, as a macOS notification.
+    static func showMessage(_ message: String) {
+        SaveNotifier.shared.post(.problem(message))
     }
 
     // MARK: - Screen Recording
@@ -107,10 +77,6 @@ enum CapturePanels {
         return panel
     }
 
-    private static func screen(for display: CaptureDisplay?) -> NSScreen? {
-        guard let display else { return nil }
-        return NSScreen.screens.first { CaptureDisplay(screen: $0)?.id == display.id }
-    }
 }
 
 private final class FloatingPanel: NSPanel {
@@ -123,53 +89,10 @@ private final class FloatingPanel: NSPanel {
     }
 }
 
-/// Where something was saved, as the saved toast names it.
+/// Where something was saved, as the confirmation names it.
 enum SavedPlace: Equatable, Sendable {
     case inbox
     case space(String)
-}
-
-private struct SavedToast: View {
-    let thumbnail: CGImage?
-    let place: SavedPlace
-
-    private var title: String { SaveNote.saved(place).title }
-
-    var body: some View {
-        HStack(spacing: KuraSpacing.s3) {
-            if let thumbnail {
-                Image(decorative: thumbnail, scale: 1)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-                    .frame(width: KuraSpacing.s6, height: KuraSpacing.s6)
-                    .clipShape(RoundedRectangle(cornerRadius: KuraRadius.sm, style: .continuous))
-            }
-            Text(title)
-                .kuraText(.sm.weight(.medium))
-                .foregroundStyle(KuraColor.text)
-            // The amber dot means unsorted, so it only shows for the Inbox.
-            if place == .inbox {
-                Circle()
-                    .fill(KuraColor.accent)
-                    .frame(width: KuraSpacing.s2, height: KuraSpacing.s2)
-            }
-        }
-        .padding(.vertical, KuraSpacing.s2)
-        .padding(.leading, thumbnail == nil ? KuraSpacing.s4 : KuraSpacing.s2)
-        .padding(.trailing, KuraSpacing.s4)
-    }
-}
-
-private struct MessageToast: View {
-    let message: String
-
-    var body: some View {
-        Text(message)
-            .kuraText(.sm.weight(.medium))
-            .foregroundStyle(KuraColor.text)
-            .padding(.vertical, KuraSpacing.s3)
-            .padding(.horizontal, KuraSpacing.s4)
-    }
 }
 
 private struct ScreenRecordingOffView: View {

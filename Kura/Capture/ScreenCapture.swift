@@ -73,7 +73,7 @@ final class ScreenCapture {
                 CapturePanels.showScreenRecordingOff()
             } else {
                 Self.logger.error("Capture failed: \(error)")
-                CapturePanels.showFailed(on: region.display)
+                CapturePanels.showFailed()
             }
             return
         }
@@ -81,10 +81,10 @@ final class ScreenCapture {
         let item = Screenshot.makeItem(source: source, ownBundleID: Bundle.main.bundleIdentifier)
         do {
             try await Self.save(image, scale: region.display.scale, as: item)
-            CapturePanels.showSaved(thumbnail: image, on: region.display)
+            CapturePanels.showSaved(thumbnail: image)
         } catch {
             Self.logger.error("Could not save screenshot: \(error)")
-            CapturePanels.showFailed(on: region.display)
+            CapturePanels.showFailed()
         }
     }
 
@@ -105,7 +105,7 @@ enum RegionCapturer {
         guard let display = content.displays.first(where: { $0.displayID == region.display.id }) else {
             throw ScreenshotError.displayNotFound
         }
-        // Leave Kura's own windows (the overlay, a toast) out of the picture.
+        // Leave Kura's own windows (the overlay, a panel) out of the picture.
         let ownPID = ProcessInfo.processInfo.processIdentifier
         let kura = content.applications.filter { $0.processID == ownPID }
         let filter = SCContentFilter(display: display, excludingApplications: kura, exceptingWindows: [])

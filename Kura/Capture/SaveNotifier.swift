@@ -23,8 +23,8 @@ enum SaveNote: Equatable, Sendable {
 /// Posts save confirmations and errors as macOS notifications.
 ///
 /// Kura asks for notification permission the first time it has something to confirm.
-/// When notifications are turned off for Kura, the caller's fallback runs instead, so a
-/// save or a refusal is never silent. Clicking a notification opens the library.
+/// When notifications are off for Kura, nothing is shown; the saved item still appears in
+/// the library. Clicking a notification opens the library.
 @MainActor
 final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let shared = SaveNotifier()
@@ -42,22 +42,20 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         center.delegate = self
     }
 
-    /// Posts `note`, with `thumbnail` attached when there is one. Runs `fallback` when Kura
-    /// isn't allowed to post notifications or posting fails.
-    func post(_ note: SaveNote, thumbnail: CGImage? = nil, fallback: @escaping @MainActor () -> Void) {
+    /// Posts `note`, with `thumbnail` attached when there is one.
+    func post(_ note: SaveNote, thumbnail: CGImage? = nil) {
         // Encode now, while the image is in hand; the notification store takes the file over.
         let attachmentURL = thumbnail.flatMap(Self.writeAttachment)
         Task {
             guard await isAllowed() else {
                 if let attachmentURL { try? FileManager.default.removeItem(at: attachmentURL) }
-                fallback()
+                Self.logger.notice("Notifications are off for Kura; not confirming \(note.title, privacy: .public)")
                 return
             }
             do {
                 try await center.add(Self.request(for: note, attachmentURL: attachmentURL))
             } catch {
                 Self.logger.error("Could not post a notification: \(error)")
-                fallback()
             }
         }
     }
