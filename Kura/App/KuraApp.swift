@@ -1,9 +1,9 @@
-import KeyboardShortcuts
+import AppKit
 import SwiftUI
 
 @main
 struct KuraApp: App {
-    private var actions: AppActions { .shared }
+    @NSApplicationDelegateAdaptor private var appDelegate: KuraAppDelegate
 
     init() {
         AppActions.shared.registerGlobalShortcuts()
@@ -12,36 +12,18 @@ struct KuraApp: App {
     }
 
     var body: some Scene {
-        MenuBarExtra("Kura", systemImage: "tray.full") {
-            Button("Open library") {
-                actions.perform(.openLibrary)
-            }
+        // The menu bar icon and its menu are AppKit (`StatusItemController`), so the icon
+        // can take drops. SwiftUI still needs a scene; this one shows no window.
+        Settings {
+            EmptyView()
+        }
+    }
+}
 
-            Button("New capture") {
-                actions.perform(.showCapturePanel)
-            }
-            .globalKeyboardShortcut(.capturePanel)
-
-            Button("Take screenshot") {
-                actions.perform(.takeScreenshot)
-            }
-            .globalKeyboardShortcut(.screenshot)
-
-            Button("Settings…") {
-                actions.perform(.openSettings)
-            }
-            .keyboardShortcut(",")
-
-            #if DEBUG
-            Button("Design gallery") {
-                DesignGalleryWindow.show()
-            }
-            #endif
-
-            Button("Quit Kura") {
-                NSApplication.shared.terminate(nil)
-            }
-            .keyboardShortcut("q")
+final class KuraAppDelegate: NSObject, NSApplicationDelegate {
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        MainActor.assumeIsolated {
+            StatusItemController.shared.install()
         }
     }
 }

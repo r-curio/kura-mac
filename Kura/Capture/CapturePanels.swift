@@ -12,12 +12,17 @@ enum CapturePanels {
     // MARK: - Saved toast
 
     /// A brief "Saved to Inbox" near the top of the display the capture came from.
-    static func showSaved(thumbnail: CGImage?, on display: CaptureDisplay?) {
-        showToast(SavedToast(thumbnail: thumbnail), on: display)
+    static func showSaved(thumbnail: CGImage?, on display: CaptureDisplay?, place: SavedPlace = .inbox) {
+        showToast(SavedToast(thumbnail: thumbnail, place: place), on: display)
     }
 
     static func showFailed(on display: CaptureDisplay?) {
-        showToast(FailedToast(), on: display)
+        showMessage(String(localized: "Couldn’t save the screenshot"), on: display)
+    }
+
+    /// A brief line of text in the same toast, such as why a drop wasn't saved.
+    static func showMessage(_ message: String, on display: CaptureDisplay?) {
+        showToast(MessageToast(message: message), on: display)
     }
 
     private static func showToast(_ content: some View, on display: CaptureDisplay?) {
@@ -109,8 +114,15 @@ private final class FloatingPanel: NSPanel {
     }
 }
 
+/// Where something was saved, as the saved toast names it.
+enum SavedPlace: Equatable, Sendable {
+    case inbox
+    case space(String)
+}
+
 private struct SavedToast: View {
     let thumbnail: CGImage?
+    let place: SavedPlace
 
     var body: some View {
         HStack(spacing: KuraSpacing.s3) {
@@ -121,22 +133,34 @@ private struct SavedToast: View {
                     .frame(width: KuraSpacing.s6, height: KuraSpacing.s6)
                     .clipShape(RoundedRectangle(cornerRadius: KuraRadius.sm, style: .continuous))
             }
-            Text("Saved to Inbox")
+            Text(title)
                 .kuraText(.sm.weight(.medium))
                 .foregroundStyle(KuraColor.text)
-            Circle()
-                .fill(KuraColor.accent)
-                .frame(width: KuraSpacing.s2, height: KuraSpacing.s2)
+            // The amber dot means unsorted, so it only shows for the Inbox.
+            if place == .inbox {
+                Circle()
+                    .fill(KuraColor.accent)
+                    .frame(width: KuraSpacing.s2, height: KuraSpacing.s2)
+            }
         }
         .padding(.vertical, KuraSpacing.s2)
         .padding(.leading, thumbnail == nil ? KuraSpacing.s4 : KuraSpacing.s2)
         .padding(.trailing, KuraSpacing.s4)
     }
+
+    private var title: String {
+        switch place {
+        case .inbox: String(localized: "Saved to Inbox")
+        case .space(let name): String(localized: "Saved to \(name)")
+        }
+    }
 }
 
-private struct FailedToast: View {
+private struct MessageToast: View {
+    let message: String
+
     var body: some View {
-        Text("Couldn’t save the screenshot")
+        Text(message)
             .kuraText(.sm.weight(.medium))
             .foregroundStyle(KuraColor.text)
             .padding(.vertical, KuraSpacing.s3)
