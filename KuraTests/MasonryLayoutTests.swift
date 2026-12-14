@@ -1,0 +1,141 @@
+import CoreGraphics
+import Foundation
+import Testing
+@testable import Kura
+
+struct MasonryLayoutTests {
+    private let spacing = LibraryMetrics.gridSpacing
+    private let minWidth = LibraryMetrics.minColumnWidth
+
+    @Test func fitsAsManyColumnsAsTheWidthAllows() {
+        // Five minimum-width columns and their gaps fit exactly.
+        let exact = minWidth * 5 + spacing * 4
+        #expect(MasonryLayout(availableWidth: exact, minColumnWidth: minWidth, spacing: spacing).columnCount == 5)
+        #expect(MasonryLayout(availableWidth: exact - 1, minColumnWidth: minWidth, spacing: spacing).columnCount == 4)
+    }
+
+    @Test(arguments: [CGFloat(0), -50, 10])
+    func alwaysHasAtLeastOneColumn(width: CGFloat) {
+        let layout = MasonryLayout(availableWidth: width, minColumnWidth: minWidth, spacing: spacing)
+        #expect(layout.columnCount == 1)
+        #expect(layout.columnWidth >= 0)
+    }
+
+    @Test func columnsShareTheWidthEvenly() {
+        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
+        let used = layout.columnWidth * CGFloat(layout.columnCount) + spacing * CGFloat(layout.columnCount - 1)
+        #expect(abs(used - 1136) < 0.001)
+        #expect(layout.columnWidth >= minWidth)
+    }
+
+    @Test func eachCardGoesToTheShortestColumn() {
+        let layout = MasonryLayout(availableWidth: minWidth * 3 + spacing * 2, minColumnWidth: minWidth, spacing: spacing)
+        // 100, 50, 80 fill one column each; then 30 goes under the 50, then 40 under the 50+30.
+        let columns = layout.columns(forHeights: [100, 50, 80, 30, 40])
+        #expect(columns == [[0], [1, 3], [2, 4]])
+    }
+
+    @Test func tiesGoToTheLeftmostColumn() {
+        let layout = MasonryLayout(availableWidth: minWidth * 3 + spacing * 2, minColumnWidth: minWidth, spacing: spacing)
+        #expect(layout.columns(forHeights: [10, 10, 10, 10]) == [[0, 3], [1], [2]])
+    }
+
+    @Test func everyCardIsPlacedOnceAndInOrderWithinItsColumn() {
+        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
+        let heights = (0..<500).map { CGFloat(80 + ($0 * 37) % 300) }
+        let columns = layout.columns(forHeights: heights)
+        #expect(columns.flatMap { $0 }.sorted() == Array(heights.indices))
+        for column in columns {
+            #expect(column == column.sorted())
+        }
+    }
+
+    @Test func columnsEndAtSimilarHeights() {
+        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
+        let heights = (0..<1000).map { CGFloat(80 + ($0 * 53) % 400) }
+        let bottoms = layout.columnHeights(forHeights: heights)
+        // Greedy placement keeps every column within one tallest card of the others.
+        #expect(bottoms.max()! - bottoms.min()! <= heights.max()! + spacing)
+    }
+
+    @Test func layingOutFiveThousandItemsIsFast() {
+        let items = (0..<5_000).map { index in
+            Item(type: ItemType.allCases[index % ItemType.allCases.count], title: "Item \(index)", text: "A short quote \(index)")
+        }
+        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
+        let clock = ContinuousClock()
+        var columns: [[Int]] = []
+        let elapsed = clock.measure {
+            let heights = items.enumerated().map { index, item in
+                CardSizing.estimatedHeight(of: CardContent(item: item, aspectRatio: CGFloat(1 + index % 3) / 2), width: layout.columnWidth)
+            }
+            columns = layout.columns(forHeights: heights)
+        }
+        #expect(columns.reduce(0) { $0 + $1.count } == 5_000)
+        // Runs on every grid update, so it must stay well under a frame budget's worth of work per second.
+        #expect(elapsed < .milliseconds(250))
+    }
+}
+
+struct CardSizingTests {
+    private let width: CGFloat = 200
+
+    @Test func picturesKeepTheirShape() {
+        #expect(CardSizing.pictureHeight(aspectRatio: 2, width: width) == 100)
+        #expect(CardSizing.pictureHeight(aspectRatio: 0.5, width: width) == 400)
+    }
+
+    @Test func veryTallAndVeryWidePicturesAreCropped() {
+        let tallest = CardSizing.pictureHeight(aspectRatio: LibraryMetrics.tallestAspectRatio, width: width)
+        let widest = CardSizing.pictureHeight(aspectRatio: LibraryMetrics.widestAspectRatio, width: width)
+        #expect(CardSizing.pictureHeight(aspectRatio: 0.05, width: width) == tallest)
+        #expect(CardSizing.pictureHeight(aspectRatio: 20, width: width) == widest)
+    }
+
+    @Test func unknownPicturesUseTheFallbackShape() {
+        #expect(CardSizing.pictureHeight(aspectRatio: nil, width: width)
+            == CardSizing.pictureHeight(aspectRatio: LibraryMetrics.fallbackAspectRatio, width: width))
+    }
+
+    @Test func longerTextMakesATallerCardUpToTheLineLimit() {
+        let short = CardSizing.estimatedHeight(of: .note("Short"), width: width)
+        let long = CardSizing.estimatedHeight(of: .note(String(repeating: "word ", count: 40)), width: width)
+        let huge = CardSizing.estimatedHeight(of: .note(String(repeating: "word ", count: 4_000)), width: width)
+        #expect(short < long)
+        #expect(huge == LibraryMetrics.cardPadding * 2 + CGFloat(LibraryMetrics.textCardLineLimit) * KuraTextStyle.base.leading)
+    }
+
+    @Test func quotesGetCurlyQuotesOnlyWhenTheyHaveNone() {
+        #expect(CardContent.quoted("Constraints are a gift.") == "“Constraints are a gift.”")
+        #expect(CardContent.quoted("“Already quoted”") == "“Already quoted”")
+        #expect(CardContent.quoted("") == "")
+    }
+
+    @Test func shortQuotesAreSetLarger() {
+        #expect(CardContent.quote("“Constraints are a gift.”").quoteStyle == .lg)
+        #expect(CardContent.quote(String(repeating: "a", count: 80)).quoteStyle == .base)
+    }
+
+    @Test func everyItemTypeHasACard() {
+        for type in ItemType.allCases {
+            let content = CardContent(item: Item(type: type, title: "Title", text: "Words"), aspectRatio: 1)
+            switch (type, content) {
+            case (.image, .picture), (.screenshot, .picture), (.gif, .picture), (.video, .picture),
+                 (.link, .link), (.quote, .quote), (.note, .note):
+                break
+            default:
+                Issue.record("\(type) got \(content)")
+            }
+        }
+    }
+
+    @Test func linkCardsShowTheSiteWithoutWWW() {
+        let item = Item(type: .link, title: "Pricing", source: ItemSource(url: URL(string: "https://www.fieldnotes.app/pricing")))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Pricing", host: "fieldnotes.app", aspectRatio: nil))
+    }
+
+    @Test func untitledLinksUseTheSiteAsTheirTitleOnce() {
+        let item = Item(type: .link, source: ItemSource(url: URL(string: "https://example.com/a")))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "example.com", host: nil, aspectRatio: nil))
+    }
+}

@@ -8,6 +8,7 @@ struct KuraApp: App {
     init() {
         AppActions.shared.registerGlobalShortcuts()
         ScreenCapture.register()
+        LibraryWindowController.registerHandler()
     }
 
     var body: some Scene {
