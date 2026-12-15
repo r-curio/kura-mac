@@ -26,6 +26,13 @@ enum LibraryMetrics {
     static let sidebarTagLimit = 12
     static let reorderDuration = 0.15
 
+    // Search results.
+    static let resultThumbnail = CGSize(width: NenSpacing.s9 * 1.5, height: NenSpacing.s9)
+    static let resultPlaceWidth = NenSpacing.s9 * 1.5
+    /// What's left for typing when the search field is full of filters.
+    static let minSearchTextWidth = NenSpacing.s9 * 1.5
+    static let colourColumns = 5
+
     // The detail view.
     static let detailInset = CGSize(width: NenSpacing.s9, height: NenSpacing.s7)
     static let detailPanelWidth = NenContainer.sm
@@ -56,7 +63,7 @@ enum CardContent: Equatable {
         case .image, .screenshot, .gif, .video:
             self = .picture(aspectRatio: aspectRatio)
         case .link:
-            let host = item.source.url?.host(percentEncoded: false).map { $0.hasPrefix("www.") ? String($0.dropFirst(4)) : $0 }
+            let host = item.source.site
             let title = item.title.isEmpty ? (host ?? item.source.url?.absoluteString ?? "") : item.title
             self = .link(title: title, host: title == host ? nil : host, aspectRatio: aspectRatio)
         case .quote:

@@ -5,7 +5,12 @@ extension LibraryModel {
     func handle(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
         let modifiers = modifiers.intersection([.command, .shift])
         if openItem != nil { return handleInDetail(key, modifiers: modifiers) }
-        return false
+        switch key {
+        case .character("f") where modifiers == .command: focusSearch()
+        case .escape where query.isActive: clearSearch()
+        default: return false
+        }
+        return true
     }
 
     private func handleInDetail(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {

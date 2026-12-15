@@ -12,9 +12,14 @@ struct LibraryView: View {
                 .frame(maxHeight: .infinity, alignment: .top)
                 .background(NenColor.sidebar.ignoresSafeArea())
                 .overlay(alignment: .topTrailing) { SidebarMark() }
-            LibraryContent(model: model)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(NenColor.bg.ignoresSafeArea())
+            VStack(spacing: .zero) {
+                SearchBar(model: model)
+                LibraryContent(model: model)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .background(NenColor.bg)
+            // The search field sits level with the window buttons.
+            .ignoresSafeArea(edges: .top)
         }
         // Over the window rather than in place of the grid, so the grid keeps its scroll position.
         .overlay {
@@ -44,6 +49,8 @@ private struct LibraryContent: View {
         let items = model.visibleItems
         if !model.hasLoaded {
             Color.clear
+        } else if items.isEmpty, model.query.isActive {
+            NoResults(model: model)
         } else if items.isEmpty {
             EmptyLibraryView(model: model)
         } else {
@@ -55,18 +62,32 @@ private struct LibraryContent: View {
                 )
                 ScrollView {
                     VStack(alignment: .leading, spacing: NenSpacing.s5) {
-                        Text(model.title(for: model.section))
+                        Text(title(count: items.count))
                             .nenText(.title)
                             .foregroundStyle(NenColor.brand)
-                        MasonryGrid(model: model, items: items, layout: layout)
+                        if model.showsResultList {
+                            SearchResults(model: model, items: items)
+                        } else {
+                            MasonryGrid(model: model, items: items, layout: layout)
+                        }
                     }
                     .padding(.horizontal, LibraryMetrics.contentPadding)
                     .padding(.vertical, NenSpacing.s6)
                 }
-                // A fresh scroll position for each place in the sidebar.
-                .id(model.section)
+                // A fresh scroll position for each place in the sidebar and each search.
+                .id(ScrollPlace(section: model.section, query: model.query))
             }
         }
+    }
+
+    private struct ScrollPlace: Hashable {
+        let section: LibrarySection
+        let query: LibraryQuery
+    }
+
+    private func title(count: Int) -> String {
+        guard model.query.isActive else { return model.title(for: model.section) }
+        return count == 1 ? String(localized: "1 save") : String(localized: "\(count) saves")
     }
 }
 

@@ -45,7 +45,11 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         }
         // Nen is a menu bar app with no Dock icon, so it has to bring itself forward.
         NSApp.activate()
+        let wasVisible = window?.isVisible ?? false
         window?.makeKeyAndOrderFront(nil)
+        // AppKit gives a new window's keyboard to its first text field. The grid gets it
+        // instead, so the arrow keys work at once and the search field stays at rest.
+        if !wasVisible { window?.makeFirstResponder(nil) }
     }
 
     private func makeWindow() async throws {

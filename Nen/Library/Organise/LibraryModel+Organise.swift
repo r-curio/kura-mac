@@ -28,7 +28,14 @@ extension LibraryModel {
 
     // MARK: - Tags
 
-    var tagCounts: [Tags.Count] { Tags.counts(in: snapshot.items) }
+    var tagCounts: [Tags.Count] {
+        // Read even when the answer is known, so views notice when the items change.
+        let items = snapshot.items
+        if let knownTagCounts { return knownTagCounts }
+        let counts = Tags.counts(in: items)
+        knownTagCounts = counts
+        return counts
+    }
 
     /// Adds a tag, reusing the library's spelling when the tag already exists.
     func addTag(_ text: String, to ids: Set<UUID>) {

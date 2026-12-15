@@ -95,11 +95,25 @@ enum ImageMetrics {
 final class LibraryModel {
     typealias Loader = @Sendable (_ known: [UUID: CardPicture]) async throws -> LibrarySnapshot
 
-    private(set) var snapshot = LibrarySnapshot.empty
+    private(set) var snapshot = LibrarySnapshot.empty { didSet { knownTagCounts = nil } }
+    /// Counting tags reads every item, and several views ask on every key typed.
+    @ObservationIgnored var knownTagCounts: [Tags.Count]?
     private(set) var hasLoaded = false
     /// Finds items by their words. `nil` if it could not be opened.
     @ObservationIgnored let index: LibraryIndex?
     var section: LibrarySection = .inbox
+
+    /// The words, colour and filters in the search field.
+    var query = LibraryQuery() { didSet { if query != oldValue { queryChanged(from: oldValue) } } }
+    /// What the index found for the query's words, best first. `nil` until there is an answer.
+    var textMatches: [UUID]?
+    @ObservationIgnored var textSearch: Task<Void, Never>?
+    /// Searching from the Inbox moves to All saves; clearing the search goes back.
+    @ObservationIgnored var returnsToInbox = false
+    /// Goes up each time the search field should take the keyboard.
+    var searchFocusRequests = 0
+    /// The item the keyboard is on.
+    var cursor: UUID?
 
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
@@ -167,6 +181,7 @@ final class LibraryModel {
                 if next != snapshot {
                     snapshot = next
                     keepSectionValid()
+                    if query.hasText { updateTextMatches() }
                 }
                 // Only after a successful read, so an unreadable library never looks empty.
                 hasLoaded = true
@@ -219,8 +234,6 @@ final class LibraryModel {
         }
     }
 
-    var visibleItems: [Item] { items(in: section) }
-
     func title(for section: LibrarySection) -> String {
         switch section {
         case .inbox: String(localized: "Inbox")
@@ -241,5 +254,6 @@ final class LibraryModel {
         case .space(let id): if !snapshot.spaces.contains(where: { $0.id == id }) { section = .all }
         case .tag: if items(in: section).isEmpty { section = .all }
         }
+        keepFiltersValid()
     }
 }
