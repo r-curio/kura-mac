@@ -99,6 +99,8 @@ enum NenContainer {
 enum NenStroke {
     /// The single hairline used for outlines.
     static let hairline: CGFloat = 1
+    /// The ring around a selected card, and the white edge around marks on pictures.
+    static let ring: CGFloat = 2
 }
 
 enum NenOpacity {

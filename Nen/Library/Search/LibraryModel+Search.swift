@@ -4,9 +4,14 @@ import Foundation
 extension LibraryModel {
     /// What the grid or the result list shows, in order.
     var visibleItems: [Item] {
-        let items = items(in: section)
-        guard query.isActive else { return items }
-        return query.matches(in: items, ranked: textMatches, pixelSizes: snapshot.pixelSizes)
+        let snapshot = snapshot, section = section, query = query, matches = textMatches
+        if let visible = known.visible, visible.section == section, visible.query == query, visible.matches == matches {
+            return visible.items
+        }
+        var items = items(in: section)
+        if query.isActive { items = query.matches(in: items, ranked: matches, pixelSizes: snapshot.pixelSizes) }
+        known.visible = (section, query, matches, items)
+        return items
     }
 
     /// True once there are results for typed words, which are listed with the match in view.
@@ -22,6 +27,7 @@ extension LibraryModel {
         let items = visibleItems
         guard let current = currentResult(in: items), let index = items.firstIndex(where: { $0.id == current }) else { return }
         cursor = items[min(max(index + offset, 0), items.count - 1)].id
+        revealed = cursor
     }
 
     func clearSearch() {
@@ -36,6 +42,7 @@ extension LibraryModel {
     /// Shows everything in the library with a colour like this one.
     func searchColour(_ hex: String) {
         closeItem()
+        if section == .inbox { returnsToInbox = true }
         section = .all
         query = LibraryQuery(colour: hex)
     }
@@ -56,6 +63,7 @@ extension LibraryModel {
             cursor = nil
             updateTextMatches()
         }
+        keepSelectionValid()
     }
 
     /// Looks the words up again, after typing or when the library has changed.
@@ -73,7 +81,9 @@ extension LibraryModel {
             let found = await Task.detached(priority: .userInitiated) {
                 (try? index?.search(text)) ?? Self.plainSearch(text, in: items)
             }.value
-            if !Task.isCancelled { textMatches = found }
+            guard !Task.isCancelled else { return }
+            textMatches = found
+            keepSelectionValid()
         }
     }
 
@@ -105,8 +115,20 @@ extension LibraryModel {
     }
 
     /// Apps and sites things were saved from, most used first.
-    var usedApps: [String] { Self.mostUsed(snapshot.items.compactMap(\.source.appName)) }
-    var usedSites: [String] { Self.mostUsed(snapshot.items.compactMap(\.source.site)) }
+    var usedApps: [String] {
+        let items = snapshot.items
+        if let apps = known.apps { return apps }
+        let apps = Self.mostUsed(items.compactMap(\.source.appName))
+        known.apps = apps
+        return apps
+    }
+    var usedSites: [String] {
+        let items = snapshot.items
+        if let sites = known.sites { return sites }
+        let sites = Self.mostUsed(items.compactMap(\.source.site))
+        known.sites = sites
+        return sites
+    }
 
     private static func mostUsed(_ names: [String]) -> [String] {
         var counts: [String: Int] = [:]

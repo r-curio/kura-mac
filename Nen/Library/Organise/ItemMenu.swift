@@ -8,24 +8,30 @@ struct ItemMenu: ViewModifier {
     func body(content: Content) -> some View {
         content
             .contextMenu {
-                Button("Open") { model.open(item.id) }
-                Menu("Spaces") { SpaceChoices(model: model, item: item) }
-                ItemFileActions(model: model, item: item)
+                let ids = model.targets(of: item.id)
+                if ids.count == 1 { Button("Open") { model.open(item.id) } }
+                Menu("Spaces") { SpaceChoices(model: model, ids: ids) }
+                if ids.count == 1 {
+                    ItemFileActions(model: model, item: item)
+                } else {
+                    Button("Move \(ids.count) to Trash…") { model.confirmTrash(ids) }
+                }
             }
     }
 }
 
-/// A tick beside each Space the item is in. Choosing one adds or removes the item.
+/// A tick beside each Space all the items are in. Choosing one adds or removes them.
 struct SpaceChoices: View {
     let model: LibraryModel
-    let item: Item
+    let ids: Set<UUID>
 
     var body: some View {
+        let items = model.items.filter { ids.contains($0.id) }
         ForEach(model.spaces) { space in
             Toggle(space.name, isOn: Binding {
-                item.spaceIDs.contains(space.id)
+                items.allSatisfy { $0.spaceIDs.contains(space.id) }
             } set: { isMember in
-                if isMember { model.add([item.id], toSpace: space.id) } else { model.remove([item.id], fromSpace: space.id) }
+                if isMember { model.moveSelected(ids, toSpace: space.id) } else { model.remove(ids, fromSpace: space.id) }
             })
         }
     }

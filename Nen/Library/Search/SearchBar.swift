@@ -5,6 +5,8 @@ struct SearchBar: View {
     @Bindable var model: LibraryModel
 
     @FocusState private var isFocused: Bool
+    /// True while Tab is on one of the filters, which would otherwise go as soon as the field loses focus.
+    @FocusState private var isInFilters: Bool
     @State private var isPickingColour = false
 
     var body: some View {
@@ -12,8 +14,9 @@ struct SearchBar: View {
             field
                 .frame(maxWidth: NenContainer.md)
             // Only while searching, so the library itself stays in front the rest of the time.
-            if isFocused || isPickingColour || model.query.isActive {
+            if isFocused || isInFilters || isPickingColour || model.query.isActive {
                 FilterBar(model: model, isPickingColour: $isPickingColour)
+                    .focused($isInFilters)
             }
         }
         .padding(.vertical, NenSpacing.s4)
@@ -99,14 +102,22 @@ struct SearchBar: View {
     @discardableResult private func takeHexCode(digits: ClosedRange<Int>) -> Bool {
         let text = model.query.text.trimmingCharacters(in: .whitespaces)
         guard text.hasPrefix("#"), digits.contains(text.count - 1), let hex = HexColour.parse(text) else { return false }
+        // "#facade" may be the start of a tag, as the sidebar writes them.
+        let name = text.dropFirst()
+        if model.tagCounts.contains(where: { $0.name.range(of: name, options: [.anchored, .caseInsensitive]) != nil }) { return false }
         model.query.text = ""
         model.query.colour = hex
         return true
     }
 
     private func moveCursor(by offset: Int) -> KeyPress.Result {
-        guard model.showsResultList else { return .ignored }
-        model.moveCursor(by: offset)
+        if model.showsResultList {
+            model.moveCursor(by: offset)
+        } else if offset > 0 {
+            // Down from the field goes into the grid.
+            isFocused = false
+            model.moveSelection(.down, extending: false)
+        }
         return .handled
     }
 

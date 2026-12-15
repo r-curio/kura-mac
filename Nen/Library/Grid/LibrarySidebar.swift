@@ -55,10 +55,14 @@ private struct LibrarySidebarRow: View {
     var count = 0
     var isDropTarget = false
     var emphasis = NenSidebarRow.Emphasis.medium
+    var keyHint: String?
 
     var body: some View {
         Button {
+            endTextEditing()
             model.section = section
+            // A place chosen by hand is where clearing the search should stay.
+            model.returnsToInbox = false
         } label: {
             NenSidebarRow(
                 title: model.title(for: section),
@@ -67,7 +71,8 @@ private struct LibrarySidebarRow: View {
                 showsUnreadDot: count > 0,
                 isSelected: model.section == section,
                 isDropTarget: isDropTarget,
-                emphasis: emphasis
+                emphasis: emphasis,
+                keyHint: keyHint
             )
         }
         .buttonStyle(.plain)
@@ -136,7 +141,8 @@ private struct SpaceList: View {
     private func row(_ space: Space, at index: Int) -> some View {
         LibrarySidebarRow(
             model: model, section: .space(space.id), leading: .symbol("folder"),
-            isDropTarget: dropState.targetedSpace == space.id || drag?.space == space.id
+            isDropTarget: dropState.targetedSpace == space.id || drag?.space == space.id,
+            keyHint: model.sortingKey(at: index)
         )
         // Reported so a drop on the row lands in this Space.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
@@ -145,6 +151,9 @@ private struct SpaceList: View {
         .onDisappear { dropState.spaceRowFrames[space.id] = nil }
         .contextMenu {
             Button("Rename") { renaming = space.id }
+            // The same as dragging, for the keyboard and VoiceOver.
+            Button("Move Up") { model.moveSpace(space.id, to: index - 1) }.disabled(index == 0)
+            Button("Move Down") { model.moveSpace(space.id, to: index + 1) }.disabled(index == model.spaces.count - 1)
             Button("Delete…") { deleting = space }
         }
         .offset(y: offset(of: space, at: index))

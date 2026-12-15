@@ -6,6 +6,8 @@ extension LibraryModel {
     /// and on what is on disk at the time of writing, so it should say what to change
     /// ("add this tag") and not what the result should be.
     func edit(_ ids: Set<UUID>, _ change: @escaping @Sendable (inout Item) -> Void) {
+        // A title field closing after its item went to the Trash has nothing left to change.
+        let ids = ids.intersection(snapshot.items.map(\.id))
         guard !ids.isEmpty else { return }
         perform { snapshot in
             for index in snapshot.items.indices where ids.contains(snapshot.items[index].id) {
@@ -31,9 +33,9 @@ extension LibraryModel {
     var tagCounts: [Tags.Count] {
         // Read even when the answer is known, so views notice when the items change.
         let items = snapshot.items
-        if let knownTagCounts { return knownTagCounts }
+        if let counts = known.tagCounts { return counts }
         let counts = Tags.counts(in: items)
-        knownTagCounts = counts
+        known.tagCounts = counts
         return counts
     }
 
@@ -61,6 +63,11 @@ extension LibraryModel {
             if !$0.spaceIDs.contains(space) { $0.spaceIDs.append(space) }
             $0.inInbox = false
         }
+    }
+
+    /// From the menus. In the Inbox this sorts the items, so the next one is selected.
+    func moveSelected(_ ids: Set<UUID>, toSpace space: UUID) {
+        if section == .inbox, openItem == nil { sort(ids, .space(space)) } else { add(ids, toSpace: space) }
     }
 
     func remove(_ ids: Set<UUID>, fromSpace space: UUID) {

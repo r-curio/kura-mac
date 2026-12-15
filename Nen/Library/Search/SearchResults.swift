@@ -10,11 +10,13 @@ struct SearchResults: View {
         let current = model.currentResult(in: items)
         LazyVStack(spacing: NenSpacing.s1) {
             ForEach(items) { item in
-                ResultRow(model: model, item: item, words: words, isCurrent: item.id == current)
-                    .onTapGesture { model.open(item.id) }
+                // Until something is selected, the row Return would open is marked.
+                let isCurrent = model.selection.isEmpty ? item.id == current : model.selection.contains(item.id)
+                ResultRow(model: model, item: item, words: words, isCurrent: isCurrent)
+                    .modifier(ItemClicks(model: model, id: item.id))
                     .modifier(ItemMenu(model: model, item: item))
                     .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(item.id == current ? [.isButton, .isSelected] : .isButton)
+                    .accessibilityAddTraits(isCurrent ? [.isButton, .isSelected] : .isButton)
                     .accessibilityAction { model.open(item.id) }
             }
         }

@@ -27,4 +27,16 @@ final class NenAppDelegate: NSObject, NSApplicationDelegate {
             SaveNotifier.shared.install()
         }
     }
+
+    /// Quitting waits for edits that are shown in the library but not yet on disk.
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        MainActor.assumeIsolated {
+            guard let edits = LibraryWindowController.shared.finishEditing() else { return .terminateNow }
+            Task {
+                await edits.value
+                sender.reply(toApplicationShouldTerminate: true)
+            }
+            return .terminateLater
+        }
+    }
 }
