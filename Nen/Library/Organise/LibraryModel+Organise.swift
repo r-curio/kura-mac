@@ -18,7 +18,7 @@ extension LibraryModel {
 
     /// Tries every item before reporting the first failure, so one unreadable or
     /// just-deleted item doesn't stop the rest of a selection.
-    nonisolated private static func forEach(_ ids: Set<UUID>, _ body: (UUID) throws -> Void) throws {
+    nonisolated static func forEach(_ ids: Set<UUID>, _ body: (UUID) throws -> Void) throws {
         var failure: (any Error)?
         for id in ids {
             do { try body(id) } catch { failure = failure ?? error }

@@ -9,7 +9,6 @@ struct TagEditor: View {
     let add: (String) -> Void
     let remove: (String) -> Void
 
-    @State private var isAdding = false
     @State private var text = ""
     @State private var highlighted: Int?
     @FocusState private var isFocused: Bool
@@ -20,26 +19,9 @@ struct TagEditor: View {
                 ForEach(tags, id: \.self) { tag in
                     NenTagChip(tag) { remove(tag) }
                 }
-                if isAdding {
-                    field
-                } else {
-                    Button {
-                        isAdding = true
-                    } label: {
-                        HStack(spacing: NenSpacing.s1) {
-                            NenIcon("plus", size: NenIconSize.small)
-                            Text("Tag").nenText(.sm)
-                        }
-                        .foregroundStyle(NenColor.textMuted)
-                        .padding(.horizontal, NenSpacing.s2)
-                        .frame(height: NenControlSize.small.height)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Add tag")
-                }
+                field
             }
-            if isAdding, !suggestions.isEmpty {
+            if isFocused || !text.isEmpty, !suggestions.isEmpty {
                 VStack(spacing: .zero) {
                     ForEach(Array(suggestions.enumerated()), id: \.element) { index, tag in
                         Button {
@@ -61,16 +43,29 @@ struct TagEditor: View {
         Tags.suggestions(for: text, from: allTags, excluding: tags)
     }
 
+    /// Always there rather than swapped in by a button: focus asked for while a field is being
+    /// added goes to the window's first text field, which is the title.
     private var field: some View {
+        HStack(spacing: NenSpacing.s1) {
+            NenIcon("plus", size: NenIconSize.small)
+                .foregroundStyle(NenColor.textMuted)
+                .onTapGesture { isFocused = true }
+                .accessibilityHidden(true)
+            input
+        }
+        .padding(.horizontal, NenSpacing.s2)
+        .frame(height: NenControlSize.small.height)
+    }
+
+    private var input: some View {
         TextField(text: $text, prompt: Text("Tag").foregroundStyle(NenColor.textMuted)) { Text("Tag") }
             .textFieldStyle(.plain)
             .nenText(.sm)
             .foregroundStyle(NenColor.text)
             .focused($isFocused)
-            .frame(width: NenSpacing.s9 * 1.5, height: NenControlSize.small.height)
-            .padding(.horizontal, NenSpacing.s2)
-            // After the field is in the window: focus asked for while it's being added can be lost.
-            .task { isFocused = true }
+            // Only as wide as its prompt until it's used, so it sits beside the last tag.
+            .frame(width: isFocused || !text.isEmpty ? NenSpacing.s9 * 1.5 : NenSpacing.s7)
+            .accessibilityLabel("Add tag")
             .onSubmit { commit(highlighted.flatMap { suggestions.indices.contains($0) ? suggestions[$0] : nil } ?? text) }
             .onChange(of: text) {
                 highlighted = nil
@@ -84,7 +79,6 @@ struct TagEditor: View {
             .onKeyPress(.downArrow) { moveHighlight(by: 1) }
             .onKeyPress(.upArrow) { moveHighlight(by: -1) }
             .onExitCommand(perform: close)
-            .onChange(of: isFocused) { if !isFocused, text.isEmpty { close() } }
     }
 
     private func moveHighlight(by step: Int) -> KeyPress.Result {
@@ -104,7 +98,7 @@ struct TagEditor: View {
     }
 
     private func close() {
-        isAdding = false
+        isFocused = false
         text = ""
         highlighted = nil
     }

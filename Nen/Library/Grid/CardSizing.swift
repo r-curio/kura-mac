@@ -25,6 +25,13 @@ enum LibraryMetrics {
     /// The sidebar lists the most used tags. The tag filter reaches the rest.
     static let sidebarTagLimit = 12
     static let reorderDuration = 0.15
+
+    // The detail view.
+    static let detailInset = CGSize(width: NenSpacing.s9, height: NenSpacing.s7)
+    static let detailPanelWidth = NenContainer.sm
+    /// In a small window the panel gives way, so the picture keeps at least half.
+    static let detailPanelShare: CGFloat = 0.45
+    static let scrimOpacity = 0.4
 }
 
 extension ItemType {
@@ -56,6 +63,15 @@ enum CardContent: Equatable {
             self = .quote(Self.quoted(Self.words(of: item)))
         case .note:
             self = .note(Self.words(of: item))
+        }
+    }
+
+    /// What VoiceOver reads. `nil` for pictures, which are read by title.
+    var spokenText: String? {
+        switch self {
+        case .picture: nil
+        case .link(let title, let host, _): [title, host].compactMap { $0 }.joined(separator: ", ")
+        case .quote(let text), .note(let text): text
         }
     }
 

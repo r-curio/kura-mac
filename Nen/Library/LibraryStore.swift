@@ -171,6 +171,15 @@ struct LibraryStore: Sendable {
         try FileManager.default.removeItem(at: folder)
     }
 
+    /// Moves the item's folder to the Trash, where Finder can put it back.
+    func trash(itemID: UUID) throws {
+        let folder = folderURL(for: itemID)
+        guard FileManager.default.fileExists(atPath: folder.path) else {
+            throw LibraryError.itemNotFound(itemID)
+        }
+        try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
+    }
+
     // MARK: - Spaces
 
     @discardableResult

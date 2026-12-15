@@ -101,6 +101,12 @@ final class LibraryModel {
     @ObservationIgnored let index: LibraryIndex?
     var section: LibrarySection = .inbox
 
+    /// The item open in the detail view, and the order its neighbours come in.
+    var openItemID: UUID?
+    @ObservationIgnored var openOrder: [UUID] = []
+    /// Items waiting for "Move to Trash?" to be answered.
+    var pendingTrash: Set<UUID> = []
+
     /// Where edits are written. `nil` in tests that only read.
     @ObservationIgnored let store: LibraryStore?
     /// Edits shown but not yet on disk. Reads are held back until it is zero, so a read

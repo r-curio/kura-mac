@@ -16,6 +16,22 @@ struct LibraryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(NenColor.bg.ignoresSafeArea())
         }
+        // Over the window rather than in place of the grid, so the grid keeps its scroll position.
+        .overlay {
+            if let item = model.openItem {
+                ItemDetailView(model: model, item: item)
+                    .ignoresSafeArea()
+            }
+        }
+        .alert(
+            model.pendingTrash.count == 1
+                ? Text("Move this save to the Trash?") : Text("Move \(model.pendingTrash.count) saves to the Trash?"),
+            isPresented: Binding { !model.pendingTrash.isEmpty } set: { if !$0 { model.pendingTrash = [] } },
+            presenting: model.pendingTrash
+        ) { ids in
+            Button("Move to Trash", role: .destructive) { model.trash(ids) }
+            Button("Cancel", role: .cancel) {}
+        }
     }
 }
 
@@ -73,7 +89,13 @@ private struct MasonryGrid: View {
                     // Keyed by item, so a new save only adds its own card.
                     ForEach(columns[column]) { item in
                         ItemCard(item: item, picture: pictures[item.id], width: layout.columnWidth)
+                            .onTapGesture {
+                                // Counted here: a separate double-click gesture would hold up every single click.
+                                if NSApp.currentEvent?.clickCount == 2 { model.open(item.id) }
+                            }
                             .modifier(ItemMenu(model: model, item: item))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { model.open(item.id) }
                     }
                 }
                 .frame(width: layout.columnWidth)
