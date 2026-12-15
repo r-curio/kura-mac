@@ -11,6 +11,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private var model: LibraryModel?
     private var watcher: LibraryWatcher?
+    private var palettes: PaletteBackfill?
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
 
@@ -49,8 +50,13 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private func makeWindow() async throws {
         let store = LibraryStore(rootURL: try await Self.libraryRootURL())
         let model = LibraryModel(store: store, index: await Self.makeIndex(for: store))
-        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model] in
-            Task { @MainActor in await model?.reload() }
+        let palettes = PaletteBackfill(store: store)
+        let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes] in
+            Task { @MainActor in
+                guard let model else { return }
+                await model.reload()
+                palettes?.update(with: model.items)
+            }
         }
         try watcher.start()
 
@@ -75,13 +81,17 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         self.window = window
         self.model = model
         self.watcher = watcher
+        self.palettes = palettes
         await model.reload()
+        palettes.update(with: model.items)
     }
 
     func windowWillClose(_ notification: Notification) {
         // Nothing to keep current while the window is closed; the next open reads afresh.
         watcher?.stop()
         watcher = nil
+        palettes?.stop()
+        palettes = nil
         model = nil
         window = nil
     }

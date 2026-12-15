@@ -64,7 +64,7 @@ struct LibraryStore: Sendable {
     // MARK: - Items
 
     /// Saves a new item. If `original` is given, it is copied into the item's folder
-    /// and a thumbnail is made from it when it is an image, GIF or video.
+    /// and a thumbnail and colour palette are made from it when it is an image, GIF or video.
     ///
     /// The sidecar is written last, so a folder without `item.json` is an unfinished
     /// save (or one still syncing) and is ignored by readers.
@@ -93,6 +93,10 @@ struct LibraryStore: Sendable {
                     } catch {
                         // The item is still worth keeping; the grid falls back to the original.
                         Self.logger.error("Could not make a thumbnail for \(item.id): \(error)")
+                    }
+                    // Empty when there is no thumbnail to read; `PaletteBackfill` tries again later.
+                    if item.palette.isEmpty {
+                        item.palette = PaletteExtractor.palette(fromImageAt: thumbnailURL(for: item.id))
                     }
                 }
             }
