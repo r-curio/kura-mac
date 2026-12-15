@@ -9,6 +9,7 @@ enum LibrarySection: Hashable, Sendable {
     case inbox
     case all
     case space(UUID)
+    case tag(String)
 }
 
 /// The picture a card draws, with its shape, so the grid can lay out before it loads.
@@ -100,6 +101,15 @@ final class LibraryModel {
     @ObservationIgnored let index: LibraryIndex?
     var section: LibrarySection = .inbox
 
+    /// Where edits are written. `nil` in tests that only read.
+    @ObservationIgnored let store: LibraryStore?
+    /// Edits shown but not yet on disk. Reads are held back until it is zero, so a read
+    /// that started before an edit can't briefly show the old state.
+    @ObservationIgnored private var pendingEdits = 0
+    /// Counts edits, so a read can tell whether one happened while it ran.
+    @ObservationIgnored private var editCount = 0
+    @ObservationIgnored private var lastEdit: Task<Void, Never>?
+
     /// How many times the library was actually read. Used by tests.
     @ObservationIgnored private(set) var loadCount = 0
     @ObservationIgnored private let loader: Loader
@@ -108,13 +118,14 @@ final class LibraryModel {
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
-    init(index: LibraryIndex? = nil, loader: @escaping Loader) {
+    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, loader: @escaping Loader) {
+        self.store = store
         self.index = index
         self.loader = loader
     }
 
     convenience init(store: LibraryStore, index: LibraryIndex? = nil) {
-        self.init(index: index) { known in
+        self.init(store: store, index: index) { known in
             // A dispatch queue rather than a task: syncing the index can wait on another
             // process, and tasks must not block the few threads they share.
             try await withCheckedThrowingContinuation { continuation in
@@ -138,8 +149,15 @@ final class LibraryModel {
         repeat {
             needsAnotherLoad = false
             loadCount += 1
+            let editsBefore = editCount
             do {
                 let next = try await loader(snapshot.pictures)
+                // An edit came in meanwhile, so this read may be missing it. Read again, or
+                // leave that to the edit if it's still being written.
+                guard editsBefore == editCount, pendingEdits == 0 else {
+                    needsAnotherLoad = pendingEdits == 0
+                    continue
+                }
                 if next != snapshot {
                     snapshot = next
                     keepSectionValid()
@@ -150,6 +168,33 @@ final class LibraryModel {
                 Self.logger.error("Could not read the library: \(error)")
             }
         } while needsAnotherLoad
+    }
+
+    // MARK: - Edits
+
+    /// Shows a change straight away, then writes it off the main thread, one edit after
+    /// another, and reads the library again so the window ends up matching the disk.
+    func perform(show: (inout LibrarySnapshot) -> Void, write: @escaping @Sendable (LibraryStore) throws -> Void) {
+        guard let store else { return }
+        var shown = snapshot
+        show(&shown)
+        snapshot = shown
+        keepSectionValid()
+
+        pendingEdits += 1
+        editCount += 1
+        let previous = lastEdit
+        lastEdit = Task {
+            await previous?.value
+            do {
+                try await Task.detached(priority: .userInitiated) { try write(store) }.value
+            } catch {
+                Self.logger.error("Could not save an edit: \(error)")
+                CapturePanels.showMessage(String(localized: "Couldn’t save that"))
+            }
+            pendingEdits -= 1
+            if pendingEdits == 0 { await reload() }
+        }
     }
 
     // MARK: - What the window shows
@@ -164,6 +209,7 @@ final class LibraryModel {
         case .inbox: snapshot.items.filter(\.inInbox)
         case .all: snapshot.items
         case .space(let id): snapshot.items.filter { $0.spaceIDs.contains(id) }
+        case .tag(let name): snapshot.items.filter { $0.tags.contains { Tags.matches($0, name) } }
         }
     }
 
@@ -174,6 +220,7 @@ final class LibraryModel {
         case .inbox: String(localized: "Inbox")
         case .all: String(localized: "All saves")
         case .space(let id): snapshot.spaces.first { $0.id == id }?.name ?? ""
+        case .tag(let name): name
         }
     }
 
@@ -181,10 +228,12 @@ final class LibraryModel {
         snapshot.pictures[item.id]
     }
 
-    /// Falls back to All when the selected Space is deleted.
+    /// Falls back to All when the selected Space is deleted or the selected tag is no longer used.
     func keepSectionValid() {
-        if case .space(let id) = section, !snapshot.spaces.contains(where: { $0.id == id }) {
-            section = .all
+        switch section {
+        case .inbox, .all: break
+        case .space(let id): if !snapshot.spaces.contains(where: { $0.id == id }) { section = .all }
+        case .tag: if items(in: section).isEmpty { section = .all }
         }
     }
 }

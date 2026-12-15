@@ -194,6 +194,8 @@ final class LibraryStoreTests {
     @Test func spacesCRUD() throws {
         let b = try store.createSpace(named: "branding")
         let a = try store.createSpace(named: "Architecture")
+        #expect(try store.allSpaces().map(\.name) == ["branding", "Architecture"])
+        try store.moveSpace(id: a.id, to: 0)
         #expect(try store.allSpaces().map(\.name) == ["Architecture", "branding"])
 
         var renamed = a

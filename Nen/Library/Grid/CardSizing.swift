@@ -22,6 +22,9 @@ enum LibraryMetrics {
     static let shortQuoteLength = 40
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
+    /// The sidebar lists the most used tags. The tag filter reaches the rest.
+    static let sidebarTagLimit = 12
+    static let reorderDuration = 0.15
 }
 
 extension ItemType {

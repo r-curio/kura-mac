@@ -27,6 +27,8 @@ struct NenSidebarRow: View {
     var isDropTarget = false
     var emphasis: Emphasis = .medium
     var size: NenControlSize = .regular
+    /// An action rather than a place ("New Space"), so it stays in the background.
+    var isQuiet = false
 
     @State private var isHovered = false
 
@@ -73,7 +75,7 @@ struct NenSidebarRow: View {
     }
 
     /// The current place is indigo.
-    private var titleColor: Color { isSelected ? NenColor.brand : NenColor.text }
+    private var titleColor: Color { isSelected ? NenColor.brand : isQuiet ? NenColor.textMuted : NenColor.text }
 
     private var textStyle: NenTextStyle {
         size.textStyle.weight(emphasis == .medium ? .medium : .regular)

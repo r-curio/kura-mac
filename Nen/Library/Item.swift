@@ -106,12 +106,16 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
 struct Space: Codable, Hashable, Identifiable, Sendable {
     var id: UUID
     var name: String
+    /// Where the Space sits in the sidebar, lowest first. A fraction between its neighbours,
+    /// so moving one Space rewrites only its own file. `nil` until Spaces are first ordered.
+    var position: Double?
     var createdAt: Date
     var modifiedAt: Date
 
-    init(id: UUID = UUID(), name: String, createdAt: Date = .now, modifiedAt: Date? = nil) {
+    init(id: UUID = UUID(), name: String, position: Double? = nil, createdAt: Date = .now, modifiedAt: Date? = nil) {
         self.id = id
         self.name = name
+        self.position = position
         self.createdAt = createdAt.wholeSeconds
         self.modifiedAt = (modifiedAt ?? createdAt).wholeSeconds
     }

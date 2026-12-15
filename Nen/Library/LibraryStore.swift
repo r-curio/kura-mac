@@ -175,7 +175,11 @@ struct LibraryStore: Sendable {
 
     @discardableResult
     func createSpace(named name: String, now: Date = .now) throws -> Space {
-        return try write(Space(name: name, createdAt: now))
+        // New Spaces go last. Ones that were never ordered are numbered first, to have a last place.
+        let spaces = try allSpaces()
+        if spaces.contains(where: { $0.position == nil }) { try number(spaces, now: now) }
+        let position = (try allSpaces().compactMap(\.position).max() ?? -1) + 1
+        return try write(Space(name: name, position: position, createdAt: now))
     }
 
     func space(id: UUID) throws -> Space {
@@ -188,7 +192,7 @@ struct LibraryStore: Sendable {
         return space
     }
 
-    /// Every Space, by name.
+    /// Every Space, in sidebar order. Spaces that were never ordered come last, by name.
     func allSpaces() throws -> [Space] {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: spacesURL.path) else { return [] }
@@ -203,7 +207,37 @@ struct LibraryStore: Sendable {
                     return nil
                 }
             }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+            .sorted(by: Space.sidebarOrder)
+    }
+
+    /// Moves a Space to `index` in the sidebar order. Usually writes that one Space's file;
+    /// all of them are numbered afresh only when there is no room left between the neighbours.
+    func moveSpace(id: UUID, to index: Int, now: Date = .now) throws {
+        var spaces = try allSpaces()
+        guard let from = spaces.firstIndex(where: { $0.id == id }) else { throw LibraryError.spaceNotFound(id) }
+        var moved = spaces.remove(at: from)
+        let index = min(max(index, 0), spaces.count)
+        guard index != from else { return }
+
+        if !spaces.contains(where: { $0.position == nil }), moved.position != nil,
+            let position = Space.position(
+                between: index > 0 ? spaces[index - 1].position : nil,
+                and: index < spaces.count ? spaces[index].position : nil
+            ) {
+            moved.position = position
+            try update(moved, now: now)
+        } else {
+            spaces.insert(moved, at: index)
+            try number(spaces, now: now)
+        }
+    }
+
+    /// Gives Spaces whole-number positions in the order given, writing only those that change.
+    private func number(_ spaces: [Space], now: Date) throws {
+        for (position, var space) in spaces.enumerated() where space.position != Double(position) {
+            space.position = Double(position)
+            try update(space, now: now)
+        }
     }
 
     @discardableResult

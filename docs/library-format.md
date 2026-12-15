@@ -39,7 +39,7 @@ Library/
   onto white. If a thumbnail can't be made, the item is still saved without one.
 - **`item.json`** holds everything else about the item. It is the only file in the
   folder that changes after creation.
-- **`Spaces/<uuid>.json`** holds one Space's name and dates.
+- **`Spaces/<uuid>.json`** holds one Space's name, place in the sidebar and dates.
 
 ### Rules that make sync safe
 
@@ -132,7 +132,7 @@ white, as in the thumbnail. The order is the only record of how much of the pict
 covers, and colour search uses it to rank equally close matches. The code is in
 `Nen/Library/Colour/`.
 
-### `Spaces/<uuid>.json` (schema version 1)
+### `Spaces/<uuid>.json` (schema version 2)
 
 ```json
 {
@@ -140,11 +140,15 @@ covers, and colour search uses it to rank equally close matches. The code is in
   "id" : "3C4D5E6F-1A2B-4C3D-8E9F-0A1B2C3D4E5F",
   "modifiedAt" : "2025-12-06T05:46:40Z",
   "name" : "Brand refresh",
-  "schemaVersion" : 1
+  "position" : 1.5,
+  "schemaVersion" : 2
 }
 ```
 
-Spaces are listed by name.
+Spaces are listed by `position`, lowest first. It's a fraction between the neighbours'
+positions, so moving one Space usually rewrites only that Space's file. Version 1 files
+have no `position`; those Spaces are listed last, by name, until a Space is next added or
+moved, which numbers them.
 
 ## Search index
 
