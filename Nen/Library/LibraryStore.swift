@@ -254,7 +254,7 @@ struct LibraryStore: Sendable {
         return try Self.decoder.decode(T.self, from: data)
     }
 
-    private func subfolderIDs(of url: URL) throws -> [UUID] {
+    func subfolderIDs(of url: URL) throws -> [UUID] {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: url.path) else { return [] }
         return try fileManager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)

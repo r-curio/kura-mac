@@ -63,18 +63,23 @@ extension LibraryStore {
 enum ImageMetrics {
     /// Width over height, read from the file's header without decoding the image.
     static func aspectRatio(of url: URL) -> CGFloat? {
+        pixelSize(of: url).map { CGFloat($0.width) / CGFloat($0.height) }
+    }
+
+    /// The size the image is displayed at, read the same way.
+    static func pixelSize(of url: URL) -> PixelSize? {
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
-            let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int,
             width > 0, height > 0
         else {
             return nil
         }
         // EXIF orientations 5 to 8 are turned a quarter, so width and height swap.
         let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
-        return orientation >= 5 ? height / width : width / height
+        return orientation >= 5 ? PixelSize(width: height, height: width) : PixelSize(width: width, height: height)
     }
 }
 
