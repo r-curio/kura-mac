@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-@main
 struct NenApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: NenAppDelegate
 

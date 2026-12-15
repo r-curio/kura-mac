@@ -33,6 +33,12 @@ The bundle ID is `com.rcurio.Nen`. The team and signing settings live in `projec
 
 Nen runs on macOS 14 and later. On-device AI needs macOS 26 or later on Apple Silicon and is checked at runtime (`OnDeviceAI.isSupported`); on other Macs AI features stay hidden unless the user adds their own provider key.
 
+### MCP server
+
+Nen can let AI apps search the library through a read-only [MCP](https://modelcontextprotocol.io) server with two tools, `find` and `read`. It is off until it is turned on in Settings, under AI, which also shows the configuration to copy. The AI app starts it as `Nen.app/Contents/MacOS/Nen mcp` and talks to it over stdin and stdout. The code is in `Nen/MCP/`; `LibraryReader` is the only way it reaches the library and has no way to write to it.
+
+Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
+
 ## Repo layout
 
 - `Nen/`: the app

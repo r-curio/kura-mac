@@ -9,8 +9,8 @@ import os
 /// and is rebuilt from them, so it is never synced or backed up. Several processes may
 /// use the same index at once. See `docs/library-format.md`.
 final class LibraryIndex: Sendable {
-    let store: LibraryStore
-    let databaseURL: URL
+    private let store: LibraryStore
+    private let databaseURL: URL
 
     private let current: OSAllocatedUnfairLock<IndexDatabase>
     /// One sync at a time in this process. SQLite's write lock does the same between processes.
