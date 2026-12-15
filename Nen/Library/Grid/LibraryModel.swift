@@ -23,12 +23,14 @@ struct LibrarySnapshot: Equatable, Sendable {
     var items: [Item]
     var spaces: [Space]
     var pictures: [UUID: CardPicture]
+    /// Each picture's size in pixels, from the index. Empty without one.
+    var pixelSizes: [UUID: PixelSize] = [:]
 
     static let empty = LibrarySnapshot(items: [], spaces: [], pictures: [:])
 
     /// Reads the library. Pictures already in `known` aren't measured again: thumbnails
     /// and originals are written once, so their size never changes.
-    static func load(from store: LibraryStore, known: [UUID: CardPicture] = [:]) throws -> LibrarySnapshot {
+    static func load(from store: LibraryStore, known: [UUID: CardPicture] = [:], index: LibraryIndex? = nil) throws -> LibrarySnapshot {
         let items = try store.allItems()
         let spaces = try store.allSpaces()
         var pictures: [UUID: CardPicture] = [:]
@@ -39,7 +41,9 @@ struct LibrarySnapshot: Equatable, Sendable {
                 pictures[item.id] = picture
             }
         }
-        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures)
+        // After reading the items, so the index is never behind what the grid shows.
+        let pixelSizes = index?.syncedPixelSizes() ?? [:]
+        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, pixelSizes: pixelSizes)
     }
 }
 
@@ -92,6 +96,8 @@ final class LibraryModel {
 
     private(set) var snapshot = LibrarySnapshot.empty
     private(set) var hasLoaded = false
+    /// Finds items by their words. `nil` if it could not be opened.
+    @ObservationIgnored let index: LibraryIndex?
     var section: LibrarySection = .inbox
 
     /// How many times the library was actually read. Used by tests.
@@ -102,15 +108,22 @@ final class LibraryModel {
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
-    init(loader: @escaping Loader) {
+    init(index: LibraryIndex? = nil, loader: @escaping Loader) {
+        self.index = index
         self.loader = loader
     }
 
-    convenience init(store: LibraryStore) {
-        self.init { known in
-            try await Task.detached(priority: .userInitiated) {
-                try LibrarySnapshot.load(from: store, known: known)
-            }.value
+    convenience init(store: LibraryStore, index: LibraryIndex? = nil) {
+        self.init(index: index) { known in
+            // A dispatch queue rather than a task: syncing the index can wait on another
+            // process, and tasks must not block the few threads they share.
+            try await withCheckedThrowingContinuation { continuation in
+                DispatchQueue.global(qos: .userInitiated).async {
+                    continuation.resume(with: Result {
+                        try LibrarySnapshot.load(from: store, known: known, index: index)
+                    })
+                }
+            }
         }
     }
 
