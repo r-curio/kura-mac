@@ -95,13 +95,20 @@ enum ImageMetrics {
 final class LibraryModel {
     typealias Loader = @Sendable (_ known: [UUID: CardPicture]) async throws -> LibrarySnapshot
 
-    private(set) var snapshot = LibrarySnapshot.empty { didSet { knownTagCounts = nil } }
-    /// Counting tags reads every item, and several views ask on every key typed.
-    @ObservationIgnored var knownTagCounts: [Tags.Count]?
+    private(set) var snapshot = LibrarySnapshot.empty { didSet { known = Known() } }
+    /// Answers that take reading every item, kept until the items change. Several views ask
+    /// for them on every key typed.
+    struct Known {
+        var tagCounts: [Tags.Count]?
+        var apps: [String]?
+        var sites: [String]?
+        var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, items: [Item])?
+    }
+    @ObservationIgnored var known = Known()
     private(set) var hasLoaded = false
     /// Finds items by their words. `nil` if it could not be opened.
     @ObservationIgnored let index: LibraryIndex?
-    var section: LibrarySection = .inbox
+    var section: LibrarySection = .inbox { didSet { if section != oldValue { clearSelection(); cursor = nil } } }
 
     /// The words, colour and filters in the search field.
     var query = LibraryQuery() { didSet { if query != oldValue { queryChanged(from: oldValue) } } }
@@ -114,6 +121,13 @@ final class LibraryModel {
     var searchFocusRequests = 0
     /// The item the keyboard is on.
     var cursor: UUID?
+    /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
+    var revealed: UUID?
+    var selection: Set<UUID> = []
+    /// Where a Shift-click's range starts.
+    @ObservationIgnored var selectionAnchor: UUID?
+    /// The width the grid has for its columns, so the arrow keys know what is beside what.
+    @ObservationIgnored var gridWidth: CGFloat = 0
 
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
@@ -214,8 +228,15 @@ final class LibraryModel {
                 CapturePanels.showMessage(String(localized: "Couldn’t save that"))
             }
             pendingEdits -= 1
+            // A read that began before the write finished is out of date too.
+            editCount += 1
             if pendingEdits == 0 { await reload() }
         }
+    }
+
+    /// Waits until every edit made so far is on disk.
+    func finishEdits() async {
+        await lastEdit?.value
     }
 
     // MARK: - What the window shows
@@ -255,5 +276,6 @@ final class LibraryModel {
         case .tag: if items(in: section).isEmpty { section = .all }
         }
         keepFiltersValid()
+        keepSelectionValid()
     }
 }

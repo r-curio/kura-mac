@@ -20,7 +20,8 @@ struct LibraryStore: Sendable {
     static let thumbnailFilename = "thumbnail.jpg"
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
-    /// Held while an edit reads, changes and writes a sidecar.
+    /// Held while an edit reads, changes and writes a sidecar, and while an item is removed, so an
+    /// edit under way can't write an item back after it has gone.
     private static let editLock = NSLock()
 
     init(rootURL: URL, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
@@ -164,20 +165,24 @@ struct LibraryStore: Sendable {
 
     /// Removes the item's folder: original, thumbnail and sidecar.
     func delete(itemID: UUID) throws {
-        let folder = folderURL(for: itemID)
-        guard FileManager.default.fileExists(atPath: folder.path) else {
-            throw LibraryError.itemNotFound(itemID)
+        try Self.editLock.withLock {
+            let folder = folderURL(for: itemID)
+            guard FileManager.default.fileExists(atPath: folder.path) else {
+                throw LibraryError.itemNotFound(itemID)
+            }
+            try FileManager.default.removeItem(at: folder)
         }
-        try FileManager.default.removeItem(at: folder)
     }
 
     /// Moves the item's folder to the Trash, where Finder can put it back.
     func trash(itemID: UUID) throws {
-        let folder = folderURL(for: itemID)
-        guard FileManager.default.fileExists(atPath: folder.path) else {
-            throw LibraryError.itemNotFound(itemID)
+        try Self.editLock.withLock {
+            let folder = folderURL(for: itemID)
+            guard FileManager.default.fileExists(atPath: folder.path) else {
+                throw LibraryError.itemNotFound(itemID)
+            }
+            try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
         }
-        try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
     }
 
     // MARK: - Spaces

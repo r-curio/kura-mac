@@ -16,11 +16,20 @@ struct LibraryView: View {
                 SearchBar(model: model)
                 LibraryContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .overlay(alignment: .bottom) {
+                        if model.selection.count > 1 || (model.section == .inbox && !model.selection.isEmpty) {
+                            SelectionBar(model: model)
+                                .padding(.bottom, NenSpacing.s6)
+                        }
+                    }
             }
             .background(NenColor.bg)
             // The search field sits level with the window buttons.
             .ignoresSafeArea(edges: .top)
         }
+        // Keeps Tab and VoiceOver inside the open item.
+        .disabled(model.openItem != nil)
+        .accessibilityHidden(model.openItem != nil)
         // Over the window rather than in place of the grid, so the grid keeps its scroll position.
         .overlay {
             if let item = model.openItem {
@@ -45,6 +54,8 @@ struct LibraryView: View {
 private struct LibraryContent: View {
     let model: LibraryModel
 
+    @State private var frames = CardFrames()
+
     var body: some View {
         let items = model.visibleItems
         if !model.hasLoaded {
@@ -55,25 +66,31 @@ private struct LibraryContent: View {
             EmptyLibraryView(model: model)
         } else {
             GeometryReader { proxy in
-                let layout = MasonryLayout(
-                    availableWidth: proxy.size.width - LibraryMetrics.contentPadding * 2,
-                    minColumnWidth: LibraryMetrics.minColumnWidth,
-                    spacing: LibraryMetrics.gridSpacing
-                )
-                ScrollView {
-                    VStack(alignment: .leading, spacing: NenSpacing.s5) {
-                        Text(title(count: items.count))
-                            .nenText(.title)
-                            .foregroundStyle(NenColor.brand)
-                        if model.showsResultList {
-                            SearchResults(model: model, items: items)
-                        } else {
-                            MasonryGrid(model: model, items: items, layout: layout)
+                let width = proxy.size.width - LibraryMetrics.contentPadding * 2
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: NenSpacing.s5) {
+                            Text(title(count: items.count))
+                                .nenText(.title)
+                                .foregroundStyle(NenColor.brand)
+                            if model.showsResultList {
+                                SearchResults(model: model, items: items)
+                            } else {
+                                MasonryGrid(model: model, items: items, layout: .library(width: width), frames: frames)
+                            }
                         }
+                        .padding(.horizontal, LibraryMetrics.contentPadding)
+                        .padding(.vertical, NenSpacing.s6)
+                        .frame(minHeight: proxy.size.height, alignment: .top)
+                        .modifier(BoxSelection(model: model, frames: frames))
                     }
-                    .padding(.horizontal, LibraryMetrics.contentPadding)
-                    .padding(.vertical, NenSpacing.s6)
+                    .onChange(of: model.revealed) {
+                        guard let id = model.revealed else { return }
+                        scroll.scrollTo(id)
+                        model.revealed = nil
+                    }
                 }
+                .onChange(of: width, initial: true) { model.gridWidth = width }
                 // A fresh scroll position for each place in the sidebar and each search.
                 .id(ScrollPlace(section: model.section, query: model.query))
             }
@@ -97,30 +114,60 @@ private struct MasonryGrid: View {
     let model: LibraryModel
     let items: [Item]
     let layout: MasonryLayout
+    let frames: CardFrames
 
     var body: some View {
-        let pictures = model.snapshot.pictures
-        let heights = items.map {
-            CardSizing.estimatedHeight(of: CardContent(item: $0, aspectRatio: pictures[$0.id]?.aspectRatio), width: layout.columnWidth)
-        }
+        let heights = model.cardHeights(of: items, width: layout.columnWidth)
         let columns = layout.columns(forHeights: heights).map { $0.map { items[$0] } }
         HStack(alignment: .top, spacing: layout.spacing) {
             ForEach(columns.indices, id: \.self) { column in
                 LazyVStack(spacing: layout.spacing) {
                     // Keyed by item, so a new save only adds its own card.
                     ForEach(columns[column]) { item in
-                        ItemCard(item: item, picture: pictures[item.id], width: layout.columnWidth)
-                            .onTapGesture {
-                                // Counted here: a separate double-click gesture would hold up every single click.
-                                if NSApp.currentEvent?.clickCount == 2 { model.open(item.id) }
-                            }
-                            .modifier(ItemMenu(model: model, item: item))
-                            .accessibilityAddTraits(.isButton)
-                            .accessibilityAction { model.open(item.id) }
+                        GridCard(model: model, item: item, width: layout.columnWidth)
+                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(CardFrames.space)) } action: { frames.set($0, for: item.id) }
+                            .onDisappear { frames.remove(item.id) }
                     }
                 }
                 .frame(width: layout.columnWidth)
             }
+        }
+    }
+}
+
+/// A card that can be selected and opened. Its own view, so a click redraws the cards on
+/// screen and not the whole grid, which would measure every item again.
+private struct GridCard: View {
+    let model: LibraryModel
+    let item: Item
+    let width: CGFloat
+
+    var body: some View {
+        ItemCard(item: item, picture: model.picture(for: item), width: width)
+            .modifier(SelectionMarks(
+                isSelected: model.selection.contains(item.id),
+                showsCheck: model.selection.count > 1,
+                isOnText: model.picture(for: item) == nil
+            ))
+            .modifier(ItemClicks(model: model, id: item.id))
+            .modifier(ItemMenu(model: model, item: item))
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { model.open(item.id) }
+    }
+}
+
+/// Click selects, with Shift and Command for more than one. Double-click opens.
+struct ItemClicks: ViewModifier {
+    let model: LibraryModel
+    let id: UUID
+
+    func body(content: Content) -> some View {
+        content.onTapGesture {
+            let event = NSApp.currentEvent
+            let kind = LibraryModel.ClickKind(event?.modifierFlags ?? [])
+            endTextEditing()
+            // Counted here: a separate double-click gesture would hold up every single click.
+            if event?.clickCount == 2, kind == .plain { model.open(id) } else { model.select(id, kind) }
         }
     }
 }

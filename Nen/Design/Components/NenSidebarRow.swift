@@ -29,6 +29,8 @@ struct NenSidebarRow: View {
     var size: NenControlSize = .regular
     /// An action rather than a place ("New Space"), so it stays in the background.
     var isQuiet = false
+    /// The key that does the same as clicking or dropping here, while it applies.
+    var keyHint: String?
 
     @State private var isHovered = false
 
@@ -58,6 +60,13 @@ struct NenSidebarRow: View {
                     }
                 }
                 .fixedSize()
+            }
+            if let keyHint {
+                Text(keyHint)
+                    .nenText(size.textStyle)
+                    .monospacedDigit()
+                    .foregroundStyle(NenColor.textMuted)
+                    .accessibilityHidden(true)
             }
         }
         .padding(.horizontal, NenSpacing.s3)

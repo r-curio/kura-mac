@@ -94,6 +94,18 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         palettes.update(with: model.items)
     }
 
+    /// Saves what is being typed. Returns the work left to wait for, or `nil` with no window open.
+    func finishEditing() -> Task<Void, Never>? {
+        guard let window, let model else { return nil }
+        window.makeFirstResponder(nil)
+        return Task {
+            // Gives the field a turn to notice it has lost the keyboard and hand over its text.
+            await Task.yield()
+            try? await Task.sleep(for: .milliseconds(50))
+            await model.finishEdits()
+        }
+    }
+
     func windowWillClose(_ notification: Notification) {
         // Nothing to keep current while the window is closed; the next open reads afresh.
         watcher?.stop()

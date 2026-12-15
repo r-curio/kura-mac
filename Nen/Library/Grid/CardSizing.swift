@@ -32,6 +32,8 @@ enum LibraryMetrics {
     /// What's left for typing when the search field is full of filters.
     static let minSearchTextWidth = NenSpacing.s9 * 1.5
     static let colourColumns = 5
+    /// The tag editor above the selection bar.
+    static let tagPanelWidth = NenSpacing.s9 * 5
 
     // The detail view.
     static let detailInset = CGSize(width: NenSpacing.s9, height: NenSpacing.s7)

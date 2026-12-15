@@ -8,6 +8,7 @@ struct TagEditor: View {
     let allTags: [String]
     let add: (String) -> Void
     let remove: (String) -> Void
+    var startsFocused = false
 
     @State private var text = ""
     @State private var highlighted: Int?
@@ -66,6 +67,10 @@ struct TagEditor: View {
             // Only as wide as its prompt until it's used, so it sits beside the last tag.
             .frame(width: isFocused || !text.isEmpty ? NenSpacing.s9 * 1.5 : NenSpacing.s7)
             .accessibilityLabel("Add tag")
+            .onAppear {
+                // A turn later, when the field is in the window.
+                if startsFocused { DispatchQueue.main.async { isFocused = true } }
+            }
             .onSubmit { commit(highlighted.flatMap { suggestions.indices.contains($0) ? suggestions[$0] : nil } ?? text) }
             .onChange(of: text) {
                 highlighted = nil

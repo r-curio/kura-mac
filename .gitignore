@@ -8,3 +8,5 @@ build/
 Nen.xcodeproj/
 # Local signing override, see Config/Local.xcconfig.example
 Config/Local.xcconfig
+# Written by test runs with coverage
+*.profraw

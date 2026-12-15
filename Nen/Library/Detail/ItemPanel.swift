@@ -114,7 +114,7 @@ struct ItemPanel: View {
 
     private var spacePicker: some View {
         Menu {
-            SpaceChoices(model: model, item: item)
+            SpaceChoices(model: model, ids: [item.id])
         } label: {
             HStack(spacing: NenSpacing.s2) {
                 let names = model.spaces(of: item).map(\.name)
@@ -167,12 +167,15 @@ private struct TitleField: View {
     let save: (String) -> Void
 
     @State private var text: String
+    /// The title the field started from. Only a difference from this is an edit.
+    @State private var original: String
     @FocusState private var isFocused: Bool
 
     init(title: String, save: @escaping (String) -> Void) {
         self.title = title
         self.save = save
         _text = State(initialValue: title)
+        _original = State(initialValue: title)
     }
 
     var body: some View {
@@ -184,18 +187,26 @@ private struct TitleField: View {
             .onSubmit { isFocused = false }
             .onExitCommand {
                 text = title
+                original = title
                 isFocused = false
             }
             .onChange(of: isFocused) { if !isFocused { commit() } }
-            // Changed elsewhere, such as on another Mac.
-            .onChange(of: title) { if !isFocused { text = title } }
+            // Changed elsewhere, such as on another Mac. A title being typed is left alone.
+            .onChange(of: title) {
+                guard text == original else { return }
+                text = title
+                original = title
+            }
             // Closing the view or moving on doesn't always take focus away first.
             .onDisappear(perform: commit)
     }
 
     private func commit() {
         let edited = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        if edited != title { save(edited) }
+        guard edited != original else { return }
+        original = edited
+        text = edited
+        save(edited)
     }
 }
 
