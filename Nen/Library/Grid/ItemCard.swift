@@ -22,11 +22,13 @@ struct ItemCard: View {
             }
         }
         .frame(width: width)
-        .accessibilityElement(children: .combine)
+        // Spelled out: a loaded picture has no words of its own for VoiceOver to read.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(content.spokenText ?? item.title)
     }
 }
 
-private let cardShape = RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous)
+let cardShape = RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous)
 
 /// Images, screenshots, GIFs and videos: the picture fills the card.
 private struct PictureCard: View {
@@ -46,7 +48,6 @@ private struct PictureCard: View {
             }
             .clipShape(cardShape)
             .overlay(PictureEdge())
-            .accessibilityLabel(item.title)
     }
 }
 

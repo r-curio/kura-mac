@@ -12,6 +12,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var model: LibraryModel?
     private var watcher: LibraryWatcher?
     private var palettes: PaletteBackfill?
+    private var keys: LibraryKeyMonitor?
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
 
@@ -67,6 +68,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
             defer: false
         )
         window.title = String(localized: "Nen")
+        // Nen only has a light palette, so its menus and alerts stay light too.
+        window.appearance = NSAppearance(named: .aqua)
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
@@ -82,6 +85,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         self.model = model
         self.watcher = watcher
         self.palettes = palettes
+        keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }
         await model.reload()
         palettes.update(with: model.items)
     }
@@ -92,6 +96,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         watcher = nil
         palettes?.stop()
         palettes = nil
+        keys?.stop()
+        keys = nil
         model = nil
         window = nil
     }

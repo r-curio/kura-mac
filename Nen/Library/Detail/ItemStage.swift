@@ -1,0 +1,140 @@
+import AVKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// The item itself, as large as fits: a picture, a playing GIF or video, or the words.
+struct ItemStage: View {
+    let model: LibraryModel
+    let item: Item
+
+    var body: some View {
+        let original = model.store?.originalURL(for: item)
+        switch item.type {
+        case .video where original != nil:
+            StageVideo(url: original!)
+                .clipShape(cardShape)
+                // The thumbnail has the video's shape, so there are no black bars.
+                .aspectRatio(model.picture(for: item)?.aspectRatio, contentMode: .fit)
+        case .gif where original != nil:
+            StageGIF(url: original!)
+                .frame(maxWidth: pointSize?.width, maxHeight: pointSize?.height)
+        case .image, .screenshot, .gif, .video:
+            StagePicture(original: item.type == .video ? nil : original, preview: model.picture(for: item)?.url)
+        case .link:
+            if let picture = model.picture(for: item) {
+                StagePicture(original: nil, preview: picture.url)
+            } else {
+                StageText(text: item.title.isEmpty ? (item.source.url?.absoluteString ?? "") : item.title)
+            }
+        case .quote, .note:
+            StageText(text: item.text ?? item.title, isQuote: item.type == .quote)
+        }
+    }
+
+    /// A GIF is never drawn larger than it is.
+    private var pointSize: CGSize? {
+        model.snapshot.pixelSizes[item.id].map { CGSize(width: $0.width, height: $0.height) }
+    }
+}
+
+private struct StagePicture: View {
+    let original: URL?
+    let preview: URL?
+
+    @Environment(\.displayScale) private var displayScale
+    @State private var image: CGImage?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let available = proxy.size
+            let pixels = Int((max(available.width, available.height) * displayScale).rounded(.up))
+            ZStack {
+                // Something to hang the loading task on before there is a picture.
+                Color.clear
+                if let image {
+                    Image(decorative: image, scale: displayScale)
+                        .resizable()
+                        .scaledToFit()
+                        .clipShape(cardShape)
+                        .overlay(cardShape.strokeBorder(NenColor.border, lineWidth: NenStroke.hairline).blendMode(.multiply))
+                        // Small pictures stay their own size, where they're sharp.
+                        .frame(maxWidth: CGFloat(image.width) / displayScale, maxHeight: CGFloat(image.height) / displayScale)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .task(id: ThumbnailCache.bucket(pixels)) {
+                guard available.width > 0 else { return }
+                // The grid's thumbnail first, so there's something to see while the original decodes.
+                if image == nil, let preview {
+                    image = await ThumbnailCache.shared.image(at: preview, maxPixelSize: Thumbnailer.maxPixelSize)
+                }
+                if let original, let full = await ThumbnailCache.shared.image(at: original, maxPixelSize: pixels) {
+                    image = full
+                }
+            }
+        }
+    }
+}
+
+/// AppKit's image view plays GIFs by itself.
+private struct StageGIF: NSViewRepresentable {
+    let url: URL
+
+    func makeNSView(context: Context) -> NSImageView {
+        let view = NSImageView()
+        view.imageScaling = .scaleProportionallyUpOrDown
+        view.animates = true
+        view.image = NSImage(contentsOf: url)
+        // Takes the space it's given instead of insisting on the picture's size.
+        for axis in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+            view.setContentCompressionResistancePriority(.defaultLow, for: axis)
+            view.setContentHuggingPriority(.defaultLow, for: axis)
+        }
+        return view
+    }
+
+    func updateNSView(_ view: NSImageView, context: Context) {}
+}
+
+/// AppKit's player rather than SwiftUI's `VideoPlayer`, which crashes unless something else
+/// in the app has already loaded AVKit.
+private struct StageVideo: NSViewRepresentable {
+    let url: URL
+
+    func makeNSView(context: Context) -> AVPlayerView {
+        let view = AVPlayerView()
+        view.controlsStyle = .inline
+        view.player = AVPlayer(url: url)
+        view.player?.play()
+        return view
+    }
+
+    func updateNSView(_ view: AVPlayerView, context: Context) {}
+
+    static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
+        view.player?.pause()
+        view.player = nil
+    }
+}
+
+private struct StageText: View {
+    let text: String
+    var isQuote = false
+
+    var body: some View {
+        ViewThatFits(in: .vertical) {
+            words
+            ScrollView { words }
+        }
+        .frame(maxWidth: NenContainer.sm)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var words: some View {
+        Text(isQuote ? CardContent.quoted(text) : text)
+            .nenText(isQuote ? .title : .lg)
+            .foregroundStyle(NenColor.text)
+            .textSelection(.enabled)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}

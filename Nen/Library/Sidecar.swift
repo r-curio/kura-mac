@@ -53,7 +53,8 @@ struct SchemaMigrator: Sendable {
     }
 
     static let items = SchemaMigrator(currentVersion: 1)
-    static let spaces = SchemaMigrator(currentVersion: 1)
+    /// Version 2 added the optional `position`, so version 1 files need no rewriting.
+    static let spaces = SchemaMigrator(currentVersion: 2, steps: [1: { _ in }])
 
     /// Returns JSON at `currentVersion`. Throws for files from a newer Nen, so
     /// an older copy of the app never rewrites data it does not understand.

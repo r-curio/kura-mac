@@ -16,74 +16,22 @@ struct LibraryView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(NenColor.bg.ignoresSafeArea())
         }
-    }
-}
-
-// MARK: - Sidebar
-
-/// The Nen mark in the title bar area, opposite the window buttons.
-private struct SidebarMark: View {
-    var body: some View {
-        GeometryReader { proxy in
-            Image(.nenMark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: LibraryMetrics.markSize, height: LibraryMetrics.markSize)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, NenSpacing.s5)
-                // Centred in the title bar, whatever its height.
-                .frame(height: proxy.safeAreaInsets.top)
-                .offset(y: -proxy.safeAreaInsets.top)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct LibrarySidebar: View {
-    @Bindable var model: LibraryModel
-    let dropState: LibraryDropState
-
-    var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NenSpacing.s6) {
-                VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                    row(.inbox, leading: .symbol("tray"), count: model.inboxCount)
-                    row(.all, leading: .symbol("square.grid.2x2"))
-                }
-                if !model.spaces.isEmpty {
-                    VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                        ForEach(model.spaces) { space in
-                            row(.space(space.id), leading: .symbol("folder"), isDropTarget: dropState.targetedSpace == space.id)
-                                // Reported so a drop on the row lands in this Space.
-                                .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-                                    dropState.spaceRowFrames[space.id] = frame
-                                }
-                                .onDisappear { dropState.spaceRowFrames[space.id] = nil }
-                        }
-                    }
-                }
+        // Over the window rather than in place of the grid, so the grid keeps its scroll position.
+        .overlay {
+            if let item = model.openItem {
+                ItemDetailView(model: model, item: item)
+                    .ignoresSafeArea()
             }
-            .padding(.horizontal, NenSpacing.s3)
-            .padding(.vertical, NenSpacing.s4)
         }
-        .scrollIndicators(.never)
-    }
-
-    private func row(_ section: LibrarySection, leading: NenSidebarRow.Leading, count: Int = 0, isDropTarget: Bool = false) -> some View {
-        Button {
-            model.section = section
-        } label: {
-            NenSidebarRow(
-                title: model.title(for: section),
-                leading: leading,
-                count: count > 0 ? count : nil,
-                showsUnreadDot: count > 0,
-                isSelected: model.section == section,
-                isDropTarget: isDropTarget
-            )
+        .alert(
+            model.pendingTrash.count == 1
+                ? Text("Move this save to the Trash?") : Text("Move \(model.pendingTrash.count) saves to the Trash?"),
+            isPresented: Binding { !model.pendingTrash.isEmpty } set: { if !$0 { model.pendingTrash = [] } },
+            presenting: model.pendingTrash
+        ) { ids in
+            Button("Move to Trash", role: .destructive) { model.trash(ids) }
+            Button("Cancel", role: .cancel) {}
         }
-        .buttonStyle(.plain)
     }
 }
 
@@ -110,7 +58,7 @@ private struct LibraryContent: View {
                         Text(model.title(for: model.section))
                             .nenText(.title)
                             .foregroundStyle(NenColor.brand)
-                        MasonryGrid(items: items, pictures: model.snapshot.pictures, layout: layout)
+                        MasonryGrid(model: model, items: items, layout: layout)
                     }
                     .padding(.horizontal, LibraryMetrics.contentPadding)
                     .padding(.vertical, NenSpacing.s6)
@@ -125,11 +73,12 @@ private struct LibraryContent: View {
 /// Columns of cards. Each column is its own lazy stack, so only cards near the visible
 /// area are built, however large the library is.
 private struct MasonryGrid: View {
+    let model: LibraryModel
     let items: [Item]
-    let pictures: [UUID: CardPicture]
     let layout: MasonryLayout
 
     var body: some View {
+        let pictures = model.snapshot.pictures
         let heights = items.map {
             CardSizing.estimatedHeight(of: CardContent(item: $0, aspectRatio: pictures[$0.id]?.aspectRatio), width: layout.columnWidth)
         }
@@ -140,6 +89,13 @@ private struct MasonryGrid: View {
                     // Keyed by item, so a new save only adds its own card.
                     ForEach(columns[column]) { item in
                         ItemCard(item: item, picture: pictures[item.id], width: layout.columnWidth)
+                            .onTapGesture {
+                                // Counted here: a separate double-click gesture would hold up every single click.
+                                if NSApp.currentEvent?.clickCount == 2 { model.open(item.id) }
+                            }
+                            .modifier(ItemMenu(model: model, item: item))
+                            .accessibilityAddTraits(.isButton)
+                            .accessibilityAction { model.open(item.id) }
                     }
                 }
                 .frame(width: layout.columnWidth)
@@ -172,7 +128,7 @@ private struct EmptyLibraryView: View {
         switch model.section {
         case .inbox:
             return [String(localized: "All sorted"), String(localized: "Nothing left in your Inbox")]
-        case .all, .space:
+        case .all, .space, .tag:
             return [String(localized: "Nothing here yet")]
         }
     }
