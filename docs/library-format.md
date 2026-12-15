@@ -104,7 +104,7 @@ Every file has a top-level `schemaVersion`.
 | `tags` | array of strings | Added by AI, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
 | `inInbox` | boolean | `true` until the item is sorted. |
-| `palette` | array of strings | `#RRGGBB`, most dominant first. |
+| `palette` | array of strings | Up to six main colours as `#RRGGBB`, the one covering the most area first. See Palettes. |
 | `source.appName` | string, optional | App it was captured from. |
 | `source.bundleID` | string, optional | That app's bundle id. |
 | `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. |
@@ -118,6 +118,19 @@ Every file has a top-level `schemaVersion`.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
 they belong to the search index (#4), which can be rebuilt from the library.
+
+#### Palettes
+
+`palette` is read from the thumbnail when an item is saved, so it covers images, screenshots,
+GIFs and videos. An empty palette means there is no picture, or its colours haven't been read yet.
+While the library window is open, Nen fills in empty palettes in the background, for any type of
+item that has a thumbnail or an original image. It never replaces a palette that is already there.
+Finished palettes are written in batches, because every sidecar written makes the window reload.
+
+The colours are in sRGB. Wide-gamut colours are brought into sRGB, and transparent pixels count as
+white, as in the thumbnail. The order is the only record of how much of the picture each colour
+covers, and colour search uses it to rank equally close matches. The code is in
+`Nen/Library/Colour/`.
 
 ### `Spaces/<uuid>.json` (schema version 1)
 
