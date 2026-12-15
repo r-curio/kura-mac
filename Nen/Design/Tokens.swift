@@ -31,30 +31,39 @@ extension NSColor {
 /// The palette: the Paper colour tokens. The interface stays neutral; saved content carries the colour.
 enum NenPalette {
     static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
-    static let surface = ColorToken(name: "surface", value: 0xF4F4F2)
+    /// Warm paper: note cards, tag chips and hovered controls.
+    static let surface = ColorToken(name: "surface", value: 0xF5F0E6)
+    /// The sidebar: a lighter paper, so it stays quieter than the cards.
+    static let sidebar = ColorToken(name: "sidebar", value: 0xFAF7F1)
     static let border = ColorToken(name: "border", value: 0xE6E6E6)
     static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
     static let text = ColorToken(name: "text", value: 0x161616)
     static let textMuted = ColorToken(name: "text-muted", value: 0x6E6E6E)
     static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
-    /// Text and icons on a `text` fill (the one primary action, the selection bar).
+    /// Indigo: view titles, the current place, focus, selection and the one primary action.
+    /// Reading text stays `text`.
+    static let brand = ColorToken(name: "brand", value: 0x1D3557)
+    /// Text and icons on a `brand` fill (the one primary action, the selection bar).
     static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
-    /// Amber means only "unread / unsorted". A small dot, never text or a large fill.
-    static let accent = ColorToken(name: "accent", value: 0xFFB000)
+    /// Vermilion, the sun in the logo, means only "unread / unsorted". A small dot, never text,
+    /// a large fill or an error.
+    static let accent = ColorToken(name: "accent", value: 0xD8402A)
 
     static let all: [ColorToken] = [
-        bg, surface, border, borderStrong, text, textMuted, textSubtle, onDark, accent,
+        bg, surface, sidebar, border, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
     ]
 }
 
 enum NenColor {
     static let bg = NenPalette.bg.color
     static let surface = NenPalette.surface.color
+    static let sidebar = NenPalette.sidebar.color
     static let border = NenPalette.border.color
     static let borderStrong = NenPalette.borderStrong.color
     static let text = NenPalette.text.color
     static let textMuted = NenPalette.textMuted.color
     static let textSubtle = NenPalette.textSubtle.color
+    static let brand = NenPalette.brand.color
     static let onDark = NenPalette.onDark.color
     static let accent = NenPalette.accent.color
 }

@@ -49,7 +49,7 @@ private struct NenButtonBody: View {
 
     private var fill: Color {
         switch prominence {
-        case .primary: NenColor.text
+        case .primary: NenColor.brand
         case .secondary: isHovered && isEnabled ? NenColor.surface : .clear
         }
     }

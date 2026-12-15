@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// A row in the library sidebar: a fixed icon slot, the title, and an optional count.
-/// The amber dot appears only when the row holds unsorted items (the Inbox).
+/// The vermilion dot appears only when the row holds unsorted items (the Inbox).
 struct NenSidebarRow: View {
     enum Leading: Sendable, Equatable {
-        /// An SF Symbol, drawn in `text`.
+        /// An SF Symbol, drawn in the same colour as the title.
         case symbol(String)
         /// A short glyph such as "#" for tags, drawn in `textMuted`.
         case glyph(String)
@@ -37,7 +37,7 @@ struct NenSidebarRow: View {
                 .frame(width: size.iconSize, height: size.iconSize)
             Text(title)
                 .nenText(textStyle)
-                .foregroundStyle(NenColor.text)
+                .foregroundStyle(titleColor)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)
             if showsUnreadDot || count != nil {
@@ -72,6 +72,9 @@ struct NenSidebarRow: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
+    /// The current place is indigo.
+    private var titleColor: Color { isSelected ? NenColor.brand : NenColor.text }
+
     private var textStyle: NenTextStyle {
         size.textStyle.weight(emphasis == .medium ? .medium : .regular)
     }
@@ -80,7 +83,7 @@ struct NenSidebarRow: View {
         switch leading {
         case .symbol(let name):
             NenIcon(name, size: size.iconSize)
-                .foregroundStyle(NenColor.text)
+                .foregroundStyle(titleColor)
         case .glyph(let glyph):
             Text(glyph)
                 .nenText(size.textStyle)

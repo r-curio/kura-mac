@@ -15,8 +15,9 @@ final class StatusItemController: NSObject {
         guard statusItem == nil else { return }
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         if let button = item.button {
-            let image = NSImage(systemSymbolName: "tray.full", accessibilityDescription: "Nen")
-            image?.isTemplate = true
+            let image = NSImage(resource: .menuBarIcon)
+            image.isTemplate = true
+            image.accessibilityDescription = "Nen"
             button.image = image
             // A view Nen owns takes the drops. It moves with the button wherever AppKit
             // puts it, such as onto another display's menu bar.
