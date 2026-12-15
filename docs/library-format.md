@@ -133,6 +133,24 @@ they belong to the search index (#4), which can be rebuilt from the library.
 
 Spaces are listed by name.
 
+## Search index
+
+`Nen/Library/Index/` keeps a SQLite index next to, not inside, the library:
+`~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
+full-text search over each item's title, tags, text, source, OCR text and image labels, and
+the pixel size of each original.
+
+- **The item folders are the only source of truth.** The index is never synced and can be
+  deleted at any time; it is rebuilt the next time the library is read.
+- **It follows the files, not the app.** Each reload of the grid compares every sidecar's
+  modification time (to the nanosecond) and size with the index, and reads only those that
+  are new or changed. An item is indexed exactly when the grid can show it: not before its
+  `item.json` exists, and not while that file can't be read.
+- **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
+  goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
+- **More than one process can use it.** It uses write-ahead logging, and a sync reads the
+  folders while holding SQLite's write lock, so a second one waits and then finds little to do.
+
 ## Migrations
 
 Item sidecars and Space files each have their own `SchemaMigrator` with a

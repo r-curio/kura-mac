@@ -48,7 +48,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() async throws {
         let store = LibraryStore(rootURL: try await Self.libraryRootURL())
-        let model = LibraryModel(store: store)
+        let model = LibraryModel(store: store, index: await Self.makeIndex(for: store))
         let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model] in
             Task { @MainActor in await model?.reload() }
         }
@@ -84,6 +84,18 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         watcher = nil
         model = nil
         window = nil
+    }
+
+    /// Search is worth losing over a broken index; the library itself is not.
+    private static func makeIndex(for store: LibraryStore) async -> LibraryIndex? {
+        do {
+            return try await Task.detached(priority: .userInitiated) {
+                try LibraryIndex(store: store, databaseURL: LibraryIndex.defaultDatabaseURL(for: store.rootURL))
+            }.value
+        } catch {
+            logger.error("Could not open the search index: \(error)")
+            return nil
+        }
     }
 
     /// The library folder. Debug builds can point it elsewhere with `-NenLibraryPath <folder>`,

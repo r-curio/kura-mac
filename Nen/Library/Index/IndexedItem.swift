@@ -1,0 +1,99 @@
+import Foundation
+import GRDB
+
+/// Identifies one version of a file without reading it. Nanoseconds matter: two saves
+/// within a second often leave a sidecar the same size.
+struct FileStamp: Equatable {
+    var modified: Int64
+    var size: Int64
+
+    init(modified: Int64, size: Int64) {
+        self.modified = modified
+        self.size = size
+    }
+
+    /// `nil` when there is no file at `url`.
+    init?(of url: URL) {
+        // `stat` rather than `FileManager`, whose dates are too coarse to hold nanoseconds.
+        var info = stat()
+        guard stat(url.path, &info) == 0 else { return nil }
+        modified = Int64(info.st_mtimespec.tv_sec) * 1_000_000_000 + Int64(info.st_mtimespec.tv_nsec)
+        size = Int64(info.st_size)
+    }
+}
+
+/// What the index remembers about an item between syncs.
+struct IndexedItem {
+    var rowID: Int64
+    var sidecar: FileStamp
+    var picture: IndexedPicture
+
+    static func fetchAllByID(_ db: Database) throws -> [UUID: IndexedItem] {
+        var items: [UUID: IndexedItem] = [:]
+        let rows = try Row.fetchCursor(db, sql: """
+            SELECT rowid, id, modified, size, type, original, width, height, pictureStamp FROM item
+            """)
+        while let row = try rows.next() {
+            guard let id = UUID(uuidString: row[1]) else { continue }
+            var picture = IndexedPicture()
+            picture.itemID = id
+            picture.type = ItemType(rawValue: row[4])
+            picture.originalFilename = row[5]
+            if let width = row[6] as Int?, let height = row[7] as Int? {
+                picture.size = PixelSize(width: width, height: height)
+            }
+            picture.stamp = row[8]
+            items[id] = IndexedItem(
+                rowID: row[0], sidecar: FileStamp(modified: row[2], size: row[3]), picture: picture
+            )
+        }
+        return items
+    }
+
+    static func save(
+        _ item: Item, sidecar: FileStamp, picture: IndexedPicture, replacing oldRowID: Int64?, in db: Database
+    ) throws {
+        if let oldRowID { try delete(rowID: oldRowID, in: db) }
+        try db.execute(sql: """
+            INSERT INTO item (id, modified, size, createdAt, type, original, width, height, pictureStamp)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """, arguments: [
+                item.id.uuidString, sidecar.modified, sidecar.size, item.createdAt.timeIntervalSince1970,
+                item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
+            ])
+        try db.execute(sql: """
+            INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
+            """, arguments: [
+                db.lastInsertedRowID, item.title, item.tags.joined(separator: "\n"), item.text ?? "",
+                item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),
+            ])
+    }
+
+    func updatePicture(_ db: Database) throws {
+        try db.execute(
+            sql: "UPDATE item SET width = ?, height = ?, pictureStamp = ? WHERE rowid = ?",
+            arguments: [picture.size?.width, picture.size?.height, picture.stamp, rowID]
+        )
+    }
+
+    func delete(_ db: Database) throws {
+        try Self.delete(rowID: rowID, in: db)
+    }
+
+    private static func delete(rowID: Int64, in db: Database) throws {
+        try db.execute(sql: "DELETE FROM itemText WHERE rowid = ?", arguments: [rowID])
+        try db.execute(sql: "DELETE FROM item WHERE rowid = ?", arguments: [rowID])
+    }
+}
+
+extension ItemSource {
+    /// The app, the site and the address. An escaped address is added in readable form too,
+    /// so both a pasted link and the words in it are found.
+    fileprivate var searchText: String {
+        let address = url?.absoluteString
+        let readable = address?.removingPercentEncoding
+        return [appName, url?.host(percentEncoded: false), address, readable == address ? nil : readable]
+            .compactMap { $0 }
+            .joined(separator: "\n")
+    }
+}
