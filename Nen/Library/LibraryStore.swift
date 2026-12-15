@@ -20,6 +20,8 @@ struct LibraryStore: Sendable {
     static let thumbnailFilename = "thumbnail.jpg"
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
+    /// Held while an edit reads, changes and writes a sidecar.
+    private static let editLock = NSLock()
 
     init(rootURL: URL, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
         self.rootURL = rootURL
@@ -141,6 +143,19 @@ struct LibraryStore: Sendable {
         updated.createdAt = existing.createdAt
         updated.modifiedAt = now
         return try write(updated)
+    }
+
+    /// Changes one item, starting from what is on disk now rather than a copy read earlier,
+    /// so an edit by hand and background work on the same item don't undo each other.
+    /// Nothing is written when `change` leaves the item as it was.
+    @discardableResult
+    func edit(itemID: UUID, now: Date = .now, _ change: (inout Item) -> Void) throws -> Item {
+        try Self.editLock.withLock {
+            let existing = try item(id: itemID)
+            var edited = existing
+            change(&edited)
+            return edited == existing ? existing : try update(edited, now: now)
+        }
     }
 
     /// Removes the item's folder: original, thumbnail and sidecar.
