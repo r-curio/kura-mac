@@ -22,17 +22,17 @@ struct MCPTools {
 
     private func find(_ arguments: MCPArguments) throws -> [JSONValue] {
         try arguments.allow("query", "type", "tag", "space", "limit", "offset")
-        let query = try arguments.string("query")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let text = try arguments.string("query")?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         let limit = try arguments.int("limit", in: 1...100) ?? 20
         let offset = try arguments.int("offset", in: 0...Int.max) ?? 0
         let spaces = try library.spaces()
 
-        var filter = Filter(tag: try arguments.string("tag"))
+        var query = LibraryQuery(text: text, tag: try arguments.string("tag"))
         if let name = try arguments.string("type") {
             guard let type = ItemType(rawValue: name) else {
                 throw ToolError("Unknown type \"\(name)\". Use one of: \(Self.typeNames.joined(separator: ", ")).")
             }
-            filter.type = type
+            query.type = type
         }
         if let name = try arguments.string("space") {
             let matches = spaces.filter { Self.isSame($0.name, name) }
@@ -40,11 +40,13 @@ struct MCPTools {
                 let names = spaces.map { "\"\($0.name)\"" }.joined(separator: ", ")
                 throw ToolError("There is no Space called \"\(name)\". " + (names.isEmpty ? "There are no Spaces." : "The Spaces are: \(names)."))
             }
-            filter.spaceIDs = Set(matches.map(\.id))
+            query.spaceIDs = Set(matches.map(\.id))
         }
 
-        let ranked = query.isEmpty ? nil : try library.search(query)
-        let found = Self.select(from: try library.items(), ranked: ranked, filter: filter)
+        // Asking for words and getting everything back would mislead, so "&" finds nothing.
+        let hasNoWords = !text.isEmpty && !query.hasText
+        let ranked = query.hasText ? try library.search(text) : nil
+        let found = hasNoWords ? [] : query.matches(in: try library.items(), ranked: ranked, pixelSizes: [:])
         let page = found.dropFirst(offset).prefix(limit)
         var result: [String: JSONValue] = [
             "total": .int(found.count),
@@ -54,27 +56,6 @@ struct MCPTools {
             result["nextOffset"] = .int(offset + page.count)
         }
         return [Self.text(.object(result))]
-    }
-
-    private struct Filter {
-        var type: ItemType?
-        var tag: String?
-        var spaceIDs: Set<UUID>?
-    }
-
-    /// The items to list, in order: best match first when there was a query, else as given.
-    /// Matches that are no longer in the library are left out.
-    private static func select(from items: [Item], ranked: [UUID]?, filter: Filter) -> [Item] {
-        var ordered = items
-        if let ranked {
-            let byID = Dictionary(items.map { ($0.id, $0) }) { first, _ in first }
-            ordered = ranked.compactMap { byID[$0] }
-        }
-        return ordered.filter { item in
-            (filter.type == nil || item.type == filter.type)
-                && (filter.tag.map { tag in item.tags.contains { isSame($0, tag) } } ?? true)
-                && (filter.spaceIDs.map { !$0.isDisjoint(with: item.spaceIDs) } ?? true)
-        }
     }
 
     private static func isSame(_ a: String, _ b: String) -> Bool {
