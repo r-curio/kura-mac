@@ -3,6 +3,8 @@ import CoreGraphics
 /// Sizes used by the library window. Every value is built from the design tokens.
 enum LibraryMetrics {
     static let sidebarWidth = NenSpacing.s9 * 3
+    /// The Nen mark, level with the window buttons.
+    static let markSize = NenSpacing.s1 * 5
     /// Columns are at least this wide; the grid fits as many as the window allows.
     static let minColumnWidth = NenSpacing.s9 * 2.5
     static let gridSpacing = NenSpacing.s3

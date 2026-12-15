@@ -7,14 +7,16 @@ struct DesignTokensTests {
     /// The palette must match the Paper file "Nen · Design exploration".
     @Test(arguments: [
         (NenPalette.bg, 0xFFFFFF),
-        (NenPalette.surface, 0xF4F4F2),
+        (NenPalette.surface, 0xF5F0E6),
+        (NenPalette.sidebar, 0xFAF7F1),
         (NenPalette.border, 0xE6E6E6),
         (NenPalette.borderStrong, 0xDADADA),
         (NenPalette.text, 0x161616),
         (NenPalette.textMuted, 0x6E6E6E),
         (NenPalette.textSubtle, 0xA3A3A3),
+        (NenPalette.brand, 0x1D3557),
         (NenPalette.onDark, 0xFFFFFF),
-        (NenPalette.accent, 0xFFB000),
+        (NenPalette.accent, 0xD8402A),
     ] as [(ColorToken, UInt32)])
     func paletteMatchesPaper(token: ColorToken, hex: UInt32) {
         #expect(token.value == hex)

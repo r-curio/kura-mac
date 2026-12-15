@@ -73,7 +73,7 @@ private struct NenFieldChrome: ViewModifier {
             .frame(height: size.height)
             .background(shape.fill(NenColor.bg))
             .overlay(
-                shape.strokeBorder(isFocused ? NenColor.text : NenColor.borderStrong, lineWidth: NenStroke.hairline)
+                shape.strokeBorder(isFocused ? NenColor.brand : NenColor.borderStrong, lineWidth: NenStroke.hairline)
             )
     }
 }

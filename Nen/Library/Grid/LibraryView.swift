@@ -10,7 +10,8 @@ struct LibraryView: View {
             LibrarySidebar(model: model, dropState: dropState)
                 .frame(width: LibraryMetrics.sidebarWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(NenColor.surface.ignoresSafeArea())
+                .background(NenColor.sidebar.ignoresSafeArea())
+                .overlay(alignment: .topTrailing) { SidebarMark() }
             LibraryContent(model: model)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(NenColor.bg.ignoresSafeArea())
@@ -19,6 +20,25 @@ struct LibraryView: View {
 }
 
 // MARK: - Sidebar
+
+/// The Nen mark in the title bar area, opposite the window buttons.
+private struct SidebarMark: View {
+    var body: some View {
+        GeometryReader { proxy in
+            Image(.nenMark)
+                .resizable()
+                .scaledToFit()
+                .frame(width: LibraryMetrics.markSize, height: LibraryMetrics.markSize)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.trailing, NenSpacing.s5)
+                // Centred in the title bar, whatever its height.
+                .frame(height: proxy.safeAreaInsets.top)
+                .offset(y: -proxy.safeAreaInsets.top)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
 
 private struct LibrarySidebar: View {
     @Bindable var model: LibraryModel
@@ -89,7 +109,7 @@ private struct LibraryContent: View {
                     VStack(alignment: .leading, spacing: NenSpacing.s5) {
                         Text(model.title(for: model.section))
                             .nenText(.title)
-                            .foregroundStyle(NenColor.text)
+                            .foregroundStyle(NenColor.brand)
                         MasonryGrid(items: items, pictures: model.snapshot.pictures, layout: layout)
                     }
                     .padding(.horizontal, LibraryMetrics.contentPadding)

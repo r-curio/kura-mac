@@ -47,7 +47,7 @@ Updated 2026-12-14.
 
 ## Organising
 
-- **Inbox.** Everything you save lands here first, marked with the amber dot.
+- **Inbox.** Everything you save lands here first, marked with the vermilion dot.
 - **Sort with one key:** accept the suggested Space, pick a Space, keep it in All, or delete it.
 - **Spaces** for projects and moods. An item can be in more than one Space.
 - **Tags:** added by AI, editable by hand, with autocomplete.
@@ -127,7 +127,7 @@ Updated 2026-12-14.
   - Zen Old Mincho headlines, not Signifier
   - `--radius-sm` buttons, not black pills
   - Washi-warm neutrals
-  - The amber dot only for items in the Inbox
+  - The vermilion dot only for items in the Inbox
   - A hanko-style mark
 - **Rules:** everything in `design/design-rules.md` applies: no separators, no eyebrows, no explanatory subtext.
 
