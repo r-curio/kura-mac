@@ -125,7 +125,7 @@ private struct StatusMark: View {
 
 /// A hairline that shows on light pictures, so they don't melt into the white page,
 /// and all but disappears on dark ones.
-private struct PictureEdge: View {
+struct PictureEdge: View {
     var body: some View {
         cardShape
             .strokeBorder(NenColor.border, lineWidth: NenStroke.hairline)
@@ -136,7 +136,7 @@ private struct PictureEdge: View {
 
 /// Draws a picture filling its frame, decoded at the size it's shown.
 /// Shows the item's main colour until the picture is ready.
-private struct CardImage: View {
+struct CardImage: View {
     let url: URL?
     let placeholder: Color
     let width: CGFloat

@@ -209,8 +209,11 @@ private struct SpaceNameField: View {
             RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)
                 .strokeBorder(NenColor.brand, lineWidth: NenStroke.hairline)
         }
-        // After the field is in the window: focus asked for while it's being added can be lost.
-        .task { isFocused = true }
+        .onAppear {
+            // A turn later, when the field is in the window. Focus asked for before that goes to
+            // the window's first text field, which is search.
+            DispatchQueue.main.async { isFocused = true }
+        }
         .onChange(of: isFocused) { if !isFocused { end(name) } }
     }
 

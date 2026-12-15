@@ -79,7 +79,8 @@ private struct NenFieldChrome: ViewModifier {
 }
 
 extension View {
-    fileprivate func nenFieldChrome(size: NenControlSize, isFocused: Bool) -> some View {
+    /// The outline, padding and height every field shares.
+    func nenFieldChrome(size: NenControlSize, isFocused: Bool) -> some View {
         modifier(NenFieldChrome(size: size, isFocused: isFocused))
     }
 }

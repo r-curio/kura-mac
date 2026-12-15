@@ -43,6 +43,9 @@ struct ItemPanel: View {
                             .foregroundStyle(NenColor.textMuted)
                             .frame(minHeight: NenControlSize.small.height)
                     }
+                    if !item.palette.isEmpty {
+                        PanelRow(systemImage: "paintpalette") { palette }
+                    }
                     if let recognised {
                         PanelRow(systemImage: "text.viewfinder") {
                             Text(recognised)
@@ -58,6 +61,21 @@ struct ItemPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.never)
+    }
+
+    /// Each colour finds everything else that has it.
+    private var palette: some View {
+        HStack(spacing: NenSpacing.s2) {
+            ForEach(item.palette, id: \.self) { hex in
+                Button { model.searchColour(hex) } label: {
+                    NenSwatch(colour: Color(hexString: hex) ?? NenColor.surface, size: NenSpacing.s5)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Find \(hex)")
+                .help(hex)
+            }
+        }
+        .frame(height: NenControlSize.small.height)
     }
 
     private var controls: some View {
@@ -101,7 +119,7 @@ struct ItemPanel: View {
             HStack(spacing: NenSpacing.s2) {
                 let names = model.spaces(of: item).map(\.name)
                 Text(names.isEmpty ? String(localized: "Add to Space") : names.formatted(.list(type: .and, width: .narrow)))
-                NenIcon("chevron.down", size: NenIconSize.small)
+                NenIcon("chevron.down", size: NenIconSize.small).accessibilityHidden(true)
             }
         }
         .menuStyle(.button)
