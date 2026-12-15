@@ -8,6 +8,7 @@ struct NenApp: App {
         AppActions.shared.registerGlobalShortcuts()
         ScreenCapture.register()
         LibraryWindowController.registerHandler()
+        SettingsWindowController.registerHandler()
     }
 
     var body: some Scene {

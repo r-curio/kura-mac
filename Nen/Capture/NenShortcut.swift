@@ -45,6 +45,16 @@ enum NenShortcut: String, CaseIterable, Sendable {
         }
     }
 
+    /// The SF Symbol next to the label in Settings.
+    var icon: String {
+        switch self {
+        case .capturePanel: "plus"
+        case .screenshot: "camera.viewfinder"
+        case .savePage: "link"
+        case .saveQuote: "quote.opening"
+        }
+    }
+
     /// What pressing the shortcut does.
     var action: AppAction {
         switch self {
