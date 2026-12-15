@@ -1,7 +1,6 @@
 import AppKit
 import SwiftUI
 
-@main
 struct NenApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: NenAppDelegate
 
@@ -9,6 +8,7 @@ struct NenApp: App {
         AppActions.shared.registerGlobalShortcuts()
         ScreenCapture.register()
         LibraryWindowController.registerHandler()
+        SettingsWindowController.registerHandler()
     }
 
     var body: some Scene {
