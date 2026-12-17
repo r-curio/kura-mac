@@ -11,10 +11,7 @@ struct ThemePicker: View {
     @State private var columns = NenTheme.allCases.count
 
     var body: some View {
-        let column = GridItem(.flexible(), spacing: NenSpacing.s4)
-        LazyVGrid(columns: Array(repeating: column, count: columns), spacing: NenSpacing.s4) {
-            ForEach(NenTheme.allCases, id: \.self, content: option)
-        }
+        ThemeColumns { ForEach(NenTheme.allCases, id: \.self, content: option) }
         .onGeometryChange(for: Int.self) { Self.columns(in: $0.size.width) } action: { columns = $0 }
         .onChange(of: focused) {
             if focused != clicked { clicked = nil }
@@ -30,23 +27,30 @@ struct ThemePicker: View {
 
     private func option(_ theme: NenTheme) -> some View {
         let isSelected = theme == selection
-        return VStack(spacing: NenSpacing.s2 + NenSpacing.s1 / 2) {
-            ThemePreview(theme: theme)
-                .overlay {
-                    if isSelected {
-                        // Not the window's own colour, as Sakura's is too pale to see on white.
-                        RoundedRectangle(cornerRadius: NenRadius.sm + Self.ringReach, style: .continuous)
-                            .strokeBorder(theme.fill.color, lineWidth: NenStroke.ring)
-                            .padding(-Self.ringReach)
+        return Button {
+            clicked = theme
+            focused = theme
+            selection = theme
+        } label: {
+            VStack(spacing: NenSpacing.s2 + NenSpacing.s1 / 2) {
+                ThemePreview(theme: theme)
+                    .overlay {
+                        if isSelected {
+                            // Not the window's own colour, as Sakura's is too pale to see on white.
+                            RoundedRectangle(cornerRadius: NenRadius.sm + Self.ringReach, style: .continuous)
+                                .strokeBorder(theme.fill.color, lineWidth: NenStroke.ring)
+                                .padding(-Self.ringReach)
+                        }
                     }
-                }
-            Text(theme.name)
-                .nenText(.sm.weight(isSelected ? .semibold : .regular))
-                .foregroundStyle(NenColor.text)
-                .lineLimit(1)
-                .frame(height: NenLeading.sm)
+                Text(theme.name)
+                    .nenText(.sm.weight(isSelected ? .semibold : .regular))
+                    .foregroundStyle(NenColor.text)
+                    .lineLimit(1)
+                    .frame(height: NenLeading.sm)
+            }
+            .contentShape(Rectangle())
         }
-        .contentShape(Rectangle())
+        .buttonStyle(.plain)
         .overlay {
             if focused == theme, clicked != theme {
                 RoundedRectangle(cornerRadius: NenRadius.sm + NenSpacing.s2, style: .continuous)
@@ -55,14 +59,10 @@ struct ThemePicker: View {
             }
         }
         .id(theme.rawValue)
+        // Buttons only take the keyboard when macOS is set to allow it. This one always does.
         .focusable()
         .focusEffectDisabled()
         .focused($focused, equals: theme)
-        .onTapGesture {
-            clicked = theme
-            focused = theme
-            selection = theme
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(theme.name)
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
@@ -106,6 +106,43 @@ struct ThemePicker: View {
         }
         guard step != 0, let index = all.firstIndex(of: theme), all.indices.contains(index + step) else { return nil }
         return all[index + step]
+    }
+}
+
+/// Equal columns, five or three. Rows in a `Grid` would be rebuilt when the number of columns
+/// changes, and the focused theme would lose the keyboard.
+private struct ThemeColumns: Layout {
+    private let gap = NenSpacing.s4
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.replacingUnspecifiedDimensions().width
+        let rows = rows(of: subviews, in: width)
+        return CGSize(width: width, height: rows.map(\.height).reduce(0, +) + gap * CGFloat(max(rows.count - 1, 0)))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let cell = cell(in: bounds.width)
+        var y = bounds.minY
+        for row in rows(of: subviews, in: bounds.width) {
+            for (column, view) in row.views.enumerated() {
+                view.place(at: CGPoint(x: bounds.minX + (cell + gap) * CGFloat(column), y: y), proposal: ProposedViewSize(width: cell, height: row.height))
+            }
+            y += row.height + gap
+        }
+    }
+
+    private func cell(in width: CGFloat) -> CGFloat {
+        let columns = CGFloat(ThemePicker.columns(in: width))
+        return max((width - gap * (columns - 1)) / columns, 0)
+    }
+
+    private func rows(of subviews: Subviews, in width: CGFloat) -> [(views: Subviews, height: CGFloat)] {
+        let columns = ThemePicker.columns(in: width)
+        let cell = cell(in: width)
+        return stride(from: 0, to: subviews.count, by: columns).map { start in
+            let views = subviews[start..<min(start + columns, subviews.count)]
+            return (views, views.map { $0.sizeThatFits(ProposedViewSize(width: cell, height: nil)).height }.max() ?? 0)
+        }
     }
 }
 
