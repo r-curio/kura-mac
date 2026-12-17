@@ -88,7 +88,7 @@ private struct ResultRow: View {
                 .foregroundStyle(NenColor.textMuted)
         case .address(let text):
             HStack(spacing: NenSpacing.s2) {
-                NenIcon("link")
+                NenIcon(.linkLine)
                 Text(marked(text)).nenText(.sm)
             }
             .foregroundStyle(NenColor.textMuted)
@@ -110,7 +110,7 @@ private struct ResultRow: View {
     }
 
     private var whereItIs: String {
-        item.inInbox ? String(localized: "Inbox") : model.spaces(of: item).first?.name ?? ""
+        item.inInbox ? String(localized: "Unsorted") : model.spaces(of: item).first?.name ?? ""
     }
 
     private func marked(_ text: String, style: NenTextStyle = .sm) -> AttributedString {

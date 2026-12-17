@@ -48,7 +48,7 @@ struct TagEditor: View {
     /// added goes to the window's first text field, which is the title.
     private var field: some View {
         HStack(spacing: NenSpacing.s1) {
-            NenIcon("plus", size: NenIconSize.small)
+            NenIcon(.addLine, size: NenIconSize.small)
                 .foregroundStyle(NenColor.textMuted)
                 .onTapGesture { isFocused = true }
                 .accessibilityHidden(true)

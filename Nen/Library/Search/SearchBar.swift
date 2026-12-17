@@ -3,6 +3,8 @@ import SwiftUI
 /// The search field, with the filters that are on inside it and the ones to choose from below.
 struct SearchBar: View {
     @Bindable var model: LibraryModel
+    /// Room for the buttons that sit here while the sidebar is hidden.
+    var leadingInset: CGFloat = .zero
 
     @FocusState private var isFocused: Bool
     /// True while Tab is on one of the filters, which would otherwise go as soon as the field loses focus.
@@ -21,6 +23,7 @@ struct SearchBar: View {
         }
         .padding(.vertical, NenSpacing.s4)
         .padding(.horizontal, LibraryMetrics.contentPadding)
+        .padding(.leading, leadingInset)
         .frame(maxWidth: .infinity, alignment: .leading)
         .overlay(alignment: .bottom) { NenColor.border.frame(height: NenStroke.hairline) }
         .onChange(of: model.searchFocusRequests) { isFocused = true }
@@ -30,7 +33,7 @@ struct SearchBar: View {
 
     private var field: some View {
         HStack(spacing: NenSpacing.s3) {
-            NenIcon("magnifyingglass")
+            NenIcon(.search2Line)
                 .accessibilityHidden(true)
             if LibraryQuery.Filter.allCases.contains(where: model.query.has) {
                 ViewThatFits(in: .horizontal) {
@@ -53,7 +56,7 @@ struct SearchBar: View {
                 .onKeyPress(.delete) { removeLastFilter() }
             if model.query.isActive {
                 Button { model.clearSearch() } label: {
-                    NenIcon("xmark.circle.fill")
+                    NenIcon(.closeCircleFill)
                         .foregroundStyle(NenColor.textSubtle)
                         .contentShape(Rectangle())
                 }

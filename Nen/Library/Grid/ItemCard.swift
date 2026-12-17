@@ -46,7 +46,7 @@ private struct PictureCard: View {
             .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
             .overlay(alignment: .topTrailing) {
                 if item.type == .video {
-                    StatusMark(systemName: "play.fill")
+                    StatusMark(icon: .playFill)
                         .padding(NenSpacing.s3)
                         // Leaves the corner to the unsorted dot.
                         .padding(.trailing, item.inInbox ? NenSpacing.s4 : .zero)
@@ -119,10 +119,10 @@ private struct TextCard: View {
 
 /// A small round mark on a picture, such as the play mark on a video.
 private struct StatusMark: View {
-    let systemName: String
+    let icon: NenIconName
 
     var body: some View {
-        NenIcon(systemName, size: NenIconSize.small)
+        NenIcon(icon, size: NenIconSize.small)
             .foregroundStyle(NenColor.text)
             .frame(width: NenSpacing.s5, height: NenSpacing.s5)
             .background(Circle().fill(NenColor.bg))

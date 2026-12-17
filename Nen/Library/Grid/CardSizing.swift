@@ -7,6 +7,19 @@ enum LibraryMetrics {
     static let sidebarWidth = NenSpacing.s9 * 3 - NenSpacing.s2
     /// Everything left and right of the sheet.
     static let chromeWidth = sidebarWidth + sheetInset * 3
+    static let rowGap = NenSpacing.s1 / 2
+    /// The strip holding the window buttons, level with the toolbar on the sheet.
+    static let titleBarHeight = NenControlSize.regular.height
+    static let titleBarInset = NenSpacing.s2 + rowGap
+    /// The window buttons: the first one's left edge, and their shared centre, from the window's top left.
+    static let windowButtonsLeading = sheetInset + NenSpacing.s4
+    static let windowButtonsCentre = sheetInset + titleBarInset + titleBarHeight / 2
+    static let windowButtonStep: CGFloat = 20
+    /// With the sidebar hidden, its buttons sit on the sheet, right of the window buttons.
+    static let sheetActionsLeading = windowButtonsLeading + windowButtonStep * 3 + NenSpacing.s3 - sheetInset
+    static let sheetActionsWidth = NenGroupSize.onSheet.width * 3 + rowGap * 4
+    /// How far the toolbar moves over to clear them.
+    static let sheetActionsClearance = sheetActionsLeading + sheetActionsWidth + NenSpacing.s3
     static let stampHeight = NenSpacing.s9 * 2.75
     /// Columns are at least this wide; the grid fits as many as the window allows.
     static let minColumnWidth = NenSpacing.s9 * 2.5
@@ -25,8 +38,6 @@ enum LibraryMetrics {
     static let shortQuoteLength = 40
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
-    /// The sidebar lists the most used tags. The tag filter reaches the rest.
-    static let sidebarTagLimit = 12
     static let reorderDuration = 0.15
 
     // Search results.

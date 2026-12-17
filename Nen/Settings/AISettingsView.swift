@@ -7,7 +7,7 @@ struct AISettingsView: View {
 
     var body: some View {
         VStack(spacing: NenSpacing.s2) {
-            SettingsRow(title: String(localized: "MCP server"), icon: "powerplug") {
+            SettingsRow(title: String(localized: "MCP server"), icon: .plugin2Line) {
                 Toggle("MCP server", isOn: $isServerOn)
                     .labelsHidden()
                     .toggleStyle(.switch)

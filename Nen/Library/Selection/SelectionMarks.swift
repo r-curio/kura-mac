@@ -20,7 +20,7 @@ struct SelectionMarks: ViewModifier {
             }
             .overlay(alignment: .topLeading) {
                 if isSelected, showsCheck {
-                    NenIcon("checkmark", size: NenIconSize.small)
+                    NenIcon(.checkLine, size: NenIconSize.small)
                         .foregroundStyle(NenColor.onDark)
                         .frame(width: NenSpacing.s5, height: NenSpacing.s5)
                         .background(Circle().fill(NenColor.brand))

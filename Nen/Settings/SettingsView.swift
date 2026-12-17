@@ -18,10 +18,10 @@ enum SettingsTab: String, CaseIterable {
         }
     }
 
-    var icon: String {
+    var icon: NenIconName {
         switch self {
-        case .shortcuts: "keyboard"
-        case .ai: "sparkles"
+        case .shortcuts: .keyboardLine
+        case .ai: .sparklesLine
         }
     }
 }
@@ -82,7 +82,7 @@ private struct SettingsTabButton: View {
 /// One setting: icon and name on the left, its control on the right.
 struct SettingsRow<Control: View>: View {
     let title: String
-    let icon: String
+    let icon: NenIconName
     @ViewBuilder var control: Control
 
     var body: some View {

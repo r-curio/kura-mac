@@ -43,7 +43,7 @@ struct NenSearchField: View {
 
     var body: some View {
         HStack(spacing: NenSpacing.s3) {
-            NenIcon("magnifyingglass", size: size.iconSize)
+            NenIcon(.search2Line, size: size.iconSize)
                 .foregroundStyle(NenColor.text)
                 .accessibilityHidden(true)
             TextField(text: $text, prompt: Text(placeholder).foregroundStyle(NenColor.textMuted)) {

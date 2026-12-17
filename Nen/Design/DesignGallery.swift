@@ -59,13 +59,13 @@ struct DesignGallery: View {
                     .buttonStyle(.nen(.primary, size: size))
                 Button("Undo") {}
                     .buttonStyle(.nen(size: size))
-                Button {} label: { Label("Copy text", systemImage: "doc.on.doc") }
+                Button {} label: { Label("Copy text", icon: .copy2Line) }
                     .buttonStyle(.nen(size: size))
                 Button("Move") {}
                     .buttonStyle(.nen(size: size))
                     .disabled(true)
-                NenIconButton("More", systemImage: "ellipsis", size: size) {}
-                NenIconButton("Close", systemImage: "xmark", size: size) {}
+                NenIconButton("More", icon: .more1Line, size: size) {}
+                NenIconButton("Close", icon: .closeLine, size: size) {}
             }
 
             HStack(spacing: NenSpacing.s3) {
@@ -83,11 +83,16 @@ struct DesignGallery: View {
 
             HStack(spacing: NenSpacing.s4) {
                 ForEach(NenTheme.allCases, id: \.self) { theme in
-                    VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                        NenSidebarRow(title: "Unsorted", leading: .symbol("tray"), count: 12, showsUnreadDot: true, size: size)
-                        NenSidebarRow(title: "All saves", leading: .symbol("square.grid.2x2"), count: 248, isSelected: true, size: size)
-                        NenSidebarRow(title: "Moodboard", leading: .symbol("folder"), count: 48, size: size)
-                        NenSidebarRow(title: "New Space", leading: .symbol("plus"), size: size, isQuiet: true)
+                    VStack(alignment: .leading, spacing: NenSpacing.s1 / 2) {
+                        NenButtonGroup(isOnWindow: true) {
+                            NenGroupButton("New", icon: .addLine) {}
+                            NenGroupButton("Hide sidebar", icon: .sidebarLeftLine) {}
+                        }
+                        .padding(.bottom, NenSpacing.s2)
+                        NenSidebarRow(title: "Unsorted", leading: .icon(.inboxFill), count: 12, showsUnreadDot: true, size: size)
+                        NenSidebarRow(title: "All saves", leading: .icon(.gridFill), count: 248, isSelected: true, size: size)
+                        NenSidebarRow(title: "Moodboard", leading: .icon(.folderFill), count: 48, size: size)
+                        NenSidebarRow(title: "New Space", leading: .icon(.addLine), size: size, isQuiet: true)
                         Button(theme.name) { ThemeStore.shared.theme = theme }
                             .buttonStyle(.nen(.primary, size: size))
                             .padding(NenSpacing.s2)

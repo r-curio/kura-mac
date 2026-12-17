@@ -6,7 +6,7 @@ import UserNotifications
 
 struct SaveNotifierTests {
     @Test func savedToTheInbox() {
-        #expect(SaveNote.saved(.inbox).title == "Saved to Inbox")
+        #expect(SaveNote.saved(.inbox).title == "Saved to Unsorted")
     }
 
     @Test func savedToASpaceNamesIt() {
@@ -19,7 +19,7 @@ struct SaveNotifierTests {
 
     @Test @MainActor func requestHasOnlyATitleAndIsGrouped() {
         let request = SaveNotifier.request(for: .saved(.inbox), attachmentURL: nil)
-        #expect(request.content.title == "Saved to Inbox")
+        #expect(request.content.title == "Saved to Unsorted")
         #expect(request.content.subtitle.isEmpty)
         #expect(request.content.body.isEmpty)
         #expect(request.content.threadIdentifier == SaveNotifier.threadIdentifier)

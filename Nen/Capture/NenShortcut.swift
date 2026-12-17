@@ -45,13 +45,13 @@ enum NenShortcut: String, CaseIterable, Sendable {
         }
     }
 
-    /// The SF Symbol next to the label in Settings.
-    var icon: String {
+    /// The icon next to the label in Settings.
+    var icon: NenIconName {
         switch self {
-        case .capturePanel: "plus"
-        case .screenshot: "camera.viewfinder"
-        case .savePage: "link"
-        case .saveQuote: "quote.opening"
+        case .capturePanel: .addLine
+        case .screenshot: .screenshotLine
+        case .savePage: .linkLine
+        case .saveQuote: .quoteLeftLine
         }
     }
 

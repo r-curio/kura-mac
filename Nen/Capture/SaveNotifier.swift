@@ -13,7 +13,7 @@ enum SaveNote: Equatable, Sendable {
 
     var title: String {
         switch self {
-        case .saved(.inbox): String(localized: "Saved to Inbox")
+        case .saved(.inbox): String(localized: "Saved to Unsorted")
         case .saved(.space(let name)): String(localized: "Saved to \(name)")
         case .problem(let message): message
         }
