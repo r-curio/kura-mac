@@ -19,7 +19,7 @@ enum SVGImage {
         if rest.first == "\u{FEFF}" { rest.removeFirst() }
         while true {
             rest = rest.drop(while: \.isWhitespace)
-            let lead = rest.prefix(13).lowercased()
+            let lead = rest.prefix(9).lowercased()
             if lead.hasPrefix("<svg") { return rest.dropFirst(4).first.map { $0.isWhitespace || $0 == ">" } ?? false }
             // What may come before it, each of which is skipped whole.
             let end: String
@@ -27,12 +27,13 @@ enum SVGImage {
                 end = "?>"
             } else if lead.hasPrefix("<!--") {
                 end = "-->"
-            } else if lead == "<!doctype svg" {
+            } else if lead.hasPrefix("<!doctype") {
+                guard rest.dropFirst(9).drop(while: \.isWhitespace).prefix(3).lowercased() == "svg" else { return false }
                 // Its own definitions come in brackets, and have ">" in them.
                 let tagEnd = rest.firstIndex(of: ">") ?? rest.endIndex
-                end = rest[..<tagEnd].contains("[") ? "]" : ">"
-                guard let close = rest.range(of: end) else { return false }
-                rest = rest[close.upperBound...].drop { $0.isWhitespace || (end == "]" && $0 == ">") }
+                let pattern = rest[..<tagEnd].contains("[") ? #"\]\s*>"# : ">"
+                guard let close = rest.range(of: pattern, options: .regularExpression) else { return false }
+                rest = rest[close.upperBound...]
                 continue
             } else {
                 return false

@@ -10,7 +10,7 @@ export class SaveError extends Error {
 }
 
 /** Sends one request to Nen, with a file after it if there is one, and waits for the answer. */
-export async function ask(message, file) {
+export async function ask(message, file, timeout) {
   const port = chrome.runtime.connectNative(HOST);
   const answer = new Promise((resolve, reject) => {
     port.onMessage.addListener(resolve);
@@ -35,8 +35,13 @@ export async function ask(message, file) {
   } catch {
     // The port closed; `answer` says why.
   }
-  const reply = await answer;
-  port.disconnect();
+  const late = timeout && new Promise((_, reject) => setTimeout(() => reject(new SaveError("library", "No answer")), timeout));
+  let reply;
+  try {
+    reply = await (late ? Promise.race([answer, late]) : answer);
+  } finally {
+    port.disconnect();
+  }
   if (reply.type === "failed") throw new SaveError(reply.reason);
   return reply;
 }

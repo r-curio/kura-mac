@@ -4,6 +4,7 @@ import { loadImage } from "./image.js";
 const MENU_ID = "save-to-nen";
 /** Saves quicker than this go straight to "Saved", without flashing "Saving" first. */
 const SAVING_DELAY = 600;
+const EDIT_TIMEOUT = 15_000;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
@@ -61,13 +62,16 @@ async function show(tabId, card) {
 // From the card. Only these messages reach Nen, whatever else is sent.
 const EDITS = new Set(["tags", "addTag", "removeTag", "note"]);
 
-/** One at a time, so each starts from what the one before left. Kept here rather than in the card, so
- *  edits still waiting are made even when the page is closed. */
-let edits = Promise.resolve();
+/** One at a time for each item, so each starts from what the one before left. Kept here rather than in
+ *  the card, so edits still waiting are made even when the page is closed. */
+const edits = new Map();
 
 function edit(message) {
-  const answer = edits.then(() => ask(message));
-  edits = answer.catch(() => {});
+  const answer = (edits.get(message.id) ?? Promise.resolve()).then(() => ask(message, undefined, EDIT_TIMEOUT));
+  const settled = answer.then(() => {}, () => {}).then(() => {
+    if (edits.get(message.id) === settled) edits.delete(message.id);
+  });
+  edits.set(message.id, settled);
   return answer;
 }
 

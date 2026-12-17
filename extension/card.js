@@ -131,8 +131,8 @@
     constructor(data) {
       this.id = data.id;
       this.sentNote = "";
-      /** Edits not answered yet. */
-      this.edits = new Set();
+      /** Changes shown in the card that Nen doesn't have yet: on their way, or failed. */
+      this.unsaved = [];
       this.card = el("div", "card hidden");
       this.card.setAttribute("role", "status");
       this.card.addEventListener("keydown", (event) => {
@@ -194,18 +194,24 @@
     /** Fades away after a while, but never under the pointer, while typing or before the save is done. */
     wait() {
       clearTimeout(this.timer);
-      if (this.isHovered || this.isFocused || this.hasError || this.data.state === "saving") return;
-      this.timer = setTimeout(() => this.close(), VISIBLE_FOR);
+      if (this.isHovered || this.isFocused || this.failed.length || this.data.state === "saving") return;
+      this.timer = setTimeout(() => this.close({ isAutomatic: true }), VISIBLE_FOR);
     }
 
-    /** Stays open when something typed can't be saved, with the words still there to copy or try
-     *  again. Closing it once more gives them up. */
-    async close() {
+    get failed() {
+      return this.unsaved.filter((change) => change.hasFailed);
+    }
+
+    /** Stays open when something couldn't be saved. Closing it once more, with nothing changed since,
+     *  gives that up. */
+    async close({ isAutomatic = false } = {}) {
       clearTimeout(this.timer);
-      const knewOfError = this.hasError;
+      const known = this.failed;
       this.saveNote();
-      while (this.edits.size) await Promise.all(this.edits);
-      if (this.hasError && !knewOfError) return;
+      while (this.unsaved.some((change) => !change.hasFailed)) await Promise.all(this.unsaved.map((change) => change.sending));
+      if (this.failed.some((change) => !known.includes(change))) return;
+      // Someone came back to it while the last change was on its way.
+      if (isAutomatic && (this.isHovered || this.isFocused)) return;
       this.card.classList.add("hidden");
       if (cards.get(this.id) === this) cards.delete(this.id);
       setTimeout(() => {
@@ -214,20 +220,33 @@
       }, FADE);
     }
 
-    /** Sends one change. Returns the answer, or `null` with a message in the card when it failed. */
-    async edit(message) {
-      const sent = send({ ...message, id: this.data.itemID });
-      this.edits.add(sent);
-      const answer = await sent;
-      this.edits.delete(sent);
-      this.hasError = answer?.type !== "edited";
+    /** Makes one change in Nen. A newer change to the same tag, or to the note, replaces one that failed. */
+    change(message) {
+      const isSame = (other) => other.tag === message.tag && (other.type === "note") === (message.type === "note");
+      this.unsaved = this.unsaved.filter((change) => !(change.hasFailed && isSame(change.message)));
+      const change = { message };
+      this.unsaved.push(change);
+      this.send(change);
+    }
+
+    send(change) {
+      change.hasFailed = false;
+      change.sending = send({ ...change.message, id: this.data.itemID }).then((answer) => {
+        change.hasFailed = answer?.type !== "edited";
+        if (!change.hasFailed) this.unsaved = this.unsaved.filter((each) => each !== change);
+        this.drawError();
+        this.wait();
+      });
+      this.drawError();
+    }
+
+    drawError() {
       this.error?.remove();
-      if (this.hasError) {
-        this.error = el("p", "", message.type === "note" ? "Couldn’t save the note" : "Couldn’t save the tags");
-        this.card.append(this.error);
-      }
-      this.wait();
-      return this.hasError ? null : answer;
+      const { failed } = this;
+      if (!failed.length) return;
+      const text = failed.every((change) => change.message.type === "note") ? "Couldn’t save the note" : "Couldn’t save the tags";
+      this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
+      this.card.append(this.error);
     }
 
     render() {
@@ -262,9 +281,11 @@
       }
       if (reason === "unsupported") return this.message("Nen can’t save this kind of image");
       if (reason === "tooLarge") return this.message("This image is over 100 MB");
-      const retry = button("Try again", "button", () => {
-        send({ type: "retry", request, id: this.id });
-        this.close();
+      const retry = button("Try again", "button", async () => {
+        // Only fails when the extension was updated or removed since the page was opened.
+        const answer = await send({ type: "retry", request, id: this.id });
+        if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
+        else this.close();
       });
       return this.message("Couldn’t save this image", ...(request ? [retry] : []));
     }
@@ -302,7 +323,7 @@
       };
       const draw = () => {
         const chips = this.tags.map((tag) => {
-          const remove = button("", "", () => change({ type: "removeTag", tag }));
+          const remove = button("", "", () => change("removeTag", tag));
           remove.setAttribute("aria-label", `Remove ${tag}`);
           remove.append(drawIcon("close", 12, "#566377"));
           return el("div", "chip", el("span", "", tag), remove);
@@ -312,22 +333,20 @@
         input.before(...chips);
         drawList();
       };
-      const change = async (message) => {
-        const reply = await this.edit(message);
-        if (reply) this.tags = reply.tags;
-        // Put back to try again, beside anything typed since.
-        else if (message.type === "addTag") input.value = [message.tag, input.value].filter(Boolean).join(", ");
-        // Drawing takes away the button that was pressed, and the cursor with it.
-        const wasFocused = this.isFocused;
+      const change = (type, tag) => {
+        this.tags = this.tags.filter((each) => fold(each) !== fold(tag));
+        if (type === "addTag") this.tags.push(tag);
+        this.change({ type, tag });
         draw();
-        if (wasFocused) input.focus();
+        input.focus();
       };
-      const add = (tag) => {
+      const add = (text) => {
         input.value = "";
         highlighted = -1;
-        if (tag.replace(/^[\s#]+/, "")) change({ type: "addTag", tag });
+        const tag = text.trim().replace(/^[\s#]+/, "");
+        // In the library's own spelling, as Nen will save it.
+        if (tag) change("addTag", all.find((each) => fold(each) === fold(tag)) ?? tag);
       };
-
       const addAll = (text) => text.split(",").forEach(add);
 
       field.addEventListener("click", () => input.focus());
@@ -346,7 +365,7 @@
           else if (input.value.trim()) addAll(input.value);
           else this.close();
         } else if (event.key === "Backspace" && !input.value && this.tags.length) {
-          change({ type: "removeTag", tag: this.tags.at(-1) });
+          change("removeTag", this.tags.at(-1));
         } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
           event.preventDefault();
           highlighted = Math.min(Math.max(highlighted + (event.key === "ArrowDown" ? 1 : -1), -1), found.length - 1);
@@ -380,19 +399,18 @@
     }
 
     /** Sends the note if it has changed since it was last sent. */
-    async saveNote() {
+    saveNote() {
       clearTimeout(this.pause);
-      const text = this.draft;
-      if (text === undefined || text === this.sentNote) return;
-      this.sentNote = text;
-      const answer = await this.edit({ type: "note", text });
-      if (!answer && this.sentNote === text) this.sentNote = null;
+      if (this.draft === undefined || this.draft === this.sentNote) return;
+      this.sentNote = this.draft;
+      this.change({ type: "note", text: this.draft });
     }
   }
 
+  const fold = (word) => word.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+
   /** The same order as in the app: tags that start with the words, then ones that contain them. */
   function suggest(text, all, used) {
-    const fold = (word) => word.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
     const query = fold(text.trim().replace(/^#+/, "").trim());
     const taken = new Set(used.map(fold));
     const free = all.filter((tag) => !taken.has(fold(tag)));

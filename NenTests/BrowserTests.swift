@@ -126,7 +126,7 @@ struct BrowserTests {
 
     @Test func anSVGIsKnownByItsOutermostElement() throws {
         let file = folder.url.appending(path: "drawing.xml")
-        let drawing = "\u{FEFF}<?xml version=\"1.0\"?>\n<!-- <html> -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\" [<!ENTITY ns \"x\">]>\n<svg width=\"4\" height=\"4\"/>"
+        let drawing = "\u{FEFF}<?xml version=\"1.0\"?>\n<!-- <html> -->\n<!DOCTYPE\n svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\" [<!ENTITY ns \"a[0] b\">\n] >\n<svg width=\"4\" height=\"4\"/>"
         try Data(drawing.utf8).write(to: file)
         let contents = PasteboardReader.prepared(PasteboardContents(files: [DroppedFile(url: file)]))
         let plan = PasteboardImport.plan(for: contents, destination: .inbox, sourceApp: nil, ownBundleID: nil)
