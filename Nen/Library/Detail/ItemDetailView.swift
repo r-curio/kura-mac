@@ -29,9 +29,9 @@ struct ItemDetailView: View {
                 .padding(.horizontal, LibraryMetrics.detailInset.width)
                 .padding(.vertical, LibraryMetrics.detailInset.height)
                 HStack {
-                    step("Previous", systemImage: "chevron.left", offset: -1)
+                    step("Previous", icon: .leftLine, offset: -1)
                     Spacer()
-                    step("Next", systemImage: "chevron.right", offset: 1)
+                    step("Next", icon: .rightLine, offset: 1)
                 }
                 .padding(.horizontal, NenSpacing.s4)
             }
@@ -41,12 +41,12 @@ struct ItemDetailView: View {
         .accessibilityAddTraits(.isModal)
     }
 
-    @ViewBuilder private func step(_ label: LocalizedStringKey, systemImage: String, offset: Int) -> some View {
+    @ViewBuilder private func step(_ label: LocalizedStringKey, icon: NenIconName, offset: Int) -> some View {
         if model.neighbour(offset: offset) != nil {
             Button {
                 model.showItem(offset: offset)
             } label: {
-                NenIcon(systemImage)
+                NenIcon(icon)
                     .foregroundStyle(NenColor.text)
                     .frame(width: NenSpacing.s7, height: NenSpacing.s7)
                     .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(NenColor.bg))

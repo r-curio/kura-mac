@@ -3,21 +3,21 @@ import SwiftUI
 /// A square button holding one icon. Its accessibility label is required, because the
 /// icon carries no visible text.
 struct NenIconButton: View {
-    let systemImage: String
+    let icon: NenIconName
     let label: String
     var size: NenControlSize = .regular
     let action: () -> Void
 
-    init(_ label: String, systemImage: String, size: NenControlSize = .regular, action: @escaping () -> Void) {
+    init(_ label: String, icon: NenIconName, size: NenControlSize = .regular, action: @escaping () -> Void) {
         self.label = label
-        self.systemImage = systemImage
+        self.icon = icon
         self.size = size
         self.action = action
     }
 
     var body: some View {
         Button(action: action) {
-            NenIcon(systemImage, size: size.iconSize)
+            NenIcon(icon, size: size.iconSize)
         }
         .buttonStyle(NenIconButtonStyle(size: size))
         .accessibilityLabel(label)

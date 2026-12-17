@@ -12,8 +12,8 @@ struct ItemPanel: View {
                 TitleField(title: item.title) { title in model.edit([item.id]) { $0.title = title } }
                 if page != nil || copyableText != nil { actions }
                 VStack(alignment: .leading, spacing: NenSpacing.s3) {
-                    PanelRow(systemImage: "folder") { spacePicker }
-                    PanelRow(systemImage: "number") {
+                    PanelRow(icon: .folderLine) { spacePicker }
+                    PanelRow(icon: .hashtagLine) {
                         TagEditor(
                             tags: item.tags,
                             allTags: model.tagCounts.map(\.name),
@@ -22,7 +22,7 @@ struct ItemPanel: View {
                         )
                     }
                     if let page {
-                        PanelRow(systemImage: "globe") {
+                        PanelRow(icon: .world2Line) {
                             Button { NSWorkspace.shared.open(page) } label: {
                                 Text(ItemDetailText.address(page))
                                     .nenText(.sm)
@@ -37,17 +37,17 @@ struct ItemPanel: View {
                             .help(page.absoluteString)
                         }
                     }
-                    PanelRow(systemImage: "clock") {
+                    PanelRow(icon: .timeLine) {
                         Text(ItemDetailText.saved(item))
                             .nenText(.sm)
                             .foregroundStyle(NenColor.textMuted)
                             .frame(minHeight: NenControlSize.small.height)
                     }
                     if !item.palette.isEmpty {
-                        PanelRow(systemImage: "paintpalette") { palette }
+                        PanelRow(icon: .palette2Line) { palette }
                     }
                     if let recognised {
-                        PanelRow(systemImage: "text.viewfinder") {
+                        PanelRow(icon: .scanLine) {
                             Text(recognised)
                                 .nenText(.sm)
                                 .foregroundStyle(NenColor.text)
@@ -84,14 +84,14 @@ struct ItemPanel: View {
             Menu {
                 ItemFileActions(model: model, item: item)
             } label: {
-                NenIcon("ellipsis")
+                NenIcon(.more1Line)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(NenIconButtonStyle())
             .fixedSize()
             .accessibilityLabel("More")
-            NenIconButton(String(localized: "Close"), systemImage: "xmark") { model.closeItem() }
+            NenIconButton(String(localized: "Close"), icon: .closeLine) { model.closeItem() }
         }
     }
 
@@ -105,7 +105,7 @@ struct ItemPanel: View {
             }
             if let copyableText {
                 Button { ItemPasteboard.copy(copyableText) } label: {
-                    Label("Copy text", systemImage: "doc.on.doc")
+                    Label("Copy text", icon: .copy2Line)
                 }
                 .buttonStyle(.nen())
             }
@@ -119,7 +119,7 @@ struct ItemPanel: View {
             HStack(spacing: NenSpacing.s2) {
                 let names = model.spaces(of: item).map(\.name)
                 Text(names.isEmpty ? String(localized: "Add to Space") : names.formatted(.list(type: .and, width: .narrow)))
-                NenIcon("chevron.down", size: NenIconSize.small).accessibilityHidden(true)
+                NenIcon(.downLine, size: NenIconSize.small).accessibilityHidden(true)
             }
         }
         .menuStyle(.button)
@@ -146,12 +146,12 @@ struct ItemPanel: View {
 
 /// An icon in a fixed lane, then the value.
 private struct PanelRow<Content: View>: View {
-    let systemImage: String
+    let icon: NenIconName
     @ViewBuilder let content: Content
 
     var body: some View {
         HStack(alignment: .top, spacing: NenSpacing.s3) {
-            NenIcon(systemImage)
+            NenIcon(icon)
                 .foregroundStyle(NenColor.textMuted)
                 .frame(height: NenControlSize.small.height)
                 .accessibilityHidden(true)

@@ -5,8 +5,8 @@ import SwiftUI
 /// The vermilion dot appears only when the row holds unsorted items (the Inbox).
 struct NenSidebarRow: View {
     enum Leading: Sendable, Equatable {
-        /// An SF Symbol, drawn in the same colour as the title.
-        case symbol(String)
+        /// A MingCute icon, drawn in the same colour as the title.
+        case icon(NenIconName)
         /// A short glyph such as "#" for tags, drawn muted.
         case glyph(String)
         case none
@@ -92,7 +92,7 @@ struct NenSidebarRow: View {
 
     @ViewBuilder private var leadingView: some View {
         switch leading {
-        case .symbol(let name):
+        case .icon(let name):
             NenIcon(name, size: size.iconSize)
                 .foregroundStyle(isQuiet ? muted : isOnSheet ? NenColor.brand : theme.onWindowIcon.color)
         case .glyph(let glyph):

@@ -21,7 +21,7 @@ struct NenFilterChip<Icon: View>: View {
                 // The cross takes the icon's place, so the chip doesn't change width.
                 ZStack {
                     icon.opacity(isHovered ? .zero : NenOpacity.full)
-                    NenIcon("xmark", size: NenIconSize.small).opacity(isHovered ? NenOpacity.full : .zero)
+                    NenIcon(.closeLine, size: NenIconSize.small).opacity(isHovered ? NenOpacity.full : .zero)
                 }
                 .frame(width: NenIconSize.regular, height: NenIconSize.regular)
                 Text(name)

@@ -20,12 +20,7 @@ struct NenTagChip: View {
                 .lineLimit(1)
             if let onRemove {
                 Button(action: onRemove) {
-                    Image(systemName: "xmark")
-                        .resizable()
-                        .scaledToFit()
-                        .fontWeight(.medium)
-                        .frame(width: NenIconSize.small / 2, height: NenIconSize.small / 2)
-                        .frame(width: NenIconSize.small, height: NenIconSize.small)
+                    NenIcon(.closeLine, size: NenIconSize.small)
                         .foregroundStyle(NenColor.textMuted)
                         .contentShape(Rectangle())
                 }

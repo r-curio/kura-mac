@@ -88,7 +88,7 @@ private struct ResultRow: View {
                 .foregroundStyle(NenColor.textMuted)
         case .address(let text):
             HStack(spacing: NenSpacing.s2) {
-                NenIcon("link")
+                NenIcon(.linkLine)
                 Text(marked(text)).nenText(.sm)
             }
             .foregroundStyle(NenColor.textMuted)

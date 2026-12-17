@@ -10,7 +10,7 @@ struct FilterBar: View {
             ForEach(LibraryQuery.Filter.allCases.filter { !model.query.has($0) && isUseful($0) }, id: \.self) { filter in
                 switch filter {
                 case .inbox:
-                    Button { model.query.inboxOnly = true } label: { Label("Inbox", systemImage: "tray") }
+                    Button { model.query.inboxOnly = true } label: { Label("Inbox", icon: .inboxLine) }
                         .buttonStyle(.nen(size: .small))
                 case .colour:
                     Button { isPickingColour = true } label: { FilterLabel(name: filter.name) }
@@ -47,7 +47,7 @@ struct FilterBar: View {
         switch filter {
         case .type:
             ForEach(model.usedTypes, id: \.self) { type in
-                Button { model.query.type = type } label: { Label(type.name, systemImage: type.symbol) }
+                Button { model.query.type = type } label: { Label(type.name, icon: type.symbol) }
             }
         case .space:
             ForEach(model.spaces) { space in
@@ -74,7 +74,7 @@ struct FilterBar: View {
             }
         case .orientation:
             ForEach(LibraryQuery.Orientation.allCases, id: \.self) { orientation in
-                Button { model.query.orientation = orientation } label: { Label(orientation.name, systemImage: orientation.symbol) }
+                Button { model.query.orientation = orientation } label: { Label(orientation.name, icon: orientation.symbol) }
             }
         case .size:
             ForEach(LibraryQuery.SizeRange.allCases, id: \.self) { size in
@@ -92,7 +92,7 @@ private struct FilterLabel: View {
     var body: some View {
         HStack(spacing: NenSpacing.s2) {
             Text(name)
-            NenIcon("chevron.down", size: NenIconSize.small)
+            NenIcon(.downLine, size: NenIconSize.small)
                 .foregroundStyle(NenColor.textMuted)
                 .accessibilityHidden(true)
         }
@@ -133,17 +133,17 @@ extension LibraryModel {
         }
     }
 
-    func symbol(of filter: LibraryQuery.Filter) -> String {
+    func symbol(of filter: LibraryQuery.Filter) -> NenIconName {
         switch filter {
-        case .type: query.type?.symbol ?? ""
-        case .space: "folder"
-        case .tag: "number"
-        case .source: if case .site = query.source { "globe" } else { "macwindow" }
-        case .date: "clock"
-        case .colour: "paintpalette"
-        case .orientation: query.orientation?.symbol ?? ""
-        case .size: "arrow.up.left.and.arrow.down.right"
-        case .inbox: "tray"
+        case .type: query.type?.symbol ?? .closeLine
+        case .space: .folderLine
+        case .tag: .hashtagLine
+        case .source: if case .site = query.source { .world2Line } else { .computerLine }
+        case .date: .timeLine
+        case .colour: .palette2Line
+        case .orientation: query.orientation?.symbol ?? .closeLine
+        case .size: .fullscreenLine
+        case .inbox: .inboxLine
         }
     }
 }
@@ -161,15 +161,15 @@ extension ItemType {
         }
     }
 
-    var symbol: String {
+    var symbol: NenIconName {
         switch self {
-        case .image: "photo"
-        case .screenshot: "camera.viewfinder"
-        case .gif: "square.stack.3d.forward.dottedline"
-        case .video: "play.rectangle"
-        case .link: "link"
-        case .quote: "quote.opening"
-        case .note: "note.text"
+        case .image: .picLine
+        case .screenshot: .screenshotLine
+        case .gif: .filmLine
+        case .video: .videoLine
+        case .link: .linkLine
+        case .quote: .quoteLeftLine
+        case .note: .documentLine
         }
     }
 }
@@ -194,11 +194,11 @@ extension LibraryQuery.Orientation {
         }
     }
 
-    var symbol: String {
+    var symbol: NenIconName {
         switch self {
-        case .landscape: "rectangle"
-        case .portrait: "rectangle.portrait"
-        case .square: "square"
+        case .landscape: .rectangleLine
+        case .portrait: .rectangleVerticalLine
+        case .square: .squareLine
         }
     }
 }

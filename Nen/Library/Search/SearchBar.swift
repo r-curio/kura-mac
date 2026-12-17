@@ -30,7 +30,7 @@ struct SearchBar: View {
 
     private var field: some View {
         HStack(spacing: NenSpacing.s3) {
-            NenIcon("magnifyingglass")
+            NenIcon(.search2Line)
                 .accessibilityHidden(true)
             if LibraryQuery.Filter.allCases.contains(where: model.query.has) {
                 ViewThatFits(in: .horizontal) {
@@ -53,7 +53,7 @@ struct SearchBar: View {
                 .onKeyPress(.delete) { removeLastFilter() }
             if model.query.isActive {
                 Button { model.clearSearch() } label: {
-                    NenIcon("xmark.circle.fill")
+                    NenIcon(.closeCircleFill)
                         .foregroundStyle(NenColor.textSubtle)
                         .contentShape(Rectangle())
                 }

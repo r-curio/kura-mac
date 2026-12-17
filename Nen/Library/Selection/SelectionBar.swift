@@ -26,27 +26,27 @@ struct SelectionBar: View {
                     .padding(.horizontal, NenSpacing.s4)
             }
             if isSorting, let suggestion {
-                BarButton(suggestion, systemImage: "checkmark", key: "A") { model.sort(ids, .accept) }
+                BarButton(suggestion, icon: .checkLine, key: "A") { model.sort(ids, .accept) }
             }
             Menu {
                 SpaceChoices(model: model, ids: ids)
             } label: {
-                BarLabel(title: String(localized: "Move"), systemImage: "folder")
+                BarLabel(title: String(localized: "Move"), icon: .folderLine)
             }
             .menuStyle(.button)
             .menuIndicator(.hidden)
             .buttonStyle(BarButtonStyle())
             .fixedSize()
             .disabled(model.spaces.isEmpty)
-            BarButton(String(localized: "Tag"), systemImage: "number") { isTagging.toggle() }
+            BarButton(String(localized: "Tag"), icon: .hashtagLine) { isTagging.toggle() }
             if isSorting {
-                BarButton(String(localized: "Keep"), systemImage: "square.grid.2x2", key: "K") { model.sort(ids, .keep) }
-                BarButton(String(localized: "Move to Trash"), systemImage: "trash", key: "⌫") { model.deleteSelection() }
+                BarButton(String(localized: "Keep"), icon: .gridLine, key: "K") { model.sort(ids, .keep) }
+                BarButton(String(localized: "Move to Trash"), icon: .delete2Line, key: "⌫") { model.deleteSelection() }
             } else {
-                BarButton(String(localized: "Move to Trash"), systemImage: "trash") { model.deleteSelection() }
+                BarButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.deleteSelection() }
             }
             Button { model.clearSelection() } label: {
-                NenIcon("xmark", size: NenIconSize.small)
+                NenIcon(.closeLine, size: NenIconSize.small)
                     .frame(width: NenControlSize.regular.height, height: NenControlSize.regular.height)
                     .contentShape(Rectangle())
             }
@@ -89,12 +89,12 @@ private struct SelectionTags: View {
 
 private struct BarLabel: View {
     let title: String
-    let systemImage: String
+    let icon: NenIconName
     var key: String?
 
     var body: some View {
         HStack(spacing: NenSpacing.s2) {
-            NenIcon(systemImage).accessibilityHidden(true)
+            NenIcon(icon).accessibilityHidden(true)
             Text(title)
             if let key {
                 Text(key)
@@ -107,19 +107,19 @@ private struct BarLabel: View {
 
 private struct BarButton: View {
     let title: String
-    let systemImage: String
+    let icon: NenIconName
     let key: String?
     let action: () -> Void
 
-    init(_ title: String, systemImage: String, key: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, icon: NenIconName, key: String? = nil, action: @escaping () -> Void) {
         self.title = title
-        self.systemImage = systemImage
+        self.icon = icon
         self.key = key
         self.action = action
     }
 
     var body: some View {
-        Button(action: action) { BarLabel(title: title, systemImage: systemImage, key: key) }
+        Button(action: action) { BarLabel(title: title, icon: icon, key: key) }
             .buttonStyle(BarButtonStyle())
     }
 }

@@ -29,8 +29,8 @@ struct LibrarySidebar: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NenSpacing.s6) {
                 VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                    LibrarySidebarRow(model: model, section: .inbox, leading: .symbol("tray"), count: model.inboxCount)
-                    LibrarySidebarRow(model: model, section: .all, leading: .symbol("square.grid.2x2"))
+                    LibrarySidebarRow(model: model, section: .inbox, leading: .icon(.inboxFill), count: model.inboxCount)
+                    LibrarySidebarRow(model: model, section: .all, leading: .icon(.gridFill))
                 }
                 SpaceList(model: model, dropState: dropState)
                 let tags = model.tagCounts.prefix(LibraryMetrics.sidebarTagLimit)
@@ -125,7 +125,7 @@ private struct SpaceList: View {
                 Button {
                     isCreating = true
                 } label: {
-                    NenSidebarRow(title: String(localized: "New Space"), leading: .symbol("plus"), isQuiet: true)
+                    NenSidebarRow(title: String(localized: "New Space"), leading: .icon(.addLine), isQuiet: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -144,7 +144,7 @@ private struct SpaceList: View {
 
     private func row(_ space: Space, at index: Int) -> some View {
         LibrarySidebarRow(
-            model: model, section: .space(space.id), leading: .symbol("folder"),
+            model: model, section: .space(space.id), leading: .icon(.folderFill),
             isDropTarget: dropState.targetedSpace == space.id || drag?.space == space.id,
             keyHint: model.sortingKey(at: index)
         )
@@ -213,7 +213,7 @@ private struct SpaceNameField: View {
 
     var body: some View {
         HStack(spacing: NenSpacing.s3) {
-            NenIcon("folder")
+            NenIcon(.folderFill)
             TextField(text: $name, prompt: Text("Name").foregroundStyle(theme.onWindowMuted.color)) { Text("Space name") }
                 .textFieldStyle(.plain)
                 .nenText(.sm)

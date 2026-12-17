@@ -113,8 +113,8 @@ enum NenOpacity {
 }
 
 enum NenIconSize {
-    static let regular: CGFloat = NenSpacing.s4
-    static let small: CGFloat = NenSpacing.s3
+    static let regular: CGFloat = 20
+    static let small: CGFloat = 14
 }
 
 // MARK: - Type
