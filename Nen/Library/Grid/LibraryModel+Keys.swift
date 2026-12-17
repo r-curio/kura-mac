@@ -10,6 +10,7 @@ extension LibraryModel {
             return true
         }
         if openItem != nil { return handleInDetail(key, modifiers: modifiers) }
+        if section == .tags { return handleInTags(key, modifiers: modifiers) }
         switch key {
         case .character("a") where modifiers == .command: selectAll()
         case .escape where !selection.isEmpty: clearSelection()
@@ -22,6 +23,7 @@ extension LibraryModel {
             guard let id = selection.count == 1 ? selection.first : showsResultList ? currentResult(in: visibleItems) : nil else { return false }
             open(id)
         case .delete where !selection.isEmpty: deleteSelection()
+        case .character("f") where modifiers.isEmpty && !selection.isEmpty && section != .trash: toggleFavorites(selection)
         default:
             guard section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) else { return false }
             // With nothing selected yet, the first key only shows where sorting starts.
@@ -32,11 +34,17 @@ extension LibraryModel {
 
     /// One item in the Inbox goes straight to the Trash, like the other sorting keys. Anything else asks first.
     func deleteSelection() {
-        if section == .inbox, selection.count == 1 { sort(selection, .trash) } else { confirmTrash(selection) }
+        if section == .trash {
+            confirmDelete(selection)
+        } else if section == .inbox, selection.count == 1 {
+            sort(selection, .trash)
+        } else {
+            confirmTrash(selection)
+        }
     }
 
     private func handleInDetail(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
-        if let item = openItem, item.inInbox, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) {
+        if let item = openItem, item.isUnsorted, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) {
             sortOpenItem(item.id, action)
             return true
         }
@@ -44,9 +52,40 @@ extension LibraryModel {
         case .left, .up: showItem(offset: -1)
         case .right, .down: showItem(offset: 1)
         case .escape: closeItem()
-        case .delete where modifiers == .command: openItemID.map { confirmTrash([$0]) }
+        case .delete where modifiers == .command:
+            if let item = openItem { item.isTrashed ? confirmDelete([item.id]) : confirmTrash([item.id]) }
+        case .character("f") where modifiers.isEmpty:
+            if let item = openItem, !item.isTrashed { toggleFavorites([item.id]) }
         default: return false
         }
+        return true
+    }
+
+    /// The arrow keys move between the tags, and Return opens one.
+    private func handleInTags(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
+        let tags = tagCounts.map(\.name)
+        guard modifiers.isEmpty, !tags.isEmpty else { return false }
+        let current = highlightedTag.flatMap(tags.firstIndex)
+        let step: Int
+        switch key {
+        case .left: step = -1
+        case .right: step = 1
+        case .up: step = -MasonryLayout.library(width: gridWidth).columnCount
+        case .down: step = MasonryLayout.library(width: gridWidth).columnCount
+        case .enter, .space:
+            guard let current else { return false }
+            section = .tag(tags[current])
+            return true
+        case .escape where current != nil:
+            highlightedTag = nil
+            return true
+        default: return false
+        }
+        guard let current else {
+            highlightedTag = tags[0]
+            return true
+        }
+        if tags.indices.contains(current + step) { highlightedTag = tags[current + step] }
         return true
     }
 }

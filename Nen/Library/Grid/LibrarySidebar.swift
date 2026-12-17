@@ -42,6 +42,12 @@ struct LibrarySidebar: View {
                         showsUnreadDot: model.inboxCount > 0, dropState: dropState
                     )
                     LibrarySidebarRow(model: model, section: .all, icon: .gridFill, count: model.items.count)
+                    LibrarySidebarRow(model: model, section: .favorites, icon: .starFill, count: model.favoriteCount)
+                    LibrarySidebarRow(model: model, section: .tags, icon: .tagFill, count: model.tagCounts.count)
+                    LibrarySidebarRow(model: model, section: .trash, icon: .delete2Fill)
+                        .contextMenu {
+                            Button("Empty Trash…") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
+                        }
                     Text("Spaces")
                         .modifier(SpacesHeading())
                     SpaceList(model: model, dropState: dropState)
@@ -118,12 +124,18 @@ private struct LibrarySidebarRow: View {
     var isNested = false
     var isExpanded: Bool?
 
+    /// An open tag is still in Tags.
+    private var isSelected: Bool {
+        if case .tag = model.section { return section == .tags }
+        return model.section == section
+    }
+
     var body: some View {
         Button {
             endTextEditing()
             model.section = section
             // A place chosen by hand is where clearing the search should stay.
-            model.returnsToInbox = false
+            model.sectionBeforeSearch = nil
         } label: {
             NenSidebarRow(
                 title: model.title(for: section),
@@ -131,7 +143,7 @@ private struct LibrarySidebarRow: View {
                 iconColour: iconColour,
                 count: count > 0 && keyHint == nil ? count : nil,
                 showsUnreadDot: showsUnreadDot,
-                isSelected: model.section == section,
+                isSelected: isSelected,
                 isDropTarget: isDropTarget || dropState?.targetedRow == section,
                 isNested: isNested,
                 isExpanded: isExpanded,

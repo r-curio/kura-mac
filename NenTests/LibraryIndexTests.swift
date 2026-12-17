@@ -47,7 +47,7 @@ import Testing
         try index.sync()
         #expect(try index.search("cold") == [item.id])
 
-        try store.delete(itemID: item.id)
+        try FileManager.default.removeItem(at: store.folderURL(for: item.id))
         try index.sync()
         #expect(try index.search("cold").isEmpty)
     }

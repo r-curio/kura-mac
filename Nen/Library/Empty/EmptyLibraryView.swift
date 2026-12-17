@@ -6,7 +6,8 @@ struct EmptyLibraryView: View {
     let model: LibraryModel
 
     var body: some View {
-        if model.items.isEmpty {
+        // Saves can be left in the Trash when the library itself is empty.
+        if model.items.isEmpty, model.section != .trash {
             FirstSaveView(model: model)
         } else {
             VStack(spacing: .zero) {
@@ -26,6 +27,12 @@ struct EmptyLibraryView: View {
         switch model.section {
         case .inbox:
             return [String(localized: "All sorted"), String(localized: "Nothing left in Unsorted")]
+        case .favorites:
+            return [String(localized: "No favorites yet")]
+        case .tags:
+            return [String(localized: "No tags yet")]
+        case .trash:
+            return [String(localized: "Trash is empty")]
         case .all, .space, .tag:
             return [String(localized: "Nothing here yet")]
         }

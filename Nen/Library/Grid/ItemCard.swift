@@ -23,12 +23,12 @@ struct ItemCard: View {
         }
         .frame(width: width)
         .overlay(alignment: .topTrailing) {
-            if item.inInbox { UnsortedDot().padding(NenSpacing.s3) }
+            if item.isUnsorted { UnsortedDot().padding(NenSpacing.s3) }
         }
         // Spelled out: a loaded picture has no words of its own for VoiceOver to read.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.spokenText ?? (item.title.isEmpty ? "\(item.type.name), \(ItemDetailText.saved(item))" : item.title))
-        .accessibilityValue(item.inInbox ? Text("Unsorted") : Text(verbatim: ""))
+        .accessibilityValue(item.isUnsorted ? Text("Unsorted") : Text(verbatim: ""))
     }
 }
 
@@ -49,7 +49,7 @@ private struct PictureCard: View {
                     StatusMark(icon: .playFill)
                         .padding(NenSpacing.s3)
                         // Leaves the corner to the unsorted dot.
-                        .padding(.trailing, item.inInbox ? NenSpacing.s4 : .zero)
+                        .padding(.trailing, item.isUnsorted ? NenSpacing.s4 : .zero)
                 }
             }
             .clipShape(cardShape)

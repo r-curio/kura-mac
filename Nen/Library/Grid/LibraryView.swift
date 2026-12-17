@@ -22,7 +22,7 @@ struct LibraryView: View {
                 LibraryContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
-                        if model.selection.count > 1 || (model.section == .inbox && !model.selection.isEmpty) {
+                        if model.selection.count > 1 || ([.inbox, .trash].contains(model.section) && !model.selection.isEmpty) {
                             SelectionBar(model: model)
                                 .padding(.bottom, NenSpacing.s6)
                         }
@@ -72,6 +72,16 @@ struct LibraryView: View {
             Button("Move to Trash", role: .destructive) { model.trash(ids) }
             Button("Cancel", role: .cancel) {}
         }
+        .alert(
+            model.pendingDelete.count == 1 ? Text("Delete this save?") : Text("Delete \(model.pendingDelete.count) saves?"),
+            isPresented: Binding { !model.pendingDelete.isEmpty } set: { if !$0 { model.pendingDelete = [] } },
+            presenting: model.pendingDelete
+        ) { ids in
+            Button("Delete", role: .destructive) { model.deleteForGood(ids) }
+            Button("Cancel", role: .cancel) {}
+        } message: { ids in
+            Text(ids.count == 1 ? "It goes to the macOS Trash" : "They go to the macOS Trash")
+        }
     }
 }
 
@@ -96,6 +106,8 @@ private struct LibraryContent: View {
             Color.clear
         } else if items.isEmpty, model.query.isActive {
             NoResults(model: model)
+        } else if model.section == .tags, !model.tagCounts.isEmpty {
+            TagList(model: model)
         } else if items.isEmpty {
             EmptyLibraryView(model: model)
         } else {
@@ -104,9 +116,16 @@ private struct LibraryContent: View {
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: NenSpacing.s5) {
-                            Text(title(count: items.count))
-                                .nenText(.title)
-                                .foregroundStyle(NenColor.brand)
+                            HStack(spacing: NenSpacing.s4) {
+                                Text(title(count: items.count))
+                                    .nenText(.title)
+                                    .foregroundStyle(NenColor.brand)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if model.section == .trash, !model.query.isActive {
+                                    Button("Empty Trash") { model.confirmEmptyTrash() }
+                                        .buttonStyle(.nen(size: .small))
+                                }
+                            }
                             if model.showsResultList {
                                 SearchResults(model: model, items: items)
                             } else {

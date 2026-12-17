@@ -62,6 +62,10 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var spaceIDs: [UUID]
     /// True until the item is sorted out of the Inbox.
     var inInbox: Bool
+    var isFavorite: Bool
+    /// When it was moved to the Trash. `nil` for everything else. The rest of the item stays as
+    /// it was, so putting it back is only a matter of clearing this.
+    var deletedAt: Date?
     /// Main colours as `#RRGGBB` hex strings, most dominant first.
     var palette: [String]
     var source: ItemSource
@@ -80,6 +84,8 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         tags: [String] = [],
         spaceIDs: [UUID] = [],
         inInbox: Bool = true,
+        isFavorite: Bool = false,
+        deletedAt: Date? = nil,
         palette: [String] = [],
         source: ItemSource = ItemSource(),
         createdAt: Date = .now,
@@ -93,12 +99,28 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         self.tags = tags
         self.spaceIDs = spaceIDs
         self.inInbox = inInbox
+        self.isFavorite = isFavorite
+        self.deletedAt = deletedAt?.wholeSeconds
         self.palette = palette
         self.source = source
         self.originalFilename = nil
         self.createdAt = createdAt.wholeSeconds
         self.modifiedAt = (modifiedAt ?? createdAt).wholeSeconds
         self.ai = ai
+    }
+
+    var isTrashed: Bool { deletedAt != nil }
+    /// Wears the unsorted dot. Nothing in the Trash is waiting to be sorted.
+    var isUnsorted: Bool { inInbox && !isTrashed }
+
+    static func newestFirst(_ lhs: Item, _ rhs: Item) -> Bool {
+        (lhs.createdAt, lhs.id.uuidString) > (rhs.createdAt, rhs.id.uuidString)
+    }
+
+    /// The order in the Trash.
+    static func lastDeletedFirst(_ lhs: Item, _ rhs: Item) -> Bool {
+        let (left, right) = (lhs.deletedAt ?? .distantPast, rhs.deletedAt ?? .distantPast)
+        return left == right ? newestFirst(lhs, rhs) : left > right
     }
 }
 

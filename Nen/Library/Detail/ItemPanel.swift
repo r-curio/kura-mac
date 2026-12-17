@@ -9,17 +9,31 @@ struct ItemPanel: View {
         ScrollView {
             VStack(alignment: .leading, spacing: NenSpacing.s6) {
                 controls
-                TitleField(title: item.title) { title in model.edit([item.id]) { $0.title = title } }
-                if page != nil || copyableText != nil { actions }
+                if item.isTrashed {
+                    if !item.title.isEmpty {
+                        Text(item.title)
+                            .nenText(.title)
+                            .foregroundStyle(NenColor.text)
+                            .textSelection(.enabled)
+                    }
+                    trashActions
+                } else {
+                    TitleField(title: item.title) { title in model.edit([item.id]) { $0.title = title } }
+                    if page != nil || copyableText != nil { actions }
+                }
                 VStack(alignment: .leading, spacing: NenSpacing.s3) {
-                    PanelRow(icon: .folderLine) { spacePicker }
-                    PanelRow(icon: .hashtagLine) {
-                        TagEditor(
-                            tags: item.tags,
-                            allTags: model.tagCounts.map(\.name),
-                            add: { model.addTag($0, to: [item.id]) },
-                            remove: { model.removeTag($0, from: [item.id]) }
-                        )
+                    if item.isTrashed {
+                        whereItWas
+                    } else {
+                        PanelRow(icon: .folderLine) { spacePicker }
+                        PanelRow(icon: .hashtagLine) {
+                            TagEditor(
+                                tags: item.tags,
+                                allTags: model.tagCounts.map(\.name),
+                                add: { model.addTag($0, to: [item.id]) },
+                                remove: { model.removeTag($0, from: [item.id]) }
+                            )
+                        }
                     }
                     if let page {
                         PanelRow(icon: .world2Line) {
@@ -67,20 +81,60 @@ struct ItemPanel: View {
     private var palette: some View {
         HStack(spacing: NenSpacing.s2) {
             ForEach(item.palette, id: \.self) { hex in
-                Button { model.searchColour(hex) } label: {
-                    NenSwatch(colour: Color(hexString: hex) ?? NenColor.surface, size: NenSpacing.s5)
+                let swatch = NenSwatch(colour: Color(hexString: hex) ?? NenColor.surface, size: NenSpacing.s5)
+                // Searching for a colour leaves the Trash, so there it is only shown.
+                if item.isTrashed {
+                    swatch
+                        .accessibilityElement()
+                        .accessibilityLabel(hex)
+                        .help(hex)
+                } else {
+                    Button { model.searchColour(hex) } label: { swatch }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Find \(hex)")
+                        .help(hex)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Find \(hex)")
-                .help(hex)
             }
         }
         .frame(height: NenControlSize.small.height)
     }
 
+    /// The Spaces and tags it goes back to.
+    @ViewBuilder private var whereItWas: some View {
+        let names = model.spaces(of: item).map(\.name)
+        if !names.isEmpty {
+            PanelRow(icon: .folderLine) {
+                Text(names.formatted(.list(type: .and, width: .narrow)))
+                    .nenText(.sm)
+                    .foregroundStyle(NenColor.text)
+                    .frame(minHeight: NenControlSize.small.height)
+            }
+        }
+        if !item.tags.isEmpty {
+            PanelRow(icon: .hashtagLine) {
+                FlowLayout { ForEach(item.tags, id: \.self) { NenTagChip($0) } }
+            }
+        }
+    }
+
+    private var trashActions: some View {
+        FlowLayout(spacing: NenSpacing.s2) {
+            Button { model.putBack([item.id]) } label: { Label("Put back", icon: .back2Line) }
+                .buttonStyle(.nen(.primary))
+            Button("Delete") { model.confirmDelete([item.id]) }
+                .buttonStyle(.nen())
+        }
+    }
+
     private var controls: some View {
         HStack(spacing: NenSpacing.s2) {
             Spacer()
+            if !item.isTrashed {
+                NenIconButton(
+                    item.isFavorite ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites"),
+                    icon: item.isFavorite ? .starFill : .starLine
+                ) { model.toggleFavorites([item.id]) }
+            }
             Menu {
                 ItemFileActions(model: model, item: item)
             } label: {

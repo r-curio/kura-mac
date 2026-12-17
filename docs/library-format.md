@@ -62,14 +62,21 @@ Library/
    save, or one still syncing, and is skipped. A sidecar that can't be read is
    skipped and logged, so one bad file never hides the whole library.
 5. **Writes are atomic** (write to a temporary file, then rename).
-6. **Deleting an item removes its whole folder.**
+6. **Deleting an item only marks it.** `deletedAt` is set in its own `item.json`, and nothing
+   else about it changes: the files, Spaces, tags and `inInbox` all stay. Putting it back clears
+   `deletedAt`. Because it is an ordinary edit to one small file, deleting syncs like any other
+   edit. An item with a `deletedAt` is in the Trash and left out of everything else: the other
+   places and their counts, search, filters, and the MCP tools.
+7. **Deleting for good moves the whole folder to the macOS Trash**, and only if the item is still
+   marked as deleted on disk at that moment. Nen never erases the folder itself, and never empties
+   its Trash on its own. A folder put back from the macOS Trash is in Nen's Trash again.
 
 ## Sidecar schema
 
 Sidecars are UTF-8 JSON with sorted keys. Dates are ISO 8601 in UTC, to the second.
 Every file has a top-level `schemaVersion`.
 
-### `Items/<uuid>/item.json` (schema version 1)
+### `Items/<uuid>/item.json` (schema version 2)
 
 ```json
 {
@@ -82,10 +89,11 @@ Every file has a top-level `schemaVersion`.
   "createdAt" : "2025-12-06T05:46:40Z",
   "id" : "6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B",
   "inInbox" : true,
+  "isFavorite" : false,
   "modifiedAt" : "2025-12-06T05:46:40Z",
   "originalFilename" : "original.png",
   "palette" : ["#F2A03D", "#1E1E1E"],
-  "schemaVersion" : 1,
+  "schemaVersion" : 2,
   "source" : {
     "appName" : "Safari",
     "bundleID" : "com.apple.Safari",
@@ -108,6 +116,8 @@ Every file has a top-level `schemaVersion`.
 | `tags` | array of strings | Added by AI, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
 | `inInbox` | boolean | `true` until the item is sorted. The app shows these as "Unsorted". |
+| `isFavorite` | boolean | `true` for items in Favorites. |
+| `deletedAt` | date, optional | When the item was moved to the Trash, which lists the last deleted first. Missing means it isn't in the Trash. |
 | `palette` | array of strings | Up to six main colours as `#RRGGBB`, the one covering the most area first. See Palettes. |
 | `source.appName` | string, optional | App it was captured from. |
 | `source.bundleID` | string, optional | That app's bundle id. |
@@ -119,6 +129,10 @@ Every file has a top-level `schemaVersion`.
 | `ai.imageLabels` | array of strings | Labels found in the picture, for search. |
 | `ai.ocrText` | string, optional | Text found in the picture, for search. |
 | `ai.processedAt` | date, optional | When AI last ran. Missing means not processed yet. |
+
+Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor
+deleted, and stay at version 1 on disk until the item is next edited. A version of Nen from before
+version 2 skips files at version 2, so it doesn't show those items, and doesn't change them.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
 they belong to the search index (#4), which can be rebuilt from the library.
@@ -191,7 +205,8 @@ the pixel size of each original.
 - **It follows the files, not the app.** Each reload of the grid compares every sidecar's
   modification time (to the nanosecond) and size with the index, and reads only those that
   are new or changed. An item is indexed exactly when the grid can show it: not before its
-  `item.json` exists, and not while that file can't be read.
+  `item.json` exists, and not while that file can't be read. Items in the Trash are indexed with
+  a mark, so searching the library never finds them and searching the Trash finds only them.
 - **There are no migrations.** `IndexDatabase.schemaVersion` is bumped when the tables or what
   goes in them change. A missing, damaged or differently versioned file is deleted and rebuilt.
 - **More than one process can use it.** It uses write-ahead logging, and a sync reads the

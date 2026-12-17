@@ -134,18 +134,6 @@ final class LibraryStoreTests {
         }
     }
 
-    @Test func deleteRemovesTheWholeFolder() async throws {
-        let png = try sourceFile("a.png")
-        try Fixtures.writeImage(width: 64, height: 64, to: png)
-        let item = try await store.create(sampleItem(), original: png)
-
-        try store.delete(itemID: item.id)
-
-        #expect(!FileManager.default.fileExists(atPath: store.folderURL(for: item.id).path))
-        #expect(throws: LibraryError.itemNotFound(item.id)) { try store.item(id: item.id) }
-        #expect(throws: LibraryError.itemNotFound(item.id)) { try store.delete(itemID: item.id) }
-    }
-
     @Test func allItemsIsNewestFirstAndSkipsUnfinishedOrBrokenFolders() async throws {
         #expect(try store.allItems().isEmpty)
 
@@ -287,6 +275,7 @@ final class LibraryStoreTests {
 
     @Test func storeReadsAnOldSidecarThroughTheMigrator() async throws {
         // Written by "Nen 1" whose item schema is version 1...
+        let store = LibraryStore(rootURL: store.rootURL, itemMigrator: SchemaMigrator(currentVersion: 1))
         let item = try await store.create(sampleItem())
         // ...and read by a Nen whose schema is version 2, where tags are stored upper-case.
         let migrator = SchemaMigrator(currentVersion: 2, steps: [
@@ -312,7 +301,7 @@ final class LibraryStoreTests {
     @Test func sidecarFromANewerNenIsRefused() async throws {
         let item = try await store.create(sampleItem())
         let olderStore = LibraryStore(rootURL: store.rootURL, itemMigrator: SchemaMigrator(currentVersion: 0))
-        #expect(throws: LibraryError.newerSchemaVersion(found: 1, supported: 0)) {
+        #expect(throws: LibraryError.newerSchemaVersion(found: 2, supported: 0)) {
             try olderStore.item(id: item.id)
         }
     }

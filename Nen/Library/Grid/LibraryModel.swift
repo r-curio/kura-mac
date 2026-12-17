@@ -8,6 +8,10 @@ import os
 enum LibrarySection: Hashable, Sendable {
     case inbox
     case all
+    case favorites
+    /// The list of tags. One opened from it is `tag`.
+    case tags
+    case trash
     case space(UUID)
     case tag(String)
 }
@@ -21,9 +25,13 @@ struct CardPicture: Equatable, Sendable {
 
 /// Everything the library window shows, read from disk in one go.
 struct LibrarySnapshot: Equatable, Sendable {
+    /// Everything that isn't in the Trash, newest first.
     var items: [Item]
     var spaces: [Space]
     var pictures: [UUID: CardPicture]
+    /// What is in the Trash, last deleted first. Kept apart from `items`, so it stays out of every
+    /// count, search and list that doesn't ask for it.
+    var trashed: [Item] = []
     /// Each picture's size in pixels, from the index. Empty without one.
     var pixelSizes: [UUID: PixelSize] = [:]
 
@@ -32,10 +40,10 @@ struct LibrarySnapshot: Equatable, Sendable {
     /// Reads the library. Pictures already in `known` aren't measured again: thumbnails
     /// and originals are written once, so their size never changes.
     static func load(from store: LibraryStore, known: [UUID: CardPicture] = [:], index: LibraryIndex? = nil) throws -> LibrarySnapshot {
-        let items = try store.allItems()
+        let (items, trashed) = try store.readItems()
         let spaces = try store.allSpaces()
         var pictures: [UUID: CardPicture] = [:]
-        for item in items where item.type.isVisual || item.type == .link {
+        for item in items + trashed where item.type.isVisual || item.type == .link {
             if let picture = known[item.id] {
                 pictures[item.id] = picture
             } else if let picture = store.cardPicture(for: item) {
@@ -44,7 +52,7 @@ struct LibrarySnapshot: Equatable, Sendable {
         }
         // After reading the items, so the index is never behind what the grid shows.
         let pixelSizes = index?.syncedPixelSizes() ?? [:]
-        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, pixelSizes: pixelSizes)
+        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes)
     }
 }
 
@@ -115,15 +123,15 @@ final class LibraryModel {
     }
     static let collapsedKey = "CollapsedSpaces"
     @ObservationIgnored private let defaults: UserDefaults
-    var section: LibrarySection = .inbox { didSet { if section != oldValue { clearSelection(); cursor = nil } } }
+    var section: LibrarySection = .inbox { didSet { if section != oldValue { sectionChanged(from: oldValue) } } }
 
     /// The words, colour and filters in the search field.
     var query = LibraryQuery() { didSet { if query != oldValue { queryChanged(from: oldValue) } } }
     /// What the index found for the query's words, best first. `nil` until there is an answer.
     var textMatches: [UUID]?
     @ObservationIgnored var textSearch: Task<Void, Never>?
-    /// Searching from the Inbox moves to All saves; clearing the search goes back.
-    @ObservationIgnored var returnsToInbox = false
+    /// Searching from the Inbox or the list of tags moves to All saves; clearing the search goes back here.
+    @ObservationIgnored var sectionBeforeSearch: LibrarySection?
     /// Goes up each time the search field should take the keyboard.
     var searchFocusRequests = 0
     /// The item the keyboard is on.
@@ -131,6 +139,8 @@ final class LibraryModel {
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
     var revealed: UUID?
     var selection: Set<UUID> = []
+    /// The tag the keyboard is on in the list of tags.
+    var highlightedTag: String?
     /// Where a Shift-click's range starts.
     @ObservationIgnored var selectionAnchor: UUID?
     /// The width the grid has for its columns, so the arrow keys know what is beside what.
@@ -147,6 +157,8 @@ final class LibraryModel {
     @ObservationIgnored var openOrder: [UUID] = []
     /// Items waiting for "Move to Trash?" to be answered.
     var pendingTrash: Set<UUID> = []
+    /// Items in the Trash waiting for "Delete?" to be answered.
+    var pendingDelete: Set<UUID> = []
 
     /// Where edits are written. `nil` in tests that only read.
     @ObservationIgnored let store: LibraryStore?
@@ -258,8 +270,11 @@ final class LibraryModel {
 
     var items: [Item] { snapshot.items }
     var spaces: [Space] { snapshot.spaces }
+    var trashed: [Item] { snapshot.trashed }
 
     var inboxCount: Int { snapshot.items.reduce(0) { $0 + ($1.inInbox ? 1 : 0) } }
+
+    var favoriteCount: Int { snapshot.items.reduce(0) { $0 + ($1.isFavorite ? 1 : 0) } }
 
     /// How many saves each Space holds.
     var spaceCounts: [UUID: Int] {
@@ -276,6 +291,9 @@ final class LibraryModel {
         switch section {
         case .inbox: snapshot.items.filter(\.inInbox)
         case .all: snapshot.items
+        case .favorites: snapshot.items.filter(\.isFavorite)
+        case .tags: []
+        case .trash: snapshot.trashed
         case .space(let id): snapshot.items.filter { $0.spaceIDs.contains(id) }
         case .tag(let name): snapshot.items.filter { $0.tags.contains { Tags.matches($0, name) } }
         }
@@ -285,6 +303,9 @@ final class LibraryModel {
         switch section {
         case .inbox: String(localized: "Unsorted")
         case .all: String(localized: "All saves")
+        case .favorites: String(localized: "Favorites")
+        case .tags: String(localized: "Tags")
+        case .trash: String(localized: "Trash")
         case .space(let id): snapshot.spaces.first { $0.id == id }?.name ?? ""
         case .tag(let name): name
         }
@@ -294,14 +315,33 @@ final class LibraryModel {
         snapshot.pictures[item.id]
     }
 
-    /// Falls back to All when the selected Space is deleted or the selected tag is no longer used.
+    /// Falls back to All when the selected Space is deleted, and to the list of tags when the
+    /// selected tag is no longer used.
     func keepSectionValid() {
         switch section {
-        case .inbox, .all: break
+        case .inbox, .all, .favorites, .tags, .trash: break
         case .space(let id): if !snapshot.spaces.contains(where: { $0.id == id }) { section = .all }
-        case .tag: if items(in: section).isEmpty { section = .all }
+        case .tag: if items(in: section).isEmpty { section = .tags }
         }
         keepFiltersValid()
         keepSelectionValid()
+    }
+
+    private func sectionChanged(from old: LibrarySection) {
+        clearSelection()
+        cursor = nil
+        highlightedTag = nil
+        // The list of tags has no saves to search or filter.
+        if section == .tags, query.isActive {
+            sectionBeforeSearch = nil
+            clearSearch()
+        }
+        // What can be found and filtered by comes from the Trash or from outside it, never both.
+        if (section == .trash) != (old == .trash) {
+            known = Known()
+            textMatches = nil
+            updateTextMatches()
+            keepFiltersValid()
+        }
     }
 }

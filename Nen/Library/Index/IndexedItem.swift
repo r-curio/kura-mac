@@ -55,11 +55,11 @@ struct IndexedItem {
     ) throws {
         if let oldRowID { try delete(rowID: oldRowID, in: db) }
         try db.execute(sql: """
-            INSERT INTO item (id, modified, size, createdAt, type, original, width, height, pictureStamp)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO item (id, modified, size, createdAt, trashed, type, original, width, height, pictureStamp)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
             """, arguments: [
                 item.id.uuidString, sidecar.modified, sidecar.size, item.createdAt.timeIntervalSince1970,
-                item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
+                item.isTrashed, item.type.rawValue, item.originalFilename, picture.size?.width, picture.size?.height, picture.stamp,
             ])
         try db.execute(sql: """
             INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
