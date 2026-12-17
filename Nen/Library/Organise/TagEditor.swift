@@ -30,7 +30,7 @@ struct TagEditor: View {
                         } label: {
                             NenSidebarRow(
                                 title: tag, leading: .glyph("#"), isDropTarget: highlighted == index,
-                                emphasis: .regular, size: .small
+                                size: .small, isOnSheet: true
                             )
                         }
                         .buttonStyle(.plain)

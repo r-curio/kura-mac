@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Nen's button. Secondary buttons have a hairline `borderStrong` outline; the dark
-/// `text` fill is kept for the one primary action on screen.
+/// Nen's button. Secondary buttons have a hairline `borderStrong` outline; the theme's
+/// `fill` is kept for the one primary action on screen.
 struct NenButtonStyle: ButtonStyle {
     enum Prominence: Sendable, CaseIterable {
         case primary, secondary
@@ -21,6 +21,7 @@ private struct NenButtonBody: View {
     let size: NenControlSize
 
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.nenTheme) private var theme
     @State private var isHovered = false
 
     var body: some View {
@@ -49,7 +50,7 @@ private struct NenButtonBody: View {
 
     private var fill: Color {
         switch prominence {
-        case .primary: NenColor.brand
+        case .primary: theme.fill.color
         case .secondary: isHovered && isEnabled ? NenColor.surface : .clear
         }
     }

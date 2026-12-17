@@ -4,17 +4,17 @@ import Testing
 @testable import Nen
 
 struct DesignTokensTests {
-    /// The palette must match the Paper file "Nen · Design exploration".
+    /// The palette must match the Paper file "Nen · Midnight".
     @Test(arguments: [
         (NenPalette.bg, 0xFFFFFF),
         (NenPalette.surface, 0xF5F0E6),
-        (NenPalette.sidebar, 0xFAF7F1),
+        (NenPalette.sheet, 0xFCFBF7),
         (NenPalette.border, 0xE6E6E6),
         (NenPalette.borderStrong, 0xDADADA),
         (NenPalette.text, 0x161616),
-        (NenPalette.textMuted, 0x6E6E6E),
+        (NenPalette.textMuted, 0x566377),
         (NenPalette.textSubtle, 0xA3A3A3),
-        (NenPalette.brand, 0x1D3557),
+        (NenPalette.brand, 0x12233C),
         (NenPalette.onDark, 0xFFFFFF),
         (NenPalette.accent, 0xD8402A),
     ] as [(ColorToken, UInt32)])
@@ -36,6 +36,7 @@ struct DesignTokensTests {
     @Test func radiiMatchPaper() {
         #expect(NenRadius.sm == 6)
         #expect(NenRadius.md == 10)
+        #expect(NenRadius.lg == 12)
     }
 
     @Test func controlHeights() {

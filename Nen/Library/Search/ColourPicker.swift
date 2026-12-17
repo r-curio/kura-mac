@@ -34,5 +34,7 @@ struct ColourPicker: View {
         .fixedSize()
         .padding(NenSpacing.s4)
         .background(NenColor.bg)
+        // The popover's frame and arrow follow the window, which is dark in most themes.
+        .preferredColorScheme(.light)
     }
 }

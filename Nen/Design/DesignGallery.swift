@@ -81,17 +81,23 @@ struct DesignGallery: View {
                 NenTagChip("side-project", size: size)
             }
 
-            VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                NenSidebarRow(title: "Inbox", leading: .symbol("tray"), count: 12, showsUnreadDot: true, size: size)
-                NenSidebarRow(title: "All saves", leading: .symbol("square.grid.2x2"), isSelected: true, size: size)
-                NenSidebarRow(title: "Moodboard", leading: .symbol("folder"), count: 48, size: size)
-                NenSidebarRow(title: "typography", leading: .glyph("#"), emphasis: .regular, size: size)
+            HStack(spacing: NenSpacing.s4) {
+                ForEach(NenTheme.allCases, id: \.self) { theme in
+                    VStack(alignment: .leading, spacing: NenSpacing.s1) {
+                        NenSidebarRow(title: "Unsorted", leading: .symbol("tray"), count: 12, showsUnreadDot: true, size: size)
+                        NenSidebarRow(title: "All saves", leading: .symbol("square.grid.2x2"), count: 248, isSelected: true, size: size)
+                        NenSidebarRow(title: "Moodboard", leading: .symbol("folder"), count: 48, size: size)
+                        NenSidebarRow(title: "New Space", leading: .symbol("plus"), size: size, isQuiet: true)
+                        Button(theme.name) { ThemeStore.shared.theme = theme }
+                            .buttonStyle(.nen(.primary, size: size))
+                            .padding(NenSpacing.s2)
+                            .background(RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous).fill(NenColor.sheet))
+                    }
+                    .padding(NenSpacing.s2)
+                    .background(RoundedRectangle(cornerRadius: NenRadius.lg, style: .continuous).fill(theme.window.color))
+                    .environment(\.nenTheme, theme)
+                }
             }
-            .padding(NenSpacing.s3)
-            .frame(maxWidth: NenContainer.sm)
-            .background(
-                RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous).fill(NenColor.surface)
-            )
         }
     }
 }
