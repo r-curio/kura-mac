@@ -210,9 +210,6 @@ enum DropImporter {
     /// straight away, then works out and saves the items off the main thread.
     static func importContents(of pasteboard: NSPasteboard, to target: Target, acceptsPromises: Bool) {
         let sourceApp = PasteboardReader.sourceApp(of: pasteboard)
-        let ownBundleID = Bundle.main.bundleIdentifier
-        let destination = target.destination
-
         var contents = PasteboardReader.read(pasteboard)
         let promiseFolder = FileManager.default.temporaryDirectory
             .appending(path: "Nen-drop-\(UUID().uuidString)", directoryHint: .isDirectory)
@@ -226,23 +223,35 @@ enum DropImporter {
             if let promised {
                 contents.files = await promised.files()
             }
-            let raw = contents
-            let plan = await Task.detached(priority: .userInitiated) {
-                PasteboardImport.plan(
-                    for: PasteboardReader.prepared(raw),
-                    destination: destination,
-                    sourceApp: sourceApp,
-                    ownBundleID: ownBundleID
-                )
-            }.value
-            await save(plan, to: target)
+            await save(contents, from: sourceApp, to: target)
         }
+    }
+
+    /// Saves files the user chose, by the same rules as files dropped from Finder.
+    static func importFiles(_ urls: [URL], to target: Target) {
+        guard !urls.isEmpty else { return }
+        let contents = PasteboardContents(files: urls.map { DroppedFile(url: $0) })
+        Task { await save(contents, from: nil, to: target) }
+    }
+
+    private static func save(_ contents: PasteboardContents, from sourceApp: FrontmostApp?, to target: Target) async {
+        let ownBundleID = Bundle.main.bundleIdentifier
+        let destination = target.destination
+        let plan = await Task.detached(priority: .userInitiated) {
+            PasteboardImport.plan(
+                for: PasteboardReader.prepared(contents),
+                destination: destination,
+                sourceApp: sourceApp,
+                ownBundleID: ownBundleID
+            )
+        }.value
+        await save(plan, to: target)
     }
 
     private static func save(_ plan: ImportPlan, to target: Target) async {
         let store: LibraryStore
         do {
-            store = try target.store ?? LibraryStore(rootURL: defaultRootURL())
+            store = try target.store ?? LibraryStore(rootURL: LibraryStore.currentRootURL())
         } catch {
             logger.error("Could not open the library: \(error)")
             CapturePanels.showMessage(String(localized: "Couldn’t save that"))
@@ -271,16 +280,6 @@ enum DropImporter {
             let thumbnail = saved.lazy.compactMap { thumbnailImage(for: $0, in: store) }.first
             CapturePanels.showSaved(thumbnail: thumbnail, place: place)
         }
-    }
-
-    /// The library the menu bar icon saves into. Debug builds follow `-NenLibraryPath`, as the window does.
-    private static func defaultRootURL() throws -> URL {
-        #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "NenLibraryPath") {
-            return URL(filePath: path, directoryHint: .isDirectory)
-        }
-        #endif
-        return try LibraryStore.defaultRootURL()
     }
 
     nonisolated private static func write(_ candidate: ImportCandidate, to store: LibraryStore) async throws -> Item {

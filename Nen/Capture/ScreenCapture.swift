@@ -98,7 +98,7 @@ final class ScreenCapture {
     }
 
     nonisolated private static func save(_ image: CGImage, scale: CGFloat, as item: Item) async throws {
-        let store = try LibraryStore(rootURL: LibraryStore.defaultRootURL())
+        let store = try LibraryStore(rootURL: LibraryStore.currentRootURL())
         let temporary = FileManager.default.temporaryDirectory
             .appending(path: "Nen-\(item.id.uuidString).png", directoryHint: .notDirectory)
         defer { try? FileManager.default.removeItem(at: temporary) }
