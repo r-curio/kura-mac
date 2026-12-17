@@ -26,6 +26,11 @@ struct SettingTests {
         for setting in [Setting.openAtLogin, .notifyWhenSaved, .takeScreenshot, .mcpServer] { #expect(setting.isAvailable) }
     }
 
+    /// Nothing may look as if it syncs until it does (#5).
+    @Test func onlyTheLibraryLocationWorksOnSync() {
+        #expect(Setting.sync.filter(\.isAvailable) == [.libraryLocation])
+    }
+
     @Test(arguments: [
         ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot", "textInScreenshots"]),
         ("mcp", ["mcpServer"]), ("save quote", ["saveQuote"]), ("nothing like this", []), ("  ", []),
