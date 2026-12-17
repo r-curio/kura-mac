@@ -22,7 +22,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 async function save(tabId, request, id = crypto.randomUUID()) {
-  const slow = setTimeout(() => show(tabId, { id, state: "saving" }), SAVING_DELAY);
+  const slow = setTimeout(() => show(tabId, { id, state: "saving", request }), SAVING_DELAY);
   const awake = stayAwake();
   let card;
   try {
@@ -61,12 +61,23 @@ async function show(tabId, card) {
 // From the card. Only these messages reach Nen, whatever else is sent.
 const EDITS = new Set(["tags", "addTag", "removeTag", "note"]);
 
+/** One at a time, so each starts from what the one before left. Kept here rather than in the card, so
+ *  edits still waiting are made even when the page is closed. */
+let edits = Promise.resolve();
+
+function edit(message) {
+  const answer = edits.then(() => ask(message));
+  edits = answer.catch(() => {});
+  return answer;
+}
+
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message.type === "retry" && sender.tab?.id !== undefined) {
     void save(sender.tab.id, message.request, message.id);
     return false;
   }
   if (!EDITS.has(message.type)) return false;
-  ask(message).then(respond, (error) => respond({ type: "failed", reason: error.reason }));
+  const answer = message.type === "tags" ? ask(message) : edit(message);
+  answer.then(respond, (error) => respond({ type: "failed", reason: error.reason }));
   return true; // Answers later.
 });

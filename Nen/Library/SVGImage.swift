@@ -15,10 +15,31 @@ enum SVGImage {
         defer { try? file.close() }
         guard let start = try? file.read(upToCount: 16_384) else { return false }
         // Not `String(data:encoding:)`, which fails when the cut lands inside a character.
-        let text = String(decoding: start, as: UTF8.self)
-        let beforeRoot = #"^\x{FEFF}?(?:\s|<\?.*?\?>|<!--.*?-->|<!DOCTYPE\s+svg[^>\[]*(?:\[.*?\]\s*)?>)*<svg[\s>]"#
-        guard let pattern = try? NSRegularExpression(pattern: beforeRoot, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return false }
-        return pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        var rest = String(decoding: start, as: UTF8.self)[...]
+        if rest.first == "\u{FEFF}" { rest.removeFirst() }
+        while true {
+            rest = rest.drop(while: \.isWhitespace)
+            let lead = rest.prefix(13).lowercased()
+            if lead.hasPrefix("<svg") { return rest.dropFirst(4).first.map { $0.isWhitespace || $0 == ">" } ?? false }
+            // What may come before it, each of which is skipped whole.
+            let end: String
+            if lead.hasPrefix("<?") {
+                end = "?>"
+            } else if lead.hasPrefix("<!--") {
+                end = "-->"
+            } else if lead == "<!doctype svg" {
+                // Its own definitions come in brackets, and have ">" in them.
+                let tagEnd = rest.firstIndex(of: ">") ?? rest.endIndex
+                end = rest[..<tagEnd].contains("[") ? "]" : ">"
+                guard let close = rest.range(of: end) else { return false }
+                rest = rest[close.upperBound...].drop { $0.isWhitespace || (end == "]" && $0 == ">") }
+                continue
+            } else {
+                return false
+            }
+            guard let close = rest.dropFirst(2).range(of: end) else { return false }
+            rest = rest[close.upperBound...]
+        }
     }
 
     /// The size the drawing asks for.

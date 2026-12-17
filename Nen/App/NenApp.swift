@@ -33,8 +33,8 @@ final class NenAppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             StatusItemController.shared.install()
             SaveNotifier.shared.install()
-            // Chrome starts Nen without this launch's settings, so while a debug build shows another
-            // library it stays unconnected rather than saving to the real one.
+            // Chrome starts Nen without this launch's settings, so a debug build showing another
+            // library doesn't connect itself. A copy connected earlier still saves to the real one.
             if !SaveNotifier.isRunningTests, LibraryStore.isShowingDefault() {
                 BrowserConnection.register()
             }

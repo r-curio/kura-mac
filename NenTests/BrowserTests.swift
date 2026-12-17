@@ -80,6 +80,8 @@ struct BrowserTests {
     @Test(arguments: [
         "<!DOCTYPE html><html><body><svg></svg></body></html>", "<!-- a page --><html><svg></svg></html>",
         "<template><svg viewBox=\"0 0 1 1\"></svg></template>", "just words", "",
+        "<!-- a --><html><!-- b --><svg ></svg></html>", "<?xml version=\"1.0\"?><html><?x ?><svg >", "<svgs>",
+        String(repeating: "<!-- a -->", count: 400) + "<html>",
     ])
     func anythingElseIsRefused(contents: String) async throws {
         let reply = await save(Data(contents.utf8), in: session())
@@ -124,7 +126,7 @@ struct BrowserTests {
 
     @Test func anSVGIsKnownByItsOutermostElement() throws {
         let file = folder.url.appending(path: "drawing.xml")
-        let drawing = "\u{FEFF}<?xml version=\"1.0\"?>\n<!-- <html> -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\">\n<svg width=\"4\" height=\"4\"/>"
+        let drawing = "\u{FEFF}<?xml version=\"1.0\"?>\n<!-- <html> -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\" [<!ENTITY ns \"x\">]>\n<svg width=\"4\" height=\"4\"/>"
         try Data(drawing.utf8).write(to: file)
         let contents = PasteboardReader.prepared(PasteboardContents(files: [DroppedFile(url: file)]))
         let plan = PasteboardImport.plan(for: contents, destination: .inbox, sourceApp: nil, ownBundleID: nil)

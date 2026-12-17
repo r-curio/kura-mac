@@ -130,9 +130,9 @@
   class Card {
     constructor(data) {
       this.id = data.id;
-      this.note = "";
-      /** Edits go one at a time, so each starts from what the one before left. */
-      this.edits = Promise.resolve();
+      this.sentNote = "";
+      /** Edits not answered yet. */
+      this.edits = new Set();
       this.card = el("div", "card hidden");
       this.card.setAttribute("role", "status");
       this.card.addEventListener("keydown", (event) => {
@@ -183,9 +183,9 @@
       } else if (!this.connection) {
         try {
           this.connection = chrome.runtime.connect();
-          this.connection.onDisconnect.addListener(() => this.update({ id: this.id, state: "failed" }));
+          this.connection.onDisconnect.addListener(() => this.update({ ...this.data, state: "failed" }));
         } catch {
-          this.data = { id: this.id, state: "failed" };
+          this.data.state = "failed";
           this.render();
         }
       }
@@ -198,10 +198,14 @@
       this.timer = setTimeout(() => this.close(), VISIBLE_FOR);
     }
 
-    /** Stays open if the note can't be saved, with the words still there to copy or try again. */
+    /** Stays open when something typed can't be saved, with the words still there to copy or try
+     *  again. Closing it once more gives them up. */
     async close() {
       clearTimeout(this.timer);
-      if (!(await this.saveNote())) return;
+      const knewOfError = this.hasError;
+      this.saveNote();
+      while (this.edits.size) await Promise.all(this.edits);
+      if (this.hasError && !knewOfError) return;
       this.card.classList.add("hidden");
       if (cards.get(this.id) === this) cards.delete(this.id);
       setTimeout(() => {
@@ -211,19 +215,19 @@
     }
 
     /** Sends one change. Returns the answer, or `null` with a message in the card when it failed. */
-    edit(message) {
-      const reply = this.edits.then(() => send({ ...message, id: this.data.itemID }));
-      this.edits = reply;
-      return reply.then((answer) => {
-        this.hasError = answer?.type !== "edited";
-        this.error?.remove();
-        if (this.hasError) {
-          this.error = el("p", "", message.type === "note" ? "Couldn’t save the note" : "Couldn’t save the tags");
-          this.card.append(this.error);
-        }
-        this.wait();
-        return this.hasError ? null : answer;
-      });
+    async edit(message) {
+      const sent = send({ ...message, id: this.data.itemID });
+      this.edits.add(sent);
+      const answer = await sent;
+      this.edits.delete(sent);
+      this.hasError = answer?.type !== "edited";
+      this.error?.remove();
+      if (this.hasError) {
+        this.error = el("p", "", message.type === "note" ? "Couldn’t save the note" : "Couldn’t save the tags");
+        this.card.append(this.error);
+      }
+      this.wait();
+      return this.hasError ? null : answer;
     }
 
     render() {
@@ -311,10 +315,12 @@
       const change = async (message) => {
         const reply = await this.edit(message);
         if (reply) this.tags = reply.tags;
-        // Put back to try again, unless the next one is already being typed.
-        else if (message.type === "addTag" && !input.value) input.value = message.tag;
+        // Put back to try again, beside anything typed since.
+        else if (message.type === "addTag") input.value = [message.tag, input.value].filter(Boolean).join(", ");
+        // Drawing takes away the button that was pressed, and the cursor with it.
+        const wasFocused = this.isFocused;
         draw();
-        if (this.isFocused) input.focus();
+        if (wasFocused) input.focus();
       };
       const add = (tag) => {
         input.value = "";
@@ -322,11 +328,13 @@
         if (tag.replace(/^[\s#]+/, "")) change({ type: "addTag", tag });
       };
 
+      const addAll = (text) => text.split(",").forEach(add);
+
       field.addEventListener("click", () => input.focus());
       input.addEventListener("input", () => {
         highlighted = -1;
         // A comma ends a tag, as in the app.
-        if (input.value.includes(",")) input.value.split(",").forEach(add);
+        if (input.value.includes(",")) addAll(input.value);
         drawList();
       });
       input.addEventListener("keydown", (event) => {
@@ -334,7 +342,8 @@
         const found = suggestions();
         if (event.key === "Enter") {
           event.preventDefault();
-          if (found[highlighted] || input.value.trim()) add(found[highlighted] ?? input.value);
+          if (found[highlighted]) add(found[highlighted]);
+          else if (input.value.trim()) addAll(input.value);
           else this.close();
         } else if (event.key === "Backspace" && !input.value && this.tags.length) {
           change({ type: "removeTag", tag: this.tags.at(-1) });
@@ -370,17 +379,14 @@
       area.focus();
     }
 
-    /** Whether everything typed is saved. */
+    /** Sends the note if it has changed since it was last sent. */
     async saveNote() {
       clearTimeout(this.pause);
       const text = this.draft;
-      if (text === undefined || text === this.note) {
-        await this.edits;
-        return this.draft === undefined || this.draft === this.note;
-      }
-      if (!(await this.edit({ type: "note", text }))) return false;
-      this.note = text;
-      return true;
+      if (text === undefined || text === this.sentNote) return;
+      this.sentNote = text;
+      const answer = await this.edit({ type: "note", text });
+      if (!answer && this.sentNote === text) this.sentNote = null;
     }
   }
 
