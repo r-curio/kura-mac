@@ -12,9 +12,12 @@ final class LibraryDropState {
     /// Each visible row's frame in the window's content, top-left origin. Not observed:
     /// rows report it as they lay out, and nothing redraws because of it.
     @ObservationIgnored var rowFrames: [LibrarySection: CGRect] = [:]
+    /// The part of the sidebar the rows scroll in, so a row scrolled out of sight takes no drops.
+    @ObservationIgnored var rowsViewport = CGRect.infinite
 
     func row(at point: CGPoint) -> LibrarySection? {
-        rowFrames.first { $0.value.contains(point) }?.key
+        guard rowsViewport.contains(point) else { return nil }
+        return rowFrames.first { $0.value.contains(point) }?.key
     }
 }
 
@@ -110,6 +113,11 @@ final class LibraryDropView: NSView {
         // A text field being edited keeps ⌘V for itself.
         if modifiers == .command, event.charactersIgnoringModifiers == "v", !(window?.firstResponder is NSText) {
             paste(nil)
+            return true
+        }
+        // Here rather than on the sidebar's row, so it works while typing and with a save open.
+        if modifiers == .command, event.charactersIgnoringModifiers == "," {
+            AppActions.shared.perform(.openSettings)
             return true
         }
         return super.performKeyEquivalent(with: event)

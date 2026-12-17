@@ -51,12 +51,14 @@ struct LibrarySidebar: View {
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
             }
             .scrollIndicators(.never)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: {
+                height = $0.height
+                dropState.rowsViewport = $0
+            }
             Button { AppActions.shared.perform(.openSettings) } label: {
                 NenSidebarRow(title: String(localized: "Settings"), leading: .icon(.settings3Fill), keyHint: "⌘,")
             }
             .buttonStyle(.plain)
-            .keyboardShortcut(",", modifiers: .command)
         }
         .background(alignment: .bottomLeading) {
             // Settings sits on the foot of the stamp, so only the rows above need to clear it.
@@ -75,7 +77,6 @@ struct HiddenSidebarActions: View {
             NenGroupButton(String(localized: "Show sidebar"), icon: .sidebarLeftLine, action: show)
             NewCaptureButton()
             NenGroupButton(String(localized: "Settings"), icon: .settings3Line) { AppActions.shared.perform(.openSettings) }
-                .keyboardShortcut(",", modifiers: .command)
         }
     }
 }
@@ -132,6 +133,7 @@ private struct LibrarySidebarRow: View {
             )
         }
         .buttonStyle(.plain)
+        .accessibilityValue(keyHint == nil || count == 0 ? "" : count.formatted())
         // Reported so a drop on the row lands in this place.
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropState?.rowFrames[section] = $0 }
         .onDisappear { dropState?.rowFrames[section] = nil }
@@ -286,6 +288,8 @@ private struct SpaceNameField: View {
             DispatchQueue.main.async { isFocused = true }
         }
         .onChange(of: isFocused) { if !isFocused { end(name) } }
+        // Hiding the sidebar takes the field away before it notices it lost the keyboard.
+        .onDisappear { end(name) }
     }
 
     private func end(_ name: String?) {

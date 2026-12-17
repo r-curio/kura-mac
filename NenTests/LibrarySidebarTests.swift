@@ -36,6 +36,16 @@ struct LibrarySidebarTests {
         #expect(LibraryQuery.Filter.inbox.name == "Unsorted")
     }
 
+    /// Rows scrolled out of sight keep their frames, behind the Settings row or the buttons.
+    @Test func hiddenRowsTakeNoDrops() {
+        let drops = LibraryDropState()
+        let space = LibrarySection.space(UUID())
+        drops.rowsViewport = CGRect(x: 8, y: 54, width: 232, height: 300)
+        drops.rowFrames = [.inbox: CGRect(x: 8, y: 68, width: 232, height: 36), space: CGRect(x: 8, y: 360, width: 232, height: 36)]
+        #expect(drops.row(at: CGPoint(x: 100, y: 80)) == .inbox)
+        #expect(drops.row(at: CGPoint(x: 100, y: 370)) == nil)
+    }
+
     /// macOS puts the window buttons back when the window changes size, so they have to follow.
     @Test func windowButtonsStayLevelWithTheToolbar() throws {
         let window = NSWindow(

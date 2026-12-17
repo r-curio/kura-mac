@@ -61,7 +61,7 @@ struct NenSidebarRow: View {
                 Text(keyHint)
                     .nenText(.key)
                     .monospacedDigit()
-                    .foregroundStyle(muted)
+                    .foregroundStyle(keyHint.count == 1 ? primary : muted)
                     .modifier(KeyCap(isShown: keyHint.count == 1))
                     .accessibilityHidden(true)
             }

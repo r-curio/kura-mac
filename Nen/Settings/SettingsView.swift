@@ -21,7 +21,7 @@ enum SettingsTab: String, CaseIterable {
     var icon: NenIconName {
         switch self {
         case .shortcuts: .keyboardLine
-        case .ai: .sparklesFill
+        case .ai: .sparklesLine
         }
     }
 }
