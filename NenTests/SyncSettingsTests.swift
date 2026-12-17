@@ -16,9 +16,10 @@ struct SyncSettingsTests {
         #expect(!LibraryFolder.show(at: nil) { _ in true })
     }
 
-    /// The table against where each thing is really kept: what syncs is what is in the folder.
+    /// What the table says about saves, Spaces, tags, the index and collapsed Spaces rests on this.
+    /// If it fails, the table needs another look.
     @MainActor
-    @Test func theTableMatchesWhereThingsAreKept() async throws {
+    @Test func savesAndSpacesAreInTheFolderAndTheRestIsNot() async throws {
         defer { try? FileManager.default.removeItem(at: root.deletingLastPathComponent()) }
         let name = "NenTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: name))

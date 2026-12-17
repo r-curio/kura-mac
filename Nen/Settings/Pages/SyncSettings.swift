@@ -153,10 +153,8 @@ private struct SyncTable: View {
 }
 
 private struct SyncTick: View {
-    @Environment(\.nenTheme) private var theme
-
     var body: some View {
         NenIcon(.checkLine, size: NenIconSize.nested)
-            .foregroundStyle(theme.fill.color)
+            .foregroundStyle(NenColor.brand)
     }
 }
