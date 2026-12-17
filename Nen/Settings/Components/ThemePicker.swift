@@ -19,9 +19,10 @@ struct ThemePicker: View {
         .onChange(of: focused) {
             if focused != clicked { clicked = nil }
             navigation.pageKeys = focused == nil ? nil : { press($0) }
-            // In a small window the second row can be below the fold.
-            if clicked == nil, columns < NenTheme.allCases.count { navigation.revealed = focused?.rawValue }
+            // In a small window the theme can be out of view.
+            if clicked == nil { navigation.revealed = focused?.rawValue }
         }
+        .onDisappear { navigation.pageKeys = nil }
         .padding(SettingsMetrics.rowPadding)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(Setting.theme.title)
@@ -48,7 +49,7 @@ struct ThemePicker: View {
         .contentShape(Rectangle())
         .overlay {
             if focused == theme, clicked != theme {
-                RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous)
+                RoundedRectangle(cornerRadius: NenRadius.sm + NenSpacing.s2, style: .continuous)
                     .strokeBorder(NenColor.brand, lineWidth: NenStroke.hairline)
                     .padding(-NenSpacing.s2)
             }
@@ -70,6 +71,7 @@ struct ThemePicker: View {
 
     private func press(_ key: LibraryKey) -> Bool {
         guard let theme = focused else { return false }
+        clicked = nil
         switch key {
         case .enter, .space: selection = theme
         case .left, .right, .up, .down:
@@ -80,7 +82,6 @@ struct ThemePicker: View {
             focused = next
         default: return false
         }
-        clicked = nil
         return true
     }
 
