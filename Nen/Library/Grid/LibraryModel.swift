@@ -139,6 +139,9 @@ final class LibraryModel {
     /// Things fall into the empty library's box once per window, not again after each search.
     @ObservationIgnored var hasSeenArchiveBox = false
 
+    /// The Settings page, which covers the library while it is open.
+    @ObservationIgnored let settings = SettingsNavigation()
+
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
     @ObservationIgnored var openOrder: [UUID] = []

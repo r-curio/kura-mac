@@ -22,6 +22,7 @@ private struct NenButtonBody: View {
 
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.nenTheme) private var theme
+    @Environment(\.fadesWhenDisabled) private var fadesWhenDisabled
     @State private var isHovered = false
 
     var body: some View {
@@ -40,7 +41,7 @@ private struct NenButtonBody: View {
                 }
             }
             .contentShape(shape)
-            .opacity(isEnabled && !configuration.isPressed ? 1 : NenOpacity.muted)
+            .opacity((isEnabled || !fadesWhenDisabled) && !configuration.isPressed ? NenOpacity.full : NenOpacity.muted)
             .onHover { isHovered = $0 }
     }
 
@@ -69,6 +70,11 @@ struct NenButtonLabelStyle: LabelStyle {
             configuration.title
         }
     }
+}
+
+extension EnvironmentValues {
+    /// Off inside something that is already faded as a whole, so its buttons don't fade twice.
+    @Entry var fadesWhenDisabled = true
 }
 
 extension ButtonStyle where Self == NenButtonStyle {

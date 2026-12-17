@@ -5,10 +5,11 @@ struct NenApp: App {
     @NSApplicationDelegateAdaptor private var appDelegate: NenAppDelegate
 
     init() {
+        // Before anything reads a shortcut.
+        if !SaveNotifier.isRunningTests { NenShortcut.moveScreenshotDefault() }
         AppActions.shared.registerGlobalShortcuts()
         ScreenCapture.register()
         LibraryWindowController.registerHandler()
-        SettingsWindowController.registerHandler()
     }
 
     var body: some Scene {
@@ -16,6 +17,13 @@ struct NenApp: App {
         // can take drops. SwiftUI still needs a scene; this one shows no window.
         Settings {
             EmptyView()
+        }
+        // ⌘, while Nen is in front with no library window, which would open the empty scene above.
+        .commands {
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { AppActions.shared.perform(.openSettings) }
+                    .keyboardShortcut(",")
+            }
         }
     }
 }

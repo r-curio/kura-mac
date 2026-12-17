@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The faint 念 pressed into the window at the foot of the sidebar. It gives way when the
 /// rows above need the room.
-private struct SidebarStamp: View {
+struct SidebarStamp: View {
     @Environment(\.nenTheme) private var theme
 
     var body: some View {

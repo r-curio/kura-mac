@@ -23,7 +23,9 @@ enum SaveNote: Equatable, Sendable {
 /// Posts save confirmations and errors as macOS notifications.
 ///
 /// Nen asks for notification permission the first time it has something to confirm.
-/// When notifications are off for Nen, nothing is shown; the saved item still appears in
+/// "Notify when something is saved" in Settings turns the confirmations off. Problems are
+/// still shown, because a save that failed would otherwise go unnoticed.
+/// When notifications are off for Nen in macOS, nothing is shown; the saved item still appears in
 /// the library. Clicking a notification opens the library.
 @MainActor
 final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
@@ -33,6 +35,16 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
     static let threadIdentifier = "com.rcurio.Nen.saves"
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Notifications")
+
+    /// The "Notify when something is saved" switch. On until it is turned off.
+    nonisolated static let settingKey = "NotifyWhenSaved"
+
+    static func shouldPost(_ note: SaveNote, defaults: UserDefaults = .standard) -> Bool {
+        switch note {
+        case .saved: defaults.object(forKey: settingKey) as? Bool ?? true
+        case .problem: true
+        }
+    }
 
     private var center: UNUserNotificationCenter { .current() }
 
@@ -50,7 +62,7 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
 
     /// Posts `note`, with `thumbnail` attached when there is one.
     func post(_ note: SaveNote, thumbnail: CGImage? = nil) {
-        guard !Self.isRunningTests else { return }
+        guard !Self.isRunningTests, Self.shouldPost(note) else { return }
         // Encode now, while the image is in hand; the notification store takes the file over.
         let attachmentURL = thumbnail.flatMap(Self.writeAttachment)
         Task {
@@ -80,11 +92,36 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         return UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     }
 
+    private static func canShow(_ settings: UNNotificationSettings) -> Bool {
+        settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
+    }
+
+    /// True when System Settings keeps Nen's notifications from showing anywhere.
+    func isBlocked() async -> Bool {
+        #if DEBUG
+        // `-NenNotificationsBlocked YES` shows the state without changing the Mac's settings.
+        if UserDefaults.standard.bool(forKey: "NenNotificationsBlocked") { return true }
+        #endif
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .denied: return true
+        // Nen hasn't asked yet, which it does at the first save.
+        case .notDetermined: return false
+        default: return !Self.canShow(settings)
+        }
+    }
+
+    static func openSystemSettings() {
+        let id = Bundle.main.bundleIdentifier ?? ""
+        guard let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=\(id)") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     private func isAllowed() async -> Bool {
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .authorized, .provisional:
-            return settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
+            return Self.canShow(settings)
         case .notDetermined:
             do {
                 return try await center.requestAuthorization(options: [.alert])

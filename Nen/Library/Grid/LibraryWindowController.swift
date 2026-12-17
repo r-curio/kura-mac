@@ -2,7 +2,7 @@ import AppKit
 import os
 import SwiftUI
 
-/// Opens the library window for the "Open library" menu item and shortcut, and keeps
+/// Opens the library window for "Open library" and "Settings…", and keeps
 /// the grid current by watching the library folder while the window is open.
 @MainActor
 final class LibraryWindowController: NSObject, NSWindowDelegate {
@@ -25,6 +25,9 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         AppActions.shared.setHandler(for: .openLibrary) {
             Task { await shared.show() }
         }
+        AppActions.shared.setHandler(for: .openSettings) {
+            Task { await shared.show(settings: true) }
+        }
         #if DEBUG
         // `-NenOpenLibraryAtLaunch YES` opens the window straight away, for trying the grid.
         if UserDefaults.standard.bool(forKey: "NenOpenLibraryAtLaunch") {
@@ -33,7 +36,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         #endif
     }
 
-    func show() async {
+    /// Shows the library, or the Settings page over it.
+    func show(settings: Bool = false) async {
         if window == nil {
             let opening = self.opening ?? Task { try await makeWindow() }
             self.opening = opening
@@ -44,6 +48,15 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
                 Self.logger.error("Could not open the library: \(error)")
                 return
             }
+        }
+        if settings {
+            // Keeps a name or title that is being typed.
+            window?.makeFirstResponder(nil)
+            // Popovers are windows of their own, and would stay in front of Settings.
+            window?.childWindows?.filter { !$0.isSheet }.forEach { $0.close() }
+            model?.settings.open()
+        } else {
+            model?.settings.close()
         }
         // Nen is a menu bar app with no Dock icon, so it has to bring itself forward.
         NSApp.activate()
@@ -132,6 +145,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        model?.settings.close()
         // Nothing to keep current while the window is closed; the next open reads afresh.
         watcher?.stop()
         watcher = nil

@@ -75,6 +75,28 @@ struct LibraryDropTests {
         #expect(item.originalFilename == "original.png")
     }
 
+    /// Settings covers the library, so a drop or paste would land somewhere you can't see.
+    @Test func nothingIsSavedWhileSettingsIsOpen() async throws {
+        let model = LibraryModel(store: store)
+        let (window, view, dropState, space) = try await makeWindow(model: model)
+        defer { window.close() }
+        let frame = try #require(dropState.rowFrames[.space(space.id)])
+        let pasteboard = try pictureOnPasteboard()
+        defer { pasteboard.releaseGlobally() }
+        model.settings.open()
+
+        let drag = FakeDrag(pasteboard: pasteboard, location: windowPoint(CGPoint(x: frame.midX, y: frame.midY), in: view), window: window)
+        #expect(view.draggingEntered(drag) == [])
+        #expect(dropState.targetedRow == nil)
+        #expect(!view.prepareForDragOperation(drag))
+        view.paste(from: pasteboard)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect((try? store.allItems())?.isEmpty ?? true)
+
+        model.settings.close()
+        #expect(view.draggingEntered(drag) == .copy)
+    }
+
     /// Dropping on Unsorted means "sort it later", even while a Space is open.
     @Test func dropOnUnsortedStaysUnsorted() async throws {
         let model = LibraryModel(store: store)
