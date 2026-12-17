@@ -20,6 +20,20 @@ struct CreditsTests {
         #expect(Set(packages) == Set(Credit.all.compactMap(\.package)))
     }
 
+    /// Against the copy Xcode downloaded, beside the built app. Years are left out, since a new
+    /// release may only change those.
+    @Test(arguments: Credit.all.filter { $0.package != nil }) func packageLicencesAreTheirOwn(_ credit: Credit) throws {
+        let derivedData = Bundle.main.bundleURL.deletingLastPathComponent().appending(path: "../../..").standardizedFileURL
+        let checkouts = try FileManager.default.contentsOfDirectory(
+            at: derivedData.appending(path: "SourcePackages/checkouts"), includingPropertiesForKeys: nil
+        )
+        let package = try #require(checkouts.first { $0.lastPathComponent.lowercased() == credit.package })
+        let original = try #require(FileManager.default.contentsOfDirectory(at: package, includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.lowercased().hasPrefix("licen") })
+        func words(_ text: String) -> String { text.filter { !$0.isNumber }.trimmingCharacters(in: .newlines) }
+        #expect(try words(String(contentsOf: original, encoding: .utf8)) == words(try #require(credit.text)))
+    }
+
     @Test func everyFontIsCredited() throws {
         let folder = try #require(Bundle.main.url(forResource: "Fonts", withExtension: nil))
         let fonts = try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil).filter { $0.pathExtension != "txt" }
@@ -28,7 +42,8 @@ struct CreditsTests {
             let descriptors = try #require(CTFontManagerCreateFontDescriptorsFromURL(file as CFURL) as? [CTFontDescriptor])
             let font = try #require(descriptors.first)
             let family = try #require(CTFontDescriptorCopyAttribute(font, kCTFontFamilyNameAttribute) as? String)
-            #expect(Credit.all.contains { $0.name == family && $0.folder == "Fonts" }, "\(file.lastPathComponent)")
+            let credit = try #require(Credit.all.first { $0.name == family }, "\(file.lastPathComponent)")
+            #expect(credit.text?.contains("The \(family) Project Authors") == true)
         }
     }
 

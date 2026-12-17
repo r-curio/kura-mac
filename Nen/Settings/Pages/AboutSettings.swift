@@ -52,8 +52,6 @@ struct AboutSettings: View {
     var body: some View {
         SettingsCard { AboutHeader() }
             .id(Setting.version.id)
-            // Where search goes for the button in it.
-            .background { Color.clear.id(Setting.checkForUpdates.id) }
         SettingsSection(String(localized: "Updates")) {
             SettingRow(.updateAutomatically) { NenSwitch(Setting.updateAutomatically.title, isOn: .constant(false)) }
             SettingRow(.updatesIncluded) { Button("Renew") {}.buttonStyle(.nen()) }
