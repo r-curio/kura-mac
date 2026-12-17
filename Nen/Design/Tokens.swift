@@ -114,6 +114,8 @@ enum NenStroke {
 enum NenOpacity {
     static let full: Double = 1
     static let muted: Double = 0.6
+    /// A setting that isn't built yet.
+    static let unavailable: Double = 0.42
     /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
     static let wash: Double = 0.12
 }
@@ -123,6 +125,11 @@ enum NenIconSize {
     /// Icons of nested Spaces.
     static let nested: CGFloat = 18
     static let small: CGFloat = 14
+    static let menuArrow: CGFloat = 16
+}
+
+enum NenMotion {
+    static let quick = 0.15
 }
 
 // MARK: - Type
@@ -133,6 +140,8 @@ enum NenTextSize {
     static let key: CGFloat = 13
     static let sm: CGFloat = 14
     static let base: CGFloat = 15
+    /// The heading above a group of settings.
+    static let heading: CGFloat = 16
     static let lg: CGFloat = 17
     static let title: CGFloat = 22
     static let display: CGFloat = 56
@@ -143,6 +152,7 @@ enum NenTextSize {
 enum NenLeading {
     static let sm: CGFloat = 20
     static let base: CGFloat = 23
+    static let heading: CGFloat = 24
     static let lg: CGFloat = 26
     static let title: CGFloat = 32
     static let display: CGFloat = 66
@@ -197,6 +207,7 @@ struct NenTextStyle: Sendable, Equatable {
     /// View titles.
     static let title = NenTextStyle(family: .display, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.tight, weight: .regular)
     static let lg = NenTextStyle(family: .sans, size: NenTextSize.lg, leading: NenLeading.lg, tracking: NenTracking.normal, weight: .regular)
+    static let heading = NenTextStyle(family: .sans, size: NenTextSize.heading, leading: NenLeading.heading, tracking: NenTracking.normal, weight: .semibold)
     static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)
     /// Interface text: controls, rows, labels.
     static let sm = NenTextStyle(family: .sans, size: NenTextSize.sm, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
@@ -234,6 +245,16 @@ enum NenRowSpacing {
 enum NenGroupSize {
     static let onSheet = CGSize(width: 36, height: 32)
     static let onWindow = CGSize(width: 32, height: 28)
+}
+
+enum NenSwitchSize {
+    static let track = CGSize(width: 40, height: 24)
+    static let knob: CGFloat = 20
+}
+
+/// One key of a shortcut, on the sheet.
+enum NenKeyCapSize {
+    static let side: CGFloat = 32
 }
 
 /// Controls come in two heights: regular (36) and small (28).

@@ -45,16 +45,22 @@ struct LibraryView: View {
         // Into the title bar, level with the window buttons.
         .ignoresSafeArea(edges: .top)
         .background(themes.theme.window.color.ignoresSafeArea())
-        // Keeps Tab and VoiceOver inside the open item.
-        .disabled(model.openItem != nil)
-        .accessibilityHidden(model.openItem != nil)
+        // Keeps Tab and VoiceOver inside the open item or Settings.
+        .disabled(model.openItem != nil || model.settings.isOpen)
+        .accessibilityHidden(model.openItem != nil || model.settings.isOpen)
         // Over the window rather than in place of the grid, so the grid keeps its scroll position.
         .overlay {
             if let item = model.openItem {
                 ItemDetailView(model: model, item: item)
                     .environment(\.colorScheme, .light)
                     .ignoresSafeArea()
+                    .disabled(model.settings.isOpen)
+                    .accessibilityHidden(model.settings.isOpen)
             }
+        }
+        // Also over it, so the library is as you left it when Settings closes.
+        .overlay {
+            if model.settings.isOpen { SettingsView(navigation: model.settings) }
         }
         .environment(\.nenTheme, themes.theme)
         .alert(

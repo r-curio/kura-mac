@@ -76,7 +76,7 @@ final class LibraryDropView: NSView {
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
+        let canRead = !model.settings.isOpen && PasteboardReader.canRead(sender.draggingPasteboard)
         if !canRead { dropState.targetedRow = nil }
         return canRead
     }
@@ -89,7 +89,8 @@ final class LibraryDropView: NSView {
     }
 
     private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
-        guard PasteboardReader.canRead(sender.draggingPasteboard) else {
+        // Nothing is saved while Settings covers the library, where you couldn't see it land.
+        guard !model.settings.isOpen, PasteboardReader.canRead(sender.draggingPasteboard) else {
             dropState.targetedRow = nil
             return []
         }
@@ -128,7 +129,7 @@ final class LibraryDropView: NSView {
     }
 
     func paste(from pasteboard: NSPasteboard) {
-        guard PasteboardReader.canRead(pasteboard) else {
+        guard !model.settings.isOpen, PasteboardReader.canRead(pasteboard) else {
             NSSound.beep()
             return
         }

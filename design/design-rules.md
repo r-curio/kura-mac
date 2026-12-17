@@ -8,7 +8,7 @@ Tokens live in the Paper files "Nen · Midnight" and "Nen · Design exploration"
 
 1. **No separator characters.** No `·`, `•`, `|`, `/` or `—` joining bits of text, as in "Inbox · 12 waiting" or "Quote · Safari". If two pieces of information belong together, use layout: put them on separate lines, in separate columns, or apart with spacing.
 2. **No eyebrows.** No small label above a heading or section that announces what follows ("INBOX", "CURATOR'S NOTE", "NEW"). The heading or the content says it. The one exception is "Spaces" in the library sidebar, which separates your Spaces from the built-in places.
-3. **No explanatory subtext.** No helper lines under titles, buttons, cards or settings that describe what the thing does. If a control needs explaining, rename it, change its icon or redesign it.
+3. **No explanatory subtext.** No helper lines under titles, buttons, cards or settings that describe what the thing does. If a control needs explaining, rename it, change its icon or redesign it. The one exception is Settings, where each row has a grey line saying what it does.
 4. **Show only metadata that changes what you do next.** A quote card doesn't need to say "Quote". A screenshot card doesn't need to say "Screenshot". Show the source or date only where it helps you find or act on the item, such as in the detail view.
 
 12. **No full stops on interface text.** Headlines, empty states, buttons, labels and titles end without a ".", as in "All sorted" or "Nothing here yet". Saved content (quotes, notes, recognised text) keeps its own punctuation. Question marks stay where the text really asks something.

@@ -29,11 +29,15 @@ struct NenShortcutTests {
     }
 
     @Test(arguments: NenShortcut.allCases)
-    func defaultUsesControlOptionCommand(shortcut: NenShortcut) {
+    func defaultUsesAQuietChord(shortcut: NenShortcut) {
         let modifiers = shortcut.defaultShortcut.modifiers
             .intersection([.control, .option, .command, .shift])
-        #expect(modifiers == [.control, .option, .command])
+        #expect(modifiers == (shortcut == .screenshot ? [.option, .command] : [.control, .option, .command]))
         #expect(shortcut.defaultShortcut.key != nil)
+    }
+
+    @Test func screenshotIsOptionCommandFour() {
+        #expect(NenShortcut.screenshot.defaultShortcut == .init(.four, modifiers: [.option, .command]))
     }
 
     @MainActor
@@ -43,7 +47,7 @@ struct NenShortcutTests {
     }
 
     @Test func titlesAreUniqueAndFollowTheDesignRules() {
-        let titles = NenShortcut.allCases.map(\.title)
+        let titles = NenShortcut.allCases.map(\.setting.title)
         #expect(Set(titles).count == titles.count)
         for title in titles {
             #expect(!title.hasSuffix("."))
@@ -89,5 +93,76 @@ struct AppActionsTests {
         actions.perform(.openSettings)
 
         #expect(calls == ["new"])
+    }
+}
+
+/// Macs that ran Nen before have the first default, ⌃⌥⌘S, stored as if it had been chosen.
+struct ScreenshotDefaultMoveTests {
+    private let defaults = UserDefaults(suiteName: "NenTests-\(UUID().uuidString)")!
+    private let key = NenShortcut.screenshot.storageKey
+    private let old = KeyboardShortcuts.Shortcut(.s, modifiers: [.control, .option, .command])
+    private let new = KeyboardShortcuts.Shortcut(.four, modifiers: [.option, .command])
+
+    private func store(_ shortcut: KeyboardShortcuts.Shortcut, for action: NenShortcut = .screenshot) throws {
+        defaults.set(String(decoding: try JSONEncoder().encode(shortcut), as: UTF8.self), forKey: action.storageKey)
+    }
+
+    private var stored: KeyboardShortcuts.Shortcut? {
+        defaults.string(forKey: key).flatMap { try? JSONDecoder().decode(KeyboardShortcuts.Shortcut.self, from: Data($0.utf8)) }
+    }
+
+    /// The move reads KeyboardShortcuts' own storage, so it has to agree with it on where and how.
+    @MainActor @Test func readsWhatKeyboardShortcutsWrites() throws {
+        let saved = UserDefaults.standard.object(forKey: key)
+        defer { UserDefaults.standard.set(saved, forKey: key) }
+        _ = NenShortcut.screenshot.name
+        UserDefaults.standard.set(String(decoding: try JSONEncoder().encode(old), as: UTF8.self), forKey: key)
+        #expect(KeyboardShortcuts.getShortcut(for: .screenshot) == old)
+    }
+
+    @Test func theOldDefaultMoves() throws {
+        try store(old)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(stored == new)
+    }
+
+    @Test func aNewMacIsLeftToTheNewDefault() {
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(defaults.object(forKey: key) == nil)
+    }
+
+    @Test func aChosenShortcutIsKept() throws {
+        let chosen = KeyboardShortcuts.Shortcut(.x, modifiers: [.control, .command])
+        try store(chosen)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(stored == chosen)
+    }
+
+    @Test func aClearedShortcutStaysCleared() {
+        defaults.set(false, forKey: key)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(defaults.object(forKey: key) as? Bool == false)
+    }
+
+    @Test func choosingTheOldDefaultAfterTheMoveIsKept() throws {
+        try store(old)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        try store(old)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(stored == old)
+    }
+
+    @Test func choosingTheOldDefaultOnANewMacIsKept() throws {
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        try store(old)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(stored == old)
+    }
+
+    @Test func staysPutWhenAnotherActionHasTheNewOne() throws {
+        try store(old)
+        try store(new, for: .savePage)
+        NenShortcut.moveScreenshotDefault(in: defaults)
+        #expect(stored == old)
     }
 }

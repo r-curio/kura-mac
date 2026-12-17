@@ -37,6 +37,25 @@ struct SaveNotifierTests {
     }
 }
 
+@MainActor
+struct SaveNotifierSettingTests {
+    private let defaults = UserDefaults(suiteName: "NenTests-\(UUID().uuidString)")!
+
+    @Test func confirmationsAreOnUntilTurnedOff() {
+        #expect(SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
+        defaults.set(false, forKey: SaveNotifier.settingKey)
+        #expect(!SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
+        defaults.set(true, forKey: SaveNotifier.settingKey)
+        #expect(SaveNotifier.shouldPost(.saved(.inbox), defaults: defaults))
+    }
+
+    /// A save that failed has to be said, whatever the switch.
+    @Test func problemsAreAlwaysShown() {
+        defaults.set(false, forKey: SaveNotifier.settingKey)
+        #expect(SaveNotifier.shouldPost(.problem("Couldn’t save that"), defaults: defaults))
+    }
+}
+
 struct SaveNotifierTestGuardTests {
     /// Tests run inside the real app; posting from them would spend Nen's one-time
     /// notification permission prompt.
