@@ -190,8 +190,10 @@ has no file, or is inside another Space. So if one Mac puts A inside B while ano
 inside A, both show at the top level after they sync. Reading doesn't correct the files;
 moving a Space, or deleting one that holds others, does.
 
-Opening a Space shows only its own items, not those of the Spaces inside it. Which Spaces are
-collapsed in the sidebar is a setting of each Mac and isn't in the library.
+A Space shows its own items and those of the Spaces inside it, each once. Its count, the Space
+filter and the MCP `find` tool follow the same rule (`SpaceTree.including`). This is worked out
+when reading: `spaceIDs` names only the Spaces an item was put in, never their parents. Which
+Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the library.
 
 ## Search index
 

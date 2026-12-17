@@ -142,6 +142,34 @@ struct NestedSpacesTests {
         #expect(try store.allSpaces().last?.id == first.id)
     }
 
+    // MARK: - What a Space shows
+
+    @Test func aSpaceShowsTheSavesOfTheSpacesInsideIt() async throws {
+        let parent = try store.createSpace(named: "Parent"), other = try store.createSpace(named: "Other")
+        let one = try store.createSpace(named: "1"), two = try store.createSpace(named: "2")
+        try store.moveSpace(id: one.id, into: parent.id, to: 0)
+        try store.moveSpace(id: two.id, into: parent.id, to: 1)
+        for (text, ids) in [
+            ("own", [parent.id]), ("one", [one.id]), ("both", [one.id, two.id]),
+            ("parent and one", [parent.id, one.id]), ("other", [other.id]),
+        ] {
+            try await store.create(Item(type: .note, text: text, spaceIDs: ids, inInbox: false))
+        }
+        let inParent: Set = ["own", "one", "both", "parent and one"]
+
+        let model = try model()
+        await model.reload()
+        #expect(Set(model.items(in: .space(parent.id)).compactMap(\.text)) == inParent)
+        #expect(Set(model.items(in: .space(one.id)).compactMap(\.text)) == ["one", "both", "parent and one"])
+        #expect(model.spaceCounts == [parent.id: 4, one.id: 3, two.id: 1, other.id: 1], "Each save counts once")
+        #expect(Set(try store.items(inSpace: parent.id).compactMap(\.text)) == inParent)
+
+        model.section = .all
+        model.query.spaceIDs = [parent.id]
+        #expect(Set(model.visibleItems.compactMap(\.text)) == inParent)
+        #expect(model.query.spaceIDs == [parent.id], "The filter still names the one chosen")
+    }
+
     // MARK: - Deleting
 
     @Test func deletingASpaceKeepsItsSavesAndMovesTheOnesInsideUp() async throws {

@@ -11,7 +11,11 @@ extension LibraryModel {
             return visible.items
         }
         var items = sortedItems(in: section, order)
-        if query.isActive { items = query.matches(in: items, ranked: matches, pixelSizes: snapshot.pixelSizes) }
+        if query.isActive {
+            var search = query
+            search.spaceIDs = SpaceTree.including(query.spaceIDs, in: snapshot.spaces)
+            items = search.matches(in: items, ranked: matches, pixelSizes: snapshot.pixelSizes)
+        }
         known.visible = (section, query, matches, order, items)
         return items
     }

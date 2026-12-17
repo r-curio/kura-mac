@@ -307,12 +307,14 @@ final class LibraryModel {
 
     var favoriteCount: Int { snapshot.items.reduce(0) { $0 + ($1.isFavorite ? 1 : 0) } }
 
-    /// How many saves each Space holds.
+    /// How many saves each Space shows. One that is in a Space and in another inside it counts once.
     var spaceCounts: [UUID: Int] {
         let items = snapshot.items
         if let counts = known.spaceCounts { return counts }
+        let parents = Dictionary(snapshot.spaces.map { ($0.id, $0.parentID) }) { first, _ in first }
         let counts = items.reduce(into: [UUID: Int]()) { counts, item in
-            for id in Set(item.spaceIDs) { counts[id, default: 0] += 1 }
+            let shownIn = Set(item.spaceIDs).union(item.spaceIDs.compactMap { parents[$0] ?? nil })
+            for id in shownIn { counts[id, default: 0] += 1 }
         }
         known.spaceCounts = counts
         return counts
@@ -320,13 +322,15 @@ final class LibraryModel {
 
     func items(in section: LibrarySection) -> [Item] {
         switch section {
-        case .inbox: snapshot.items.filter(\.inInbox)
-        case .all: snapshot.items
-        case .favorites: snapshot.items.filter(\.isFavorite)
-        case .tags: []
-        case .trash: snapshot.trashed
-        case .space(let id): snapshot.items.filter { $0.spaceIDs.contains(id) }
-        case .tag(let name): snapshot.items.filter { $0.tags.contains { Tags.matches($0, name) } }
+        case .inbox: return snapshot.items.filter(\.inInbox)
+        case .all: return snapshot.items
+        case .favorites: return snapshot.items.filter(\.isFavorite)
+        case .tags: return []
+        case .trash: return snapshot.trashed
+        case .space(let id):
+            let shown = SpaceTree.including([id], in: snapshot.spaces)
+            return snapshot.items.filter { !shown.isDisjoint(with: $0.spaceIDs) }
+        case .tag(let name): return snapshot.items.filter { $0.tags.contains { Tags.matches($0, name) } }
         }
     }
 
