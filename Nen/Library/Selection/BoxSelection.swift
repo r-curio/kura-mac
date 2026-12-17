@@ -108,7 +108,6 @@ struct BoxSelection: ViewModifier {
         let start = value.startLocation, end = value.location
         let box = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
         drag?.box = box
-        let selected = (drag?.kept ?? []).union(frames.cards(in: box))
-        if selected != model.selection { model.selection = selected }
+        model.select(boxed: frames.cards(in: box), keeping: drag?.kept ?? [])
     }
 }

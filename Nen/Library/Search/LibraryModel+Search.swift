@@ -4,7 +4,9 @@ import Foundation
 extension LibraryModel {
     /// What the grid or the result list shows, in order.
     var visibleItems: [Item] {
-        let snapshot = snapshot, section = section, query = query, matches = textMatches, order = view.order
+        let snapshot = snapshot, section = section, query = query, matches = textMatches
+        // Sorting is off for a colour, so it doesn't decide between equal matches either.
+        let order = query.colour == nil ? view.order : .newest
         if let visible = known.visible, visible.section == section, visible.query == query, visible.matches == matches, visible.order == order {
             return visible.items
         }

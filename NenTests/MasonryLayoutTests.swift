@@ -83,12 +83,13 @@ struct MasonryLayoutTests {
             columns = layout.columns(forHeights: heights)
         }
         // The first time sets the words up. After that a window being resized asks over and over.
-        layOut(width: 1136)
+        let first = ContinuousClock().measure { layOut(width: 1136) }
         let elapsed = ContinuousClock().measure {
             for step in 1...10 { layOut(width: 1136 + CGFloat(step) * 8) }
         } / 10
-        print("5,000 items in \(elapsed)")
+        print("5,000 items in \(first), then \(elapsed)")
         #expect(columns.reduce(0) { $0 + $1.count } == 5_000)
+        #expect(first < .seconds(1))
         #expect(elapsed < .milliseconds(100))
     }
 }

@@ -128,8 +128,14 @@ private struct LibraryContent: View {
                     }
                     .onChange(of: model.revealed) {
                         guard let id = model.revealed else { return }
-                        if model.showsList { scroll.scrollTo(id) } else { scroll.scrollTo(MasonryGrid.target) }
+                        go(to: id, in: scroll)
                         model.revealed = nil
+                    }
+                    .onAppear {
+                        guard let id = model.revealedNext else { return }
+                        model.revealedNext = nil
+                        // A turn later, when the new order or layout has been laid out.
+                        DispatchQueue.main.async { go(to: id, in: scroll, anchor: .center) }
                     }
                     .onChange(of: layout) {
                         if let held = model.heldCard { scroll.scrollTo(MasonryGrid.target, anchor: held.anchor) }
@@ -140,6 +146,10 @@ private struct LibraryContent: View {
                 .id(ScrollPlace(section: model.section, query: model.query, order: model.view.order, layout: model.view.layout))
             }
         }
+    }
+
+    private func go(to id: UUID, in scroll: ScrollViewProxy, anchor: UnitPoint? = nil) {
+        if model.showsList { scroll.scrollTo(id, anchor: anchor) } else { scroll.scrollTo(MasonryGrid.target, anchor: anchor) }
     }
 
     private var showsEmptyTrash: Bool { model.section == .trash && !model.query.isActive }

@@ -80,6 +80,20 @@ extension LibraryModel {
         revealed = id
     }
 
+    /// Scrolls to what is selected after a new order or layout, so the keys never act on a save out of sight.
+    func revealSelection() {
+        guard !selection.isEmpty else { return }
+        if cursor.map(selection.contains) != true { cursor = visibleItems.first { selection.contains($0.id) }?.id }
+        revealedNext = cursor
+    }
+
+    /// Selects the cards a box touches and what was selected before it. Saves that have gone since stay out.
+    func select(boxed: Set<UUID>, keeping kept: Set<UUID>) {
+        var selected = kept.union(boxed)
+        if !selected.isEmpty { selected.formIntersection(visibleItems.map(\.id)) }
+        if selected != selection { selection = selected }
+    }
+
     private func neighbour(of id: UUID, _ direction: Direction, in items: [Item]) -> UUID? {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
         if showsList {

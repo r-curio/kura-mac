@@ -32,10 +32,7 @@ struct SearchField: View {
                 .onKeyPress(.upArrow) { moveCursor(by: -1) }
                 .onKeyPress(.delete) { removeLastFilter() }
             if model.query.isActive {
-                let count = model.visibleItems.count
-                hint(count.formatted())
-                    .monospacedDigit()
-                    .accessibilityLabel(count == 1 ? Text("1 save") : Text("\(count) saves"))
+                FoundCount(model: model)
                 Button { model.clearSearch() } label: {
                     NenIcon(.closeLine, size: NenIconSize.small)
                         .foregroundStyle(NenColor.textMuted)
@@ -123,5 +120,20 @@ struct SearchField: View {
         guard model.query.text.isEmpty, let last = LibraryQuery.Filter.allCases.last(where: model.query.has) else { return .ignored }
         model.query.clear(last)
         return .handled
+    }
+}
+
+/// The number of saves found.
+struct FoundCount: View {
+    let model: LibraryModel
+
+    var body: some View {
+        let count = model.visibleItems.count
+        Text(count.formatted())
+            .nenText(.key)
+            .monospacedDigit()
+            .foregroundStyle(NenColor.textMuted)
+            .fixedSize()
+            .accessibilityLabel(count == 1 ? Text("1 save") : Text("\(count) saves"))
     }
 }

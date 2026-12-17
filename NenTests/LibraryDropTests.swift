@@ -55,6 +55,26 @@ struct LibraryDropTests {
         view.convert(CGPoint(x: topLeft.x, y: view.bounds.height - topLeft.y), to: nil)
     }
 
+    @Test func backAndForwardWorkWhileTyping() async throws {
+        let model = LibraryModel(store: store)
+        let (window, view, _, _) = try await makeWindow(model: model)
+        defer { window.close() }
+        func press(_ key: String) throws -> Bool {
+            view.performKeyEquivalent(with: try #require(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: 0
+            )))
+        }
+        model.section = .all
+        #expect(try press("["))
+        #expect(model.section == .inbox)
+        #expect(try press("]"))
+        #expect(model.section == .all)
+        model.settings.open()
+        #expect(try !press("["))
+        #expect(model.section == .all)
+    }
+
     @Test func dropOnASpaceRowSavesIntoThatSpace() async throws {
         let (window, view, dropState, space) = try await makeWindow()
         defer { window.close() }

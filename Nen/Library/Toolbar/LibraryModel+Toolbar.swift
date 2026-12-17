@@ -24,6 +24,8 @@ extension LibraryModel {
 
     private func show(_ place: LibrarySection?) {
         guard let place else { return }
+        // Inside a folded Space it would have no row in the sidebar.
+        if case .space(let id) = place, let parent = spaces.first(where: { $0.id == id })?.parentID { setCollapsed(parent, false) }
         section = place
         sectionBeforeSearch = nil
     }
@@ -76,10 +78,13 @@ extension LibraryModel {
 
     /// Remembers the card in the middle of the window, which stays there while the size changes.
     func holdPlace() {
+        isResizing = true
         heldCard = cardFrames.cardToHold()
     }
 
     func releasePlace() {
+        isResizing = false
+        saveView()
         // After the grid has been laid out for the last change.
         DispatchQueue.main.async { self.heldCard = nil }
     }

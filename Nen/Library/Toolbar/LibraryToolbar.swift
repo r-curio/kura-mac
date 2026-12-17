@@ -9,6 +9,8 @@ struct LibraryToolbar: View {
 
     /// Search has been opened where there is only room for its icon.
     @State private var isSearching = false
+    /// There is only room for the search icon, which can't show the number found.
+    @State private var foldsSearch = false
 
     var body: some View {
         let leading = max(leadingInset, LibraryMetrics.contentPadding)
@@ -21,9 +23,15 @@ struct LibraryToolbar: View {
                     .padding(.trailing, LibraryMetrics.contentPadding)
                     .frame(width: proxy.size.width, height: proxy.size.height)
             }
+            .onGeometryChange(for: Bool.self) { proxy in
+                ToolbarFit(width: proxy.size.width - leading - LibraryMetrics.contentPadding).searchWidth == nil
+            } action: { foldsSearch = $0 }
             .frame(height: LibraryMetrics.toolbarHeight)
             if LibraryQuery.Filter.allCases.contains(where: model.query.has) {
-                ActiveFilters(model: model)
+                HStack(alignment: .top, spacing: NenSpacing.s3) {
+                    ActiveFilters(model: model).frame(maxWidth: .infinity, alignment: .leading)
+                    if foldsSearch, !opensSearch { FoundCount(model: model).frame(height: NenControlSize.small.height) }
+                }
                     .padding(.horizontal, LibraryMetrics.contentPadding)
                     .padding(.bottom, NenSpacing.s3)
             }

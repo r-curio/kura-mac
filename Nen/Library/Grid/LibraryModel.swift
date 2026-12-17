@@ -128,7 +128,15 @@ final class LibraryModel {
     /// The places opened, for the back and forward buttons.
     var history = PlaceHistory()
     /// Card size, order and layout.
-    var view: LibraryViewOptions { didSet { if view != oldValue, let defaults { view.save(to: defaults) } } }
+    var view: LibraryViewOptions {
+        didSet {
+            let isRearranged = (view.order, view.layout) != (oldValue.order, oldValue.layout)
+            if isRearranged { revealSelection() }
+            // A drag on the slider is saved when it ends.
+            if isRearranged || !isResizing { saveView() }
+        }
+    }
+    @ObservationIgnored var isResizing = false
     @ObservationIgnored private let defaults: UserDefaults?
 
     /// The words, colour and filters in the search field.
@@ -147,6 +155,8 @@ final class LibraryModel {
     var cursor: UUID?
     /// The item the keyboard last moved to, for scrolling to it. A click leaves the scroll position alone.
     var revealed: UUID?
+    /// The item to scroll to once a new order or layout is on screen.
+    @ObservationIgnored var revealedNext: UUID?
     var selection: Set<UUID> = []
     /// The tag the keyboard is on in the list of tags.
     var highlightedTag: String?
@@ -157,7 +167,7 @@ final class LibraryModel {
     /// Where the cards on screen are.
     @ObservationIgnored let cardFrames = CardFrames()
     /// The card that stays put while the card size changes.
-    @ObservationIgnored var heldCard: CardFrames.Held?
+    var heldCard: CardFrames.Held?
     /// How far the grid has been scrolled in all to keep that card in place.
     var heldScroll: CGFloat = 0
 
@@ -247,6 +257,10 @@ final class LibraryModel {
                 Self.logger.error("Could not read the library: \(error)")
             }
         } while needsAnotherLoad
+    }
+
+    func saveView() {
+        if let defaults { view.save(to: defaults) }
     }
 
     // MARK: - Edits

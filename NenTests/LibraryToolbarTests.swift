@@ -211,8 +211,74 @@ final class LibraryToolbarModelTests {
         model.view.order = .oldest
         #expect(model.visibleItems == newest.reversed())
         #expect(!model.isRanked)
-        model.query.colour = "#FFFFFF"
-        #expect(model.isRanked)
+
+        for query in [LibraryQuery(colour: "#E5E7E1"), LibraryQuery(text: "fixture")] {
+            model.query = query
+            await model.textSearch?.value
+            #expect(model.isRanked)
+            let oldest = model.visibleItems
+            #expect(oldest.count > 1)
+            model.view.order = .name
+            #expect(model.visibleItems == oldest)
+            model.view.order = .oldest
+        }
+    }
+
+    @Test func aNewOrderOrLayoutGoesToTheSelectedSave() async throws {
+        let model = try await makeModel(items: 20)
+        model.view.order = .oldest
+        #expect(model.revealedNext == nil)
+        let items = model.visibleItems
+        model.select(items[3].id)
+        model.view.order = .newest
+        #expect(model.revealedNext == items[3].id)
+        model.revealedNext = nil
+        model.view.cardSize = 300
+        #expect(model.revealedNext == nil)
+
+        // A box leaves the keyboard elsewhere.
+        model.select(boxed: [items[1].id, items[2].id], keeping: [])
+        model.view.layout = .list
+        #expect(model.revealedNext == items[2].id && model.cursor == items[2].id, "The first of them, newest first")
+    }
+
+    @Test func aSaveThatHasGoneIsNotSelectedAgainByABox() async throws {
+        let model = try await makeModel(items: 20)
+        model.section = .all
+        let ids = model.visibleItems.map(\.id)
+        model.trash([ids[0], ids[1]])
+        model.select(boxed: [ids[1], ids[2]], keeping: [ids[0], ids[3]])
+        #expect(model.selection == [ids[2], ids[3]])
+        await model.finishEdits()
+    }
+
+    @Test func backOpensTheSpaceAroundANestedOne() async throws {
+        let model = try await makeModel(items: 8)
+        let nested = try #require(model.spaces.first { $0.parentID != nil }), parent = try #require(nested.parentID)
+        model.section = .space(nested.id)
+        model.section = .all
+        model.setCollapsed(parent, true)
+        model.goBack()
+        #expect(model.section == .space(nested.id))
+        #expect(model.listedSpaces.contains { $0.id == nested.id })
+    }
+
+    @Test func aDragOnTheSliderIsSavedWhenItEnds() throws {
+        let name = "NenTests.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        var saved: LibraryViewOptions { LibraryViewOptions(defaults) }
+        let model = LibraryModel(defaults: defaults) { _ in .empty }
+        model.holdPlace()
+        model.setCardSize(300)
+        #expect(saved.cardSize == LibraryMetrics.defaultCardSize)
+        model.releasePlace()
+        #expect(saved.cardSize == 300)
+        // VoiceOver moves the slider without a drag.
+        model.setCardSize(320)
+        #expect(saved.cardSize == 320)
+        model.view.order = .name
+        #expect(saved.order == .name)
     }
 
     @Test func stepsChangeTheColumnsByOne() async throws {
