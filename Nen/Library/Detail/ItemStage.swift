@@ -109,7 +109,10 @@ private struct StageVideo: NSViewRepresentable {
         return view
     }
 
-    func updateNSView(_ view: AVPlayerView, context: Context) {}
+    func updateNSView(_ view: AVPlayerView, context: Context) {
+        // Covered by Settings, where its controls can't be reached.
+        if !context.environment.isEnabled { view.player?.pause() }
+    }
 
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
         view.player?.pause()

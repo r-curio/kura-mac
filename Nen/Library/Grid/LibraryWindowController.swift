@@ -52,6 +52,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         if settings {
             // Keeps a name or title that is being typed.
             window?.makeFirstResponder(nil)
+            // Popovers are windows of their own, and would stay in front of Settings.
+            window?.childWindows?.forEach { $0.close() }
             model?.settings.open()
         } else {
             model?.settings.close()

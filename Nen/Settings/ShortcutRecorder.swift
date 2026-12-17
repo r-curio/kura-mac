@@ -107,6 +107,19 @@ final class ShortcutRecorder {
         NenShortcut.allCases.first { $0 != current && KeyboardShortcuts.getShortcut(for: $0.name) == shortcut }
     }
 
+    /// The item in Nen's menus, such as Paste, with these keys.
+    static func menuItem(using shortcut: KeyboardShortcuts.Shortcut, in menu: NSMenu?) -> NSMenuItem? {
+        let key = shortcut.keys.last?.lowercased()
+        for item in menu?.items ?? [] {
+            if let found = menuItem(using: shortcut, in: item.submenu) { return found }
+            var modifiers = item.keyEquivalentModifierMask
+            // A capital letter is how menus write Shift.
+            if item.keyEquivalent != item.keyEquivalent.lowercased() { modifiers.insert(.shift) }
+            if !item.keyEquivalent.isEmpty, item.keyEquivalent.lowercased() == key, modifiers == shortcut.modifiers { return item }
+        }
+        return nil
+    }
+
     /// True when the key press was used up.
     private func take(_ event: NSEvent) -> Bool {
         guard let recording else { return false }
@@ -129,6 +142,11 @@ final class ShortcutRecorder {
     private func save(_ shortcut: KeyboardShortcuts.Shortcut, for action: NenShortcut, in window: NSWindow?) async {
         if let owner = Self.owner(of: shortcut, except: action) {
             _ = await Self.ask(String(localized: "“\(owner.setting.title)” already uses \(shortcut.description)"), buttons: [String(localized: "OK")], in: window)
+            return
+        }
+        // As a global shortcut it would take Paste or Quit away from every app.
+        if let item = Self.menuItem(using: shortcut, in: NSApp.mainMenu) {
+            _ = await Self.ask(String(localized: "“\(item.title)” already uses \(shortcut.description)"), buttons: [String(localized: "OK")], in: window)
             return
         }
         if shortcut.isTakenBySystem {

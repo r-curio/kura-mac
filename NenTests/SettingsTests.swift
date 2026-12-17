@@ -141,6 +141,22 @@ struct ShortcutRecorderTests {
         #expect(try press("\u{F708}", 96, .function) == .record(.init(.f5)))
     }
 
+    /// Recording ⌘V as a global shortcut would take Paste away from every app.
+    @Test func findsMenuItemsWithTheSameKeys() {
+        let edit = NSMenu()
+        edit.addItem(withTitle: "Paste", action: nil, keyEquivalent: "v")
+        edit.addItem(withTitle: "Redo", action: nil, keyEquivalent: "Z")
+        let main = NSMenu()
+        main.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
+        #expect(ShortcutRecorder.menuItem(using: .init(.v, modifiers: .command), in: main)?.title == "Paste")
+        #expect(ShortcutRecorder.menuItem(using: .init(.z, modifiers: [.command, .shift]), in: main)?.title == "Redo")
+        #expect(ShortcutRecorder.menuItem(using: .init(.z, modifiers: .command), in: main) == nil)
+        #expect(ShortcutRecorder.menuItem(using: .init(.v, modifiers: [.command, .option]), in: main) == nil)
+        for key in [KeyboardShortcuts.Key.v, .c, .q] {
+            #expect(ShortcutRecorder.menuItem(using: .init(key, modifiers: .command), in: NSApp.mainMenu) != nil)
+        }
+    }
+
     @Test func capsAreOneKeyEach() {
         #expect(KeyboardShortcuts.Shortcut(.four, modifiers: [.option, .command]).keys == ["⌥", "⌘", "4"])
         #expect(KeyboardShortcuts.Shortcut(.k, modifiers: [.control, .option, .command]).keys == ["⌃", "⌥", "⌘", "K"])

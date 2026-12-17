@@ -52,5 +52,9 @@ struct ShortcutControl: View {
         .fixedSize()
     }
 
-    private func start() { recorder.start(shortcut, in: NSApp.keyWindow) }
+    private func start() {
+        // Recording ends when its window loses the keyboard, so it can't start without one.
+        guard let window = NSApp.keyWindow else { return }
+        recorder.start(shortcut, in: window)
+    }
 }

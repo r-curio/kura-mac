@@ -41,6 +41,8 @@ final class LibraryKeyMonitor {
                     let window, event.window === window, window.attachedSheet == nil,
                     !(window.firstResponder is NSText), let key = LibraryKey(event)
                 else { return false }
+                // Holding Esc steps back once, not all the way out.
+                if key == .escape, event.isARepeat { return true }
                 return handle(key, event.modifierFlags)
             }
             return handled ? nil : event

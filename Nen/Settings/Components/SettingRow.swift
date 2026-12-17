@@ -35,22 +35,22 @@ struct SettingRow<Control: View>: View {
 
     @ViewBuilder private var content: some View {
         if setting.isAvailable {
-            // In a small window the button goes under the text, which needs the width.
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: NenSpacing.s4) {
-                    words.fixedSize()
-                    Spacer(minLength: .zero)
-                    fixButton
-                    control
-                }
-                HStack(spacing: NenSpacing.s4) {
+            HStack(spacing: NenSpacing.s4) {
+                // In a small window the button goes under the text, which needs the width. The
+                // control stays out of this, or it would lose its state when the layout changes.
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: NenSpacing.s4) {
+                        words.fixedSize()
+                        Spacer(minLength: .zero)
+                        fixButton
+                    }
                     VStack(alignment: .leading, spacing: NenSpacing.s2) {
                         words
                         fixButton
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    control
                 }
+                control
             }
         } else {
             HStack(spacing: NenSpacing.s4) {

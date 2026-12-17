@@ -92,13 +92,23 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         return UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil)
     }
 
-    /// True when notifications for Nen are turned off in System Settings.
+    private static func canShow(_ settings: UNNotificationSettings) -> Bool {
+        settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
+    }
+
+    /// True when System Settings keeps Nen's notifications from showing anywhere.
     func isBlocked() async -> Bool {
         #if DEBUG
         // `-NenNotificationsBlocked YES` shows the state without changing the Mac's settings.
         if UserDefaults.standard.bool(forKey: "NenNotificationsBlocked") { return true }
         #endif
-        return await center.notificationSettings().authorizationStatus == .denied
+        let settings = await center.notificationSettings()
+        switch settings.authorizationStatus {
+        case .denied: return true
+        // Nen hasn't asked yet, which it does at the first save.
+        case .notDetermined: return false
+        default: return !Self.canShow(settings)
+        }
     }
 
     static func openSystemSettings() {
@@ -111,7 +121,7 @@ final class SaveNotifier: NSObject, UNUserNotificationCenterDelegate {
         let settings = await center.notificationSettings()
         switch settings.authorizationStatus {
         case .authorized, .provisional:
-            return settings.alertSetting == .enabled || settings.notificationCenterSetting == .enabled
+            return Self.canShow(settings)
         case .notDetermined:
             do {
                 return try await center.requestAuthorization(options: [.alert])
