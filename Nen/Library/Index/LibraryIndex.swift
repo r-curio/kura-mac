@@ -39,15 +39,16 @@ final class LibraryIndex: Sendable {
     // MARK: - Reading
 
     /// The items matching every word of `text`, best first. The last word may be unfinished.
-    func search(_ text: String) throws -> [UUID] {
+    /// Finds either what is in the Trash or what isn't, never both.
+    func search(_ text: String, inTrash: Bool = false) throws -> [UUID] {
         guard let query = SearchQuery.match(for: text) else { return [] }
         return try read { db in
             // Weights follow the column order: title, tags, text, source, ocr, labels.
             try String.fetchAll(db, sql: """
                 SELECT item.id FROM itemText JOIN item ON item.rowid = itemText.rowid
-                WHERE itemText MATCH ?
+                WHERE itemText MATCH ? AND item.trashed = ?
                 ORDER BY bm25(itemText, 10, 8, 4, 3, 1, 1), item.createdAt DESC, item.id
-                """, arguments: [query])
+                """, arguments: [query, inTrash])
                 .compactMap(UUID.init(uuidString:))
         }
     }

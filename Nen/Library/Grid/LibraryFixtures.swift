@@ -15,6 +15,9 @@ enum LibraryFixtures {
         0x1F2023, 0xA4502C, 0xE5E7E1, 0x8E8576, 0x2B3142, 0xC7B79A, 0x5F6B5E, 0xE8DFD0, 0x3B3A36, 0xD9D5CE,
     ]
     private static let shapes: [(Int, Int)] = [(4, 3), (3, 4), (1, 1), (16, 9), (9, 16), (2, 3), (3, 2)]
+    private static let tags = [
+        "typography", "poster", "colour", "grid", "onboarding", "empty state", "layout", "serif", "motion",
+    ]
     private static let words = [
         "Constraints are a gift.",
         "Good software is opinionated. It makes the common thing easy and the rare thing possible.",
@@ -36,8 +39,10 @@ enum LibraryFixtures {
             var item = Item(
                 type: type,
                 title: "Fixture \(index + 1)",
+                tags: index % 2 == 0 ? Array(Set([tags[index / 2 % tags.count], tags[index / 6 % tags.count]])).sorted() : [],
                 spaceIDs: index % 3 == 0 ? [spaces[index % spaces.count].id] : [],
                 inInbox: index % 4 == 0,
+                isFavorite: index % 9 == 1,
                 palette: [String(format: "#%06X", colour)],
                 createdAt: start.addingTimeInterval(TimeInterval(index * 60))
             )

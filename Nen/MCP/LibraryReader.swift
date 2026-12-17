@@ -9,16 +9,17 @@ final class LibraryReader {
     /// Sidecars already read, so each question only reads the ones that changed since the last.
     private var known: [UUID: (stamp: FileStamp, item: Item)] = [:]
 
-    init(rootURL: URL) {
+    /// `databaseURL` is for tests; leave it out to share the app's index.
+    init(rootURL: URL, databaseURL: URL? = nil) {
         store = LibraryStore(rootURL: rootURL)
-        index = try? LibraryIndex(store: store, databaseURL: LibraryIndex.defaultDatabaseURL(for: rootURL))
+        index = try? LibraryIndex(store: store, databaseURL: databaseURL ?? LibraryIndex.defaultDatabaseURL(for: rootURL))
     }
 
     enum ReadError: Error {
         case noIndex
     }
 
-    /// Every readable item, newest first. Empty when there is no library yet.
+    /// Every readable item that isn't in the Trash, newest first. Empty when there is no library yet.
     func items() throws -> [Item] {
         var current: [UUID: (stamp: FileStamp, item: Item)] = [:]
         for id in try store.subfolderIDs(of: store.itemsURL) {
@@ -30,8 +31,7 @@ final class LibraryReader {
             }
         }
         known = current
-        return current.values.map(\.item)
-            .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+        return current.values.map(\.item).filter { !$0.isTrashed }.sorted(by: Item.newestFirst)
     }
 
     func spaces() throws -> [Space] {

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// What can be done with the selected items. In the Inbox it is there for a single item too,
-/// with the key for each way to sort it.
+/// What can be done with the selected items. In the Inbox and the Trash it is there for a single
+/// item too, with the key for each thing to do.
 struct SelectionBar: View {
     let model: LibraryModel
 
@@ -10,7 +10,11 @@ struct SelectionBar: View {
     var body: some View {
         VStack(spacing: NenSpacing.s2) {
             if isTagging { SelectionTags(model: model) }
-            bar
+            // In a small window the buttons are down to their icons.
+            ViewThatFits(in: .horizontal) {
+                bar
+                bar.environment(\.showsBarTitles, false)
+            }
         }
         .onChange(of: model.selection) { isTagging = false }
     }
@@ -25,25 +29,11 @@ struct SelectionBar: View {
                     .monospacedDigit()
                     .padding(.horizontal, NenSpacing.s4)
             }
-            if isSorting, let suggestion {
-                BarButton(suggestion, icon: .checkLine, key: "A") { model.sort(ids, .accept) }
-            }
-            Menu {
-                SpaceChoices(model: model, ids: ids)
-            } label: {
-                BarLabel(title: String(localized: "Move"), icon: .folderLine)
-            }
-            .menuStyle(.button)
-            .menuIndicator(.hidden)
-            .buttonStyle(BarButtonStyle())
-            .fixedSize()
-            .disabled(model.spaces.isEmpty)
-            BarButton(String(localized: "Tag"), icon: .hashtagLine) { isTagging.toggle() }
-            if isSorting {
-                BarButton(String(localized: "Keep"), icon: .gridLine, key: "K") { model.sort(ids, .keep) }
-                BarButton(String(localized: "Move to Trash"), icon: .delete2Line, key: "⌫") { model.deleteSelection() }
+            if model.section == .trash {
+                BarButton(String(localized: "Put back"), icon: .back2Line) { model.putBack(ids) }
+                BarButton(String(localized: "Delete"), icon: .delete2Line, key: "⌫") { model.confirmDelete(ids) }
             } else {
-                BarButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.deleteSelection() }
+                organising(ids, isSorting: isSorting)
             }
             Button { model.clearSelection() } label: {
                 NenIcon(.closeLine, size: NenIconSize.small)
@@ -57,6 +47,35 @@ struct SelectionBar: View {
         .padding(NenSpacing.s2)
         .background(cardShape.fill(NenColor.brand))
         .fixedSize()
+    }
+
+    @ViewBuilder private func organising(_ ids: Set<UUID>, isSorting: Bool) -> some View {
+        if isSorting, let suggestion {
+            BarButton(suggestion, icon: .checkLine, key: "A") { model.sort(ids, .accept) }
+        }
+        Menu {
+            SpaceChoices(model: model, ids: ids)
+        } label: {
+            BarLabel(title: String(localized: "Move"), icon: .folderLine)
+        }
+        .menuStyle(.button)
+        .menuIndicator(.hidden)
+        .buttonStyle(BarButtonStyle())
+        .fixedSize()
+        .accessibilityLabel("Move")
+        .help("Move")
+        .disabled(model.spaces.isEmpty)
+        BarButton(String(localized: "Tag"), icon: .hashtagLine) { isTagging.toggle() }
+        BarButton(
+            String(localized: "Favorite"), icon: model.areFavorites(ids) ? .starFill : .starLine, key: "F",
+            hint: model.areFavorites(ids) ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites")
+        ) { model.toggleFavorites(ids) }
+        if isSorting {
+            BarButton(String(localized: "Keep"), icon: .gridLine, key: "K") { model.sort(ids, .keep) }
+            BarButton(String(localized: "Move to Trash"), icon: .delete2Line, key: "⌫") { model.deleteSelection() }
+        } else {
+            BarButton(String(localized: "Move to Trash"), icon: .delete2Line) { model.deleteSelection() }
+        }
     }
 
     /// The suggested Space's name, or a general name when the items' suggestions differ.
@@ -87,16 +106,22 @@ private struct SelectionTags: View {
     }
 }
 
+private extension EnvironmentValues {
+    @Entry var showsBarTitles = true
+}
+
 private struct BarLabel: View {
     let title: String
     let icon: NenIconName
     var key: String?
 
+    @Environment(\.showsBarTitles) private var showsTitle
+
     var body: some View {
         HStack(spacing: NenSpacing.s2) {
             NenIcon(icon).accessibilityHidden(true)
-            Text(title)
-            if let key {
+            if showsTitle { Text(title) }
+            if showsTitle, let key {
                 Text(key)
                     .opacity(NenOpacity.muted)
                     .accessibilityHidden(true)
@@ -109,18 +134,22 @@ private struct BarButton: View {
     let title: String
     let icon: NenIconName
     let key: String?
+    let hint: String
     let action: () -> Void
 
-    init(_ title: String, icon: NenIconName, key: String? = nil, action: @escaping () -> Void) {
+    init(_ title: String, icon: NenIconName, key: String? = nil, hint: String? = nil, action: @escaping () -> Void) {
         self.title = title
         self.icon = icon
         self.key = key
+        self.hint = hint ?? title
         self.action = action
     }
 
     var body: some View {
         Button(action: action) { BarLabel(title: title, icon: icon, key: key) }
             .buttonStyle(BarButtonStyle())
+            .accessibilityLabel(hint)
+            .help(hint)
     }
 }
 

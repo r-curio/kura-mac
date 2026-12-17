@@ -118,10 +118,16 @@ struct LibraryStore: Sendable {
         return item
     }
 
-    /// Every finished item, newest first. An item whose sidecar can't be read is
-    /// skipped and logged, so one bad file never hides the whole library.
+    /// Every finished item that isn't in the Trash, newest first.
     func allItems() throws -> [Item] {
-        try subfolderIDs(of: itemsURL)
+        try readItems().kept
+    }
+
+    /// Every finished item, newest first, and apart from them what is in the Trash, last deleted
+    /// first. An item whose sidecar can't be read is skipped and logged, so one bad file never
+    /// hides the whole library.
+    func readItems() throws -> (kept: [Item], trashed: [Item]) {
+        let items = try subfolderIDs(of: itemsURL)
             .compactMap { id -> Item? in
                 guard FileManager.default.fileExists(atPath: sidecarURL(for: id).path) else { return nil }
                 do {
@@ -131,7 +137,10 @@ struct LibraryStore: Sendable {
                     return nil
                 }
             }
-            .sorted { ($0.createdAt, $0.id.uuidString) > ($1.createdAt, $1.id.uuidString) }
+        return (
+            items.filter { !$0.isTrashed }.sorted(by: Item.newestFirst),
+            items.filter(\.isTrashed).sorted(by: Item.lastDeletedFirst)
+        )
     }
 
     func items(inSpace spaceID: UUID) throws -> [Item] {
@@ -163,6 +172,15 @@ struct LibraryStore: Sendable {
         }
     }
 
+    /// Marks the item as deleted. Its files stay where they are, so it can be put back as it was.
+    func trash(itemID: UUID, now: Date = .now) throws {
+        try edit(itemID: itemID, now: now) { $0.deletedAt = $0.deletedAt ?? now.wholeSeconds }
+    }
+
+    func putBack(itemID: UUID, now: Date = .now) throws {
+        try edit(itemID: itemID, now: now) { $0.deletedAt = nil }
+    }
+
     /// Removes the item's folder: original, thumbnail and sidecar.
     func delete(itemID: UUID) throws {
         try Self.editLock.withLock {
@@ -174,14 +192,17 @@ struct LibraryStore: Sendable {
         }
     }
 
-    /// Moves the item's folder to the Trash, where Finder can put it back.
-    func trash(itemID: UUID) throws {
+    /// Takes an item in the Trash out of the library. Its folder goes to the macOS Trash, so there
+    /// is still a way back. Returns where it went, or `nil` when there was nothing to do: the item
+    /// is already gone, or was put back since the window last read it.
+    @discardableResult
+    func deleteForGood(itemID: UUID) throws -> URL? {
         try Self.editLock.withLock {
-            let folder = folderURL(for: itemID)
-            guard FileManager.default.fileExists(atPath: folder.path) else {
-                throw LibraryError.itemNotFound(itemID)
-            }
-            try FileManager.default.trashItem(at: folder, resultingItemURL: nil)
+            guard FileManager.default.fileExists(atPath: sidecarURL(for: itemID).path) else { return nil }
+            guard try item(id: itemID).isTrashed else { return nil }
+            var moved: NSURL?
+            try FileManager.default.trashItem(at: folderURL(for: itemID), resultingItemURL: &moved)
+            return moved as URL?
         }
     }
 
@@ -318,6 +339,7 @@ struct LibraryStore: Sendable {
         var item = item
         item.createdAt = item.createdAt.wholeSeconds
         item.modifiedAt = item.modifiedAt.wholeSeconds
+        item.deletedAt = item.deletedAt?.wholeSeconds
         item.ai.processedAt = item.ai.processedAt?.wholeSeconds
         try FileManager.default.createDirectory(at: folderURL(for: item.id), withIntermediateDirectories: true)
         let data = try Self.encoder.encode(ItemSidecar(schemaVersion: itemMigrator.currentVersion, value: item))

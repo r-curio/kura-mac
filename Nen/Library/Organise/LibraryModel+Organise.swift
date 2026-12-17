@@ -6,12 +6,15 @@ extension LibraryModel {
     /// and on what is on disk at the time of writing, so it should say what to change
     /// ("add this tag") and not what the result should be.
     func edit(_ ids: Set<UUID>, _ change: @escaping @Sendable (inout Item) -> Void) {
-        // A title field closing after its item went to the Trash has nothing left to change.
-        let ids = ids.intersection(snapshot.items.map(\.id))
+        // What is in the Trash counts too: a title field can close just after its item went there.
+        let ids = ids.intersection((snapshot.items + snapshot.trashed).map(\.id))
         guard !ids.isEmpty else { return }
         perform { snapshot in
             for index in snapshot.items.indices where ids.contains(snapshot.items[index].id) {
                 change(&snapshot.items[index])
+            }
+            for index in snapshot.trashed.indices where ids.contains(snapshot.trashed[index].id) {
+                change(&snapshot.trashed[index])
             }
         } write: { store in
             try Self.forEach(ids) { try store.edit(itemID: $0, change) }
@@ -26,6 +29,18 @@ extension LibraryModel {
             do { try body(id) } catch { failure = failure ?? error }
         }
         if let failure { throw failure }
+    }
+
+    // MARK: - Favorites
+
+    func areFavorites(_ ids: Set<UUID>) -> Bool {
+        snapshot.items.allSatisfy { !ids.contains($0.id) || $0.isFavorite }
+    }
+
+    /// Adds them all, unless every one is a favorite already.
+    func toggleFavorites(_ ids: Set<UUID>) {
+        let isFavorite = !areFavorites(ids)
+        edit(ids) { $0.isFavorite = isFavorite }
     }
 
     // MARK: - Tags

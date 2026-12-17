@@ -52,7 +52,8 @@ struct SchemaMigrator: Sendable {
         self.steps = steps
     }
 
-    static let items = SchemaMigrator(currentVersion: 1)
+    /// Version 2 added `isFavorite` and the optional `deletedAt`.
+    static let items = SchemaMigrator(currentVersion: 2, steps: [1: { $0["isFavorite"] = false }])
     /// Version 2 added `position`, and version 3 added `parentID`, `icon` and `colour`. All are
     /// optional, so older files need no rewriting.
     static let spaces = SchemaMigrator(currentVersion: 3, steps: [1: { _ in }, 2: { _ in }])

@@ -42,7 +42,7 @@ extension LibraryModel {
     /// Shows everything in the library with a colour like this one.
     func searchColour(_ hex: String) {
         closeItem()
-        if section == .inbox { returnsToInbox = true }
+        if section == .inbox { sectionBeforeSearch = .inbox }
         section = .all
         query = LibraryQuery(colour: hex)
     }
@@ -50,14 +50,15 @@ extension LibraryModel {
     /// Called whenever the query changes.
     func queryChanged(from old: LibraryQuery) {
         if query.isActive, !old.isActive {
-            // The window opens on the Inbox, but a search is for the whole library.
-            if section == .inbox {
+            // The window opens on the Inbox, but a search is for the whole library. The list of
+            // tags has no saves of its own to search.
+            if section == .inbox || section == .tags {
+                sectionBeforeSearch = section
                 section = .all
-                returnsToInbox = true
             }
         } else if !query.isActive, old.isActive {
-            if returnsToInbox, section == .all { section = .inbox }
-            returnsToInbox = false
+            if let sectionBeforeSearch, section == .all { section = sectionBeforeSearch }
+            sectionBeforeSearch = nil
         }
         if query.text != old.text {
             cursor = nil
@@ -76,10 +77,11 @@ extension LibraryModel {
         }
         let text = query.text
         let index = index
-        let items = snapshot.items
+        let inTrash = section == .trash
+        let items = inTrash ? snapshot.trashed : snapshot.items
         textSearch = Task {
             let found = await Task.detached(priority: .userInitiated) {
-                (try? index?.search(text)) ?? Self.plainSearch(text, in: items)
+                (try? index?.search(text, inTrash: inTrash)) ?? Self.plainSearch(text, in: items)
             }.value
             guard !Task.isCancelled else { return }
             textMatches = found

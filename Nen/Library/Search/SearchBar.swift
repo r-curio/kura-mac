@@ -87,11 +87,11 @@ struct SearchBar: View {
         }
     }
 
-    /// Says what will be searched: a Space or tag when one is open.
+    /// Says what will be searched: the place that is open, unless that is everything.
     private var placeholder: String {
         switch model.section {
-        case .inbox, .all: String(localized: "Search your library")
-        case .space, .tag: String(localized: "Search \(model.title(for: model.section))")
+        case .inbox, .all, .tags: String(localized: "Search your library")
+        case .favorites, .trash, .space, .tag: String(localized: "Search \(model.title(for: model.section))")
         }
     }
 

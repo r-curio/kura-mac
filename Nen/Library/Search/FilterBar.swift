@@ -38,7 +38,7 @@ struct FilterBar: View {
         case .space: !model.spaces.isEmpty
         case .tag: !model.tagCounts.isEmpty
         case .source: !model.usedApps.isEmpty || !model.usedSites.isEmpty
-        case .inbox: model.section != .inbox
+        case .inbox: model.section != .inbox && model.section != .trash
         case .type, .date, .colour, .orientation, .size: true
         }
     }

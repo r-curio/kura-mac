@@ -287,6 +287,7 @@ final class LibraryStoreTests {
 
     @Test func storeReadsAnOldSidecarThroughTheMigrator() async throws {
         // Written by "Nen 1" whose item schema is version 1...
+        let store = LibraryStore(rootURL: store.rootURL, itemMigrator: SchemaMigrator(currentVersion: 1))
         let item = try await store.create(sampleItem())
         // ...and read by a Nen whose schema is version 2, where tags are stored upper-case.
         let migrator = SchemaMigrator(currentVersion: 2, steps: [
@@ -312,7 +313,7 @@ final class LibraryStoreTests {
     @Test func sidecarFromANewerNenIsRefused() async throws {
         let item = try await store.create(sampleItem())
         let olderStore = LibraryStore(rootURL: store.rootURL, itemMigrator: SchemaMigrator(currentVersion: 0))
-        #expect(throws: LibraryError.newerSchemaVersion(found: 1, supported: 0)) {
+        #expect(throws: LibraryError.newerSchemaVersion(found: 2, supported: 0)) {
             try olderStore.item(id: item.id)
         }
     }

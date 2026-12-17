@@ -10,9 +10,16 @@ struct ItemMenu: ViewModifier {
             .contextMenu {
                 let ids = model.targets(of: item.id)
                 if ids.count == 1 { Button("Open") { model.open(item.id) } }
-                Menu("Spaces") { SpaceChoices(model: model, ids: ids) }
+                if item.isTrashed {
+                    Button(ids.count == 1 ? "Put back" : "Put \(ids.count) back") { model.putBack(ids) }
+                } else {
+                    Button(model.areFavorites(ids) ? "Remove from Favorites" : "Add to Favorites") { model.toggleFavorites(ids) }
+                    Menu("Spaces") { SpaceChoices(model: model, ids: ids) }
+                }
                 if ids.count == 1 {
                     ItemFileActions(model: model, item: item)
+                } else if item.isTrashed {
+                    Button("Delete \(ids.count)…") { model.confirmDelete(ids) }
                 } else {
                     Button("Move \(ids.count) to Trash…") { model.confirmTrash(ids) }
                 }
@@ -48,7 +55,11 @@ struct ItemFileActions: View {
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([original]) }
         }
         Divider()
-        Button("Move to Trash…") { model.confirmTrash([item.id]) }
+        if item.isTrashed {
+            Button("Delete…") { model.confirmDelete([item.id]) }
+        } else {
+            Button("Move to Trash…") { model.confirmTrash([item.id]) }
+        }
     }
 }
 
