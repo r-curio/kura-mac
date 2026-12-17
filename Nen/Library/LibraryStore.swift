@@ -234,6 +234,7 @@ struct LibraryStore: Sendable {
         guard next != spaces else { return }
         let siblings = SpaceTree.children(of: parent, in: next)
         guard let place = siblings.firstIndex(where: { $0.id == id }) else { return }
+        try settleParents(around: id, into: parent, shown: spaces, now: now)
 
         let others = siblings.filter { $0.id != id }
         if !others.contains(where: { $0.position == nil }), current.position != nil,
@@ -248,6 +249,15 @@ struct LibraryStore: Sendable {
         } else {
             try editSpace(id, now: now) { $0.parentID = parent }
             try number(siblings, now: now)
+        }
+    }
+
+    /// Two Macs can leave files that name each other as parents, which shows both at the top level.
+    /// Before a move, writes down what is shown for the Spaces it involves, so the move holds.
+    private func settleParents(around id: UUID, into parent: UUID?, shown: [Space], now: Date) throws {
+        for space in shown where space.id != id && space.parentID == nil {
+            guard let written = try self.space(id: space.id).parentID, written == id || space.id == parent else { continue }
+            try editSpace(space.id, now: now) { $0.parentID = nil }
         }
     }
 

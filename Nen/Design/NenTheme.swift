@@ -84,6 +84,8 @@ enum NenTheme: String, CaseIterable, Sendable {
 
     /// A Space's icon on the window.
     func space(_ colour: SpaceColour) -> ColorToken {
+        // A little lighter on Denim, where the usual purple fades on the selected row.
+        if self == .denim, colour == .purple { return token("space-purple", 0xCDBAED) }
         guard !isDark else { return Self.pastel(colour) }
         return switch colour {
         case .orange: token("space-orange", 0x9A5B12)

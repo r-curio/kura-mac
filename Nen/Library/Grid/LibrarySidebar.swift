@@ -156,6 +156,7 @@ private struct SpaceList: View {
 
     private struct Drag: Equatable {
         var space: UUID
+        /// Puts the row just below the pointer, clear of the name or the line it points at.
         var offset: CGFloat
         /// Where the rows were when the drag began.
         var rows: [SpaceDrag.Row]
@@ -203,7 +204,7 @@ private struct SpaceList: View {
             }
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
-        .overlay(alignment: .topLeading) { landingLine }
+        .background(alignment: .topLeading) { landingLine }
         .alert(
             Text("Delete “\(deleting?.name ?? "")”?"),
             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
@@ -269,8 +270,8 @@ private struct SpaceList: View {
         .background {
             if isDragged { RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.window.color) }
         }
+        .padding(.leading, isDragged && space.parentID == nil ? NenRowSpacing.nestedIndent : .zero)
         .offset(y: isDragged ? drag?.offset ?? 0 : 0)
-        .opacity(isDragged ? NenOpacity.dragged : NenOpacity.full)
         .zIndex(isDragged ? 1 : 0)
         // High priority, so dragging a row doesn't also press it.
         .highPriorityGesture(reorder(space))
@@ -298,12 +299,13 @@ private struct SpaceList: View {
         Button("Move Down") { model.moveSpace(space.id, into: space.parentID, at: index + 1) }.disabled(index == siblings.count - 1)
         let parents = SpaceTree.children(of: nil, in: model.spaces)
             .filter { $0.id != space.parentID && SpaceTree.canMove(space.id, into: $0.id, in: model.spaces) }
-        Menu("Move Into") {
-            ForEach(parents) { parent in
-                Button(parent.name) { model.moveSpace(space.id, into: parent.id, at: .max) }
+        if !parents.isEmpty {
+            Menu("Move Into") {
+                ForEach(parents) { parent in
+                    Button(parent.name) { model.moveSpace(space.id, into: parent.id, at: .max) }
+                }
             }
         }
-        .disabled(parents.isEmpty)
         if let parent = model.spaces.first(where: { $0.id == space.parentID }) {
             Button("Move Out of “\(parent.name)”") {
                 let top = SpaceTree.children(of: nil, in: model.spaces).firstIndex { $0.id == parent.id } ?? 0
@@ -318,7 +320,8 @@ private struct SpaceList: View {
         DragGesture(minimumDistance: NenSpacing.s2, coordinateSpace: .global)
             .onChanged { value in
                 var next = drag ?? Drag(space: space.id, offset: 0, rows: rows)
-                next.offset = value.translation.height
+                let start = next.rows.first { $0.id == space.id }?.frame.minY ?? value.startLocation.y
+                next.offset = value.location.y - start + NenSpacing.s2
                 next.target = SpaceDrag.target(for: space.id, at: value.location.y, rows: next.rows, spaces: model.spaces)
                 drag = next
             }

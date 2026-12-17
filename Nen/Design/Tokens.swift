@@ -114,8 +114,6 @@ enum NenStroke {
 enum NenOpacity {
     static let full: Double = 1
     static let muted: Double = 0.6
-    /// A row that is being dragged.
-    static let dragged: Double = 0.8
     /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
     static let wash: Double = 0.12
 }

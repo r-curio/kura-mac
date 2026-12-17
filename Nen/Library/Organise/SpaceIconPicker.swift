@@ -13,7 +13,7 @@ struct SpaceIconPicker: View {
         let icons = SpaceIcon.matching(search)
         VStack(spacing: NenSpacing.s3) {
             NenSearchField(String(localized: "Search icons"), text: $search)
-                .onSubmit { if let first = icons.first { chooseIcon(first.icon) } }
+                .onSubmit { if !search.isEmpty, let first = icons.first { chooseIcon(first.icon) } }
             HStack(spacing: .zero) {
                 ForEach(SpaceColour.allCases, id: \.self) { colour in
                     if colour != SpaceColour.allCases.first { Spacer(minLength: .zero) }

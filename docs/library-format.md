@@ -39,7 +39,7 @@ Library/
   onto white. If a thumbnail can't be made, the item is still saved without one.
 - **`item.json`** holds everything else about the item. It is the only file in the
   folder that changes after creation.
-- **`Spaces/<uuid>.json`** holds one Space's name, place in the sidebar and dates.
+- **`Spaces/<uuid>.json`** holds one Space's name, look, place in the sidebar and dates.
 
 ### Rules that make sync safe
 
@@ -53,7 +53,9 @@ Library/
 3. **Deleting a Space removes only its file.** Items keep the old id in `spaceIDs`,
    and readers ignore ids that have no Space file. Cleaning every member's sidecar
    would write many files at once, and on a Mac where the Space file hasn't synced
-   yet it would wrongly drop the item from the Space.
+   yet it would wrongly drop the item from the Space. Spaces inside the deleted one
+   move up a level, into its place, before its file goes; that rewrites their files
+   and any top-level Space whose `position` changes.
 4. **The sidecar is written last.** A folder with no `item.json` is an unfinished
    save, or one still syncing, and is skipped. A sidecar that can't be read is
    skipped and logged, so one bad file never hides the whole library.
@@ -132,23 +134,48 @@ white, as in the thumbnail. The order is the only record of how much of the pict
 covers, and colour search uses it to rank equally close matches. The code is in
 `Nen/Library/Colour/`.
 
-### `Spaces/<uuid>.json` (schema version 2)
+### `Spaces/<uuid>.json` (schema version 3)
 
 ```json
 {
+  "colour" : "orange",
   "createdAt" : "2025-12-06T05:46:40Z",
+  "icon" : "palette-fill",
   "id" : "3C4D5E6F-1A2B-4C3D-8E9F-0A1B2C3D4E5F",
   "modifiedAt" : "2025-12-06T05:46:40Z",
   "name" : "Brand refresh",
+  "parentID" : "9A8B7C6D-5E4F-4A3B-8C2D-1E0F9A8B7C6D",
   "position" : 1.5,
-  "schemaVersion" : 2
+  "schemaVersion" : 3
 }
 ```
 
-Spaces are listed by `position`, lowest first. It's a fraction between the neighbours'
-positions, so moving one Space usually rewrites only that Space's file. Version 1 files
-have no `position`; those Spaces are listed last, by name, until a Space is next added or
-moved, which numbers them.
+| Field | Type | Notes |
+| --- | --- | --- |
+| `name` | string | |
+| `position` | number, optional | Place among the Spaces at the same level, lowest first. |
+| `parentID` | UUID string, optional | The Space this one is inside. Missing at the top level. |
+| `icon` | string, optional | A MingCute icon name. Missing, or unknown to this version, draws a folder. |
+| `colour` | string, optional | One of `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `grey`. Each theme has its own shade. Missing, or unknown, draws the theme's plain icon colour. |
+
+An icon or colour this version doesn't know is kept when the file is rewritten.
+
+`position` is a fraction between the neighbours' positions, so moving one Space usually
+rewrites only that Space's file. Version 1 files have no `position`; those Spaces are listed
+last, by name, until a Space is next added or moved, which numbers them. Version 2 files have
+no `parentID`, `icon` or `colour`, and show at the top level with a folder.
+
+#### Spaces inside Spaces
+
+Spaces nest one level deep. A Space knows the one it is in, never the ones inside it, so two
+Macs moving different Spaces write different files. `SpaceTree` decides what is shown, and a
+Space is never left out: it shows at the top level when the Space in its `parentID` is itself,
+has no file, or is inside another Space. So if one Mac puts A inside B while another puts B
+inside A, both show at the top level after they sync. Reading doesn't correct the files;
+moving either of them does.
+
+Opening a Space shows only its own items, not those of the Spaces inside it. Which Spaces are
+collapsed in the sidebar is a setting of each Mac and isn't in the library.
 
 ## Search index
 
