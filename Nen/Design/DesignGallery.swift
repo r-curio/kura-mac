@@ -89,9 +89,9 @@ struct DesignGallery: View {
                             NenGroupButton("Hide sidebar", icon: .sidebarLeftLine) {}
                         }
                         .padding(.bottom, NenSpacing.s2)
-                        NenSidebarRow(title: "Unsorted", leading: .icon(.inboxFill), count: 12, showsUnreadDot: true, size: size)
-                        NenSidebarRow(title: "All saves", leading: .icon(.gridFill), count: 248, isSelected: true, size: size)
-                        NenSidebarRow(title: "Moodboard", leading: .icon(.folderFill), count: 48, size: size)
+                        NenSidebarRow(title: "Unsorted", leading: .icon(.origamiUnsorted), count: 12, showsUnreadDot: true, size: size)
+                        NenSidebarRow(title: "All saves", leading: .icon(.origamiAllSaves), count: 248, isSelected: true, size: size)
+                        NenSidebarRow(title: "Moodboard", leading: .icon(.origamiFolder), count: 48, size: size)
                         NenSidebarRow(title: "New Space", leading: .icon(.addLine), size: size, isQuiet: true)
                         Button(theme.name) { ThemeStore.shared.theme = theme }
                             .buttonStyle(.nen(.primary, size: size))

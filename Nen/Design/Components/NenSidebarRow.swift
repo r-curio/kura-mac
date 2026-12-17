@@ -5,7 +5,7 @@ import SwiftUI
 /// The vermilion dot appears only when the row holds unsorted items (Unsorted).
 struct NenSidebarRow: View {
     enum Leading: Sendable, Equatable {
-        /// A MingCute icon, drawn in the same colour as the title.
+        /// An icon, drawn in the same colour as the title.
         case icon(NenIconName)
         /// A short glyph such as "#" for tags, drawn muted.
         case glyph(String)

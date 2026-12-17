@@ -65,17 +65,17 @@ enum LibraryFixtures {
 
     /// Icons and colours for the Spaces, and some Spaces inside them.
     private static func dress(_ spaces: [Space], in store: LibraryStore) throws {
-        let looks: [(NenIconName, SpaceColour)] = [(.paletteFill, .orange), (.quoteLeftFill, .purple), (.bulbFill, .green), (.book6Fill, .blue)]
+        let looks: [(String, SpaceColour)] = [("palette-fill", .orange), ("quote-left-fill", .purple), ("bulb-fill", .green), ("book-6-fill", .blue)]
         for (space, look) in zip(spaces, looks) {
-            try store.editSpace(space.id) { ($0.icon, $0.colour) = (look.0.rawValue, look.1.rawValue) }
+            try store.editSpace(space.id) { ($0.icon, $0.colour) = (look.0, look.1.rawValue) }
         }
-        let inside: [(String, Int, NenIconName)] = [
-            ("Typography", 0, .fontSizeFill), ("Empty states", 0, .emptyBoxFill), ("Nen", 2, .sparkles2Fill), ("Side projects", 2, .hammerFill),
+        let inside: [(String, Int, String)] = [
+            ("Typography", 0, "font-size-fill"), ("Empty states", 0, "empty-box-fill"), ("Nen", 2, "sparkles-2-fill"), ("Side projects", 2, "hammer-fill"),
         ]
         for (name, parent, icon) in inside {
             let space = try store.createSpace(named: name)
             try store.moveSpace(id: space.id, into: spaces[parent].id, to: .max)
-            try store.editSpace(space.id) { ($0.icon, $0.colour) = (icon.rawValue, looks[parent].1.rawValue) }
+            try store.editSpace(space.id) { ($0.icon, $0.colour) = (icon, looks[parent].1.rawValue) }
         }
     }
 

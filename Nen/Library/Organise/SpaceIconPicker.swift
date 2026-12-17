@@ -3,7 +3,7 @@ import SwiftUI
 /// Picks a Space's icon and colour. Both show in the sidebar at once, so there is nothing to confirm.
 struct SpaceIconPicker: View {
     let space: Space
-    let chooseIcon: (NenIconName) -> Void
+    let chooseIcon: (SpaceIcon) -> Void
     /// Choosing the colour it already has takes it off.
     let chooseColour: (SpaceColour?) -> Void
 
@@ -13,7 +13,7 @@ struct SpaceIconPicker: View {
         let icons = SpaceIcon.matching(search)
         VStack(spacing: NenSpacing.s3) {
             NenSearchField(String(localized: "Search icons"), text: $search)
-                .onSubmit { if !search.isEmpty, let first = icons.first { chooseIcon(first.icon) } }
+                .onSubmit { if !search.isEmpty, let first = icons.first { chooseIcon(first) } }
             HStack(spacing: .zero) {
                 ForEach(SpaceColour.allCases, id: \.self) { colour in
                     if colour != SpaceColour.allCases.first { Spacer(minLength: .zero) }
@@ -59,7 +59,7 @@ struct SpaceIconPicker: View {
 
     private func iconButton(_ choice: SpaceIcon) -> some View {
         let isChosen = space.shownIcon == choice.icon
-        return Button { chooseIcon(choice.icon) } label: {
+        return Button { chooseIcon(choice) } label: {
             NenIcon(choice.icon)
                 .foregroundStyle(isChosen ? space.shownColour.map { NenTheme.pastel($0).color } ?? NenColor.onDark : NenColor.textMuted)
                 .frame(width: LibraryMetrics.iconCell, height: LibraryMetrics.iconCell)
