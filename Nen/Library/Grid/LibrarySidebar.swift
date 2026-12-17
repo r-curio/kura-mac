@@ -1,21 +1,19 @@
 import SwiftUI
 
-/// The Nen mark in the title bar area, opposite the window buttons.
-struct SidebarMark: View {
+/// The faint 念 pressed into the window at the foot of the sidebar. It gives way when the
+/// rows above need the room.
+private struct SidebarStamp: View {
+    @Environment(\.nenTheme) private var theme
+
     var body: some View {
-        GeometryReader { proxy in
-            Image(.nenMark)
-                .resizable()
-                .scaledToFit()
-                .frame(width: LibraryMetrics.markSize, height: LibraryMetrics.markSize)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, NenSpacing.s5)
-                // Centred in the title bar, whatever its height.
-                .frame(height: proxy.safeAreaInsets.top)
-                .offset(y: -proxy.safeAreaInsets.top)
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Text(verbatim: "念")
+            .font(NenFonts.display(size: NenTextSize.stamp))
+            .foregroundStyle(theme.stamp.color)
+            .fixedSize()
+            .frame(height: LibraryMetrics.stampHeight)
+            .padding(.leading, NenSpacing.s3)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -23,6 +21,9 @@ struct SidebarMark: View {
 struct LibrarySidebar: View {
     @Bindable var model: LibraryModel
     let dropState: LibraryDropState
+
+    @State private var height: CGFloat = 0
+    @State private var rowsHeight: CGFloat = 0
 
     var body: some View {
         ScrollView {
@@ -36,15 +37,19 @@ struct LibrarySidebar: View {
                 if !tags.isEmpty {
                     VStack(alignment: .leading, spacing: NenSpacing.s1) {
                         ForEach(tags, id: \.name) { tag in
-                            LibrarySidebarRow(model: model, section: .tag(tag.name), leading: .glyph("#"), emphasis: .regular)
+                            LibrarySidebarRow(model: model, section: .tag(tag.name), leading: .glyph("#"))
                         }
                     }
                 }
             }
-            .padding(.horizontal, NenSpacing.s3)
             .padding(.vertical, NenSpacing.s4)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
         }
         .scrollIndicators(.never)
+        .background(alignment: .bottomLeading) {
+            if rowsHeight + LibraryMetrics.stampHeight <= height { SidebarStamp() }
+        }
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
     }
 }
 
@@ -54,7 +59,6 @@ private struct LibrarySidebarRow: View {
     let leading: NenSidebarRow.Leading
     var count = 0
     var isDropTarget = false
-    var emphasis = NenSidebarRow.Emphasis.medium
     var keyHint: String?
 
     var body: some View {
@@ -71,7 +75,6 @@ private struct LibrarySidebarRow: View {
                 showsUnreadDot: count > 0,
                 isSelected: model.section == section,
                 isDropTarget: isDropTarget,
-                emphasis: emphasis,
                 keyHint: keyHint
             )
         }
@@ -121,7 +124,7 @@ private struct SpaceList: View {
                 Button {
                     isCreating = true
                 } label: {
-                    NenSidebarRow(title: String(localized: "New Space"), leading: .symbol("plus"), emphasis: .regular, isQuiet: true)
+                    NenSidebarRow(title: String(localized: "New Space"), leading: .symbol("plus"), isQuiet: true)
                 }
                 .buttonStyle(.plain)
             }
@@ -194,6 +197,7 @@ private struct SpaceNameField: View {
     @State private var name: String
     @State private var isFinished = false
     @FocusState private var isFocused: Bool
+    @Environment(\.nenTheme) private var theme
 
     init(name: String, finish: @escaping (String?) -> Void) {
         self.finish = finish
@@ -203,20 +207,21 @@ private struct SpaceNameField: View {
     var body: some View {
         HStack(spacing: NenSpacing.s3) {
             NenIcon("folder")
-            TextField(text: $name, prompt: Text("Name").foregroundStyle(NenColor.textMuted)) { Text("Space name") }
+            TextField(text: $name, prompt: Text("Name").foregroundStyle(theme.onWindowMuted.color)) { Text("Space name") }
                 .textFieldStyle(.plain)
-                .nenText(NenTextStyle.sm.weight(.medium))
+                .nenText(.sm)
+                .tint(theme.onWindow.color)
                 .focused($isFocused)
                 .onSubmit { end(name) }
                 .onExitCommand { end(nil) }
         }
-        .foregroundStyle(NenColor.text)
+        .foregroundStyle(theme.onWindow.color)
         .padding(.horizontal, NenSpacing.s3)
         .frame(height: NenControlSize.regular.height)
-        .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(NenColor.bg))
+        .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.wash.color))
         .overlay {
             RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)
-                .strokeBorder(NenColor.brand, lineWidth: NenStroke.hairline)
+                .strokeBorder(theme.onWindowMuted.color, lineWidth: NenStroke.hairline)
         }
         .onAppear {
             // A turn later, when the field is in the window. Focus asked for before that goes to

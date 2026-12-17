@@ -1,20 +1,21 @@
 import AppKit
 import SwiftUI
 
-// Nen's design tokens. Every value comes from the Paper file "Nen · Design exploration".
+// Nen's design tokens. Every value comes from the Paper files "Nen · Design exploration" and
+// "Nen · Midnight", which wins where they differ. The window's colours are in `NenTheme`.
 // Views use these names and never raw hex codes or point sizes, so a change here
 // changes the whole app. Names follow the Paper CSS variables (`--color-surface` → `NenColor.surface`).
 
 // MARK: - Colour
 
-/// One colour token. Nen ships light colours only for now; a dark set can be added here
-/// later without touching any view.
+/// One colour token.
 struct ColorToken: Sendable, Equatable {
     let name: String
     let value: UInt32
+    var opacity: Double = 1
 
     var color: Color { Color(nsColor: nsColor) }
-    var nsColor: NSColor { NSColor(rgb: value) }
+    var nsColor: NSColor { NSColor(rgb: value).withAlphaComponent(opacity) }
 }
 
 extension NSColor {
@@ -33,16 +34,16 @@ enum NenPalette {
     static let bg = ColorToken(name: "bg", value: 0xFFFFFF)
     /// Warm paper: note cards, tag chips and hovered controls.
     static let surface = ColorToken(name: "surface", value: 0xF5F0E6)
-    /// The sidebar: a lighter paper, so it stays quieter than the cards.
-    static let sidebar = ColorToken(name: "sidebar", value: 0xFAF7F1)
+    /// The sheet inside the window, which holds the content in every theme.
+    static let sheet = ColorToken(name: "sheet", value: 0xFCFBF7)
     static let border = ColorToken(name: "border", value: 0xE6E6E6)
     static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
     static let text = ColorToken(name: "text", value: 0x161616)
-    static let textMuted = ColorToken(name: "text-muted", value: 0x6E6E6E)
+    static let textMuted = ColorToken(name: "text-muted", value: 0x566377)
     static let textSubtle = ColorToken(name: "text-subtle", value: 0xA3A3A3)
-    /// Indigo: view titles, the current place, focus, selection and the one primary action.
-    /// Reading text stays `text`.
-    static let brand = ColorToken(name: "brand", value: 0x1D3557)
+    /// Indigo: view titles, icons on the sheet, focus and selection, in every theme.
+    /// Reading text stays `text`, and solid fills take the theme's `fill`.
+    static let brand = ColorToken(name: "brand", value: 0x12233C)
     /// Text and icons on a `brand` fill (the one primary action, the selection bar).
     static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
     /// Vermilion, the sun in the logo, means only "unread / unsorted". A small dot, never text,
@@ -50,14 +51,14 @@ enum NenPalette {
     static let accent = ColorToken(name: "accent", value: 0xD8402A)
 
     static let all: [ColorToken] = [
-        bg, surface, sidebar, border, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
+        bg, sheet, surface, border, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
     ]
 }
 
 enum NenColor {
     static let bg = NenPalette.bg.color
     static let surface = NenPalette.surface.color
-    static let sidebar = NenPalette.sidebar.color
+    static let sheet = NenPalette.sheet.color
     static let border = NenPalette.border.color
     static let borderStrong = NenPalette.borderStrong.color
     static let text = NenPalette.text.color
@@ -87,6 +88,7 @@ enum NenRadius {
     static let sm: CGFloat = 6
     /// Containers: cards, sheets, the selection bar, saved images, text boxes.
     static let md: CGFloat = 10
+    /// The sheet inside the window.
     static let lg: CGFloat = 12
 }
 
@@ -122,14 +124,17 @@ enum NenTextSize {
     static let sm: CGFloat = 14
     static let base: CGFloat = 15
     static let lg: CGFloat = 17
-    static let xl: CGFloat = 24
+    static let title: CGFloat = 22
     static let display: CGFloat = 56
+    /// The 念 at the foot of the sidebar.
+    static let stamp: CGFloat = 208
 }
 
 enum NenLeading {
     static let sm: CGFloat = 20
     static let base: CGFloat = 23
     static let lg: CGFloat = 26
+    static let title: CGFloat = 32
     static let display: CGFloat = 66
 }
 
@@ -180,7 +185,7 @@ struct NenTextStyle: Sendable, Equatable {
     /// Display headlines: Zen Old Mincho, only for big moments.
     static let display = NenTextStyle(family: .display, size: NenTextSize.display, leading: NenLeading.display, tracking: NenTracking.tight, weight: .regular)
     /// View titles.
-    static let title = NenTextStyle(family: .display, size: NenTextSize.xl, leading: NenLeading.lg, tracking: NenTracking.tight, weight: .regular)
+    static let title = NenTextStyle(family: .display, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.tight, weight: .regular)
     static let lg = NenTextStyle(family: .sans, size: NenTextSize.lg, leading: NenLeading.lg, tracking: NenTracking.normal, weight: .regular)
     static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)
     /// Interface text: controls, rows, labels.

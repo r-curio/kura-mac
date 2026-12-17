@@ -1,17 +1,17 @@
 import SwiftUI
 
-/// The main library window: the sidebar on the left, the grid of the chosen place on the right.
+/// The main library window, in the theme's colour: the sidebar on the left, and the grid of the
+/// chosen place on a light sheet set into the window.
 struct LibraryView: View {
     @Bindable var model: LibraryModel
     var dropState = LibraryDropState()
+    var themes = ThemeStore.shared
 
     var body: some View {
-        HStack(spacing: .zero) {
+        HStack(spacing: LibraryMetrics.sheetInset) {
             LibrarySidebar(model: model, dropState: dropState)
                 .frame(width: LibraryMetrics.sidebarWidth)
                 .frame(maxHeight: .infinity, alignment: .top)
-                .background(NenColor.sidebar.ignoresSafeArea())
-                .overlay(alignment: .topTrailing) { SidebarMark() }
             VStack(spacing: .zero) {
                 SearchBar(model: model)
                 LibraryContent(model: model)
@@ -23,10 +23,16 @@ struct LibraryView: View {
                         }
                     }
             }
-            .background(NenColor.bg)
+            .background(NenColor.sheet)
+            .clipShape(RoundedRectangle(cornerRadius: NenRadius.lg, style: .continuous))
+            // The sheet is light in every theme, whatever the window around it.
+            .environment(\.colorScheme, .light)
+            .padding(.top, LibraryMetrics.sheetInset)
             // The search field sits level with the window buttons.
             .ignoresSafeArea(edges: .top)
         }
+        .padding([.horizontal, .bottom], LibraryMetrics.sheetInset)
+        .background(themes.theme.window.color.ignoresSafeArea())
         // Keeps Tab and VoiceOver inside the open item.
         .disabled(model.openItem != nil)
         .accessibilityHidden(model.openItem != nil)
@@ -34,9 +40,11 @@ struct LibraryView: View {
         .overlay {
             if let item = model.openItem {
                 ItemDetailView(model: model, item: item)
+                    .environment(\.colorScheme, .light)
                     .ignoresSafeArea()
             }
         }
+        .environment(\.nenTheme, themes.theme)
         .alert(
             model.pendingTrash.count == 1
                 ? Text("Move this save to the Trash?") : Text("Move \(model.pendingTrash.count) saves to the Trash?"),
