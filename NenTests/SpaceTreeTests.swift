@@ -128,6 +128,20 @@ struct SpaceTreeTests {
         #expect(out == .init(parent: nil, index: 1, mark: .line(y: 80, isNested: false)))
     }
 
+    /// Dragging a little and letting go changes nothing, wherever the row is.
+    @Test func backWhereItStartedMeansNowhere() {
+        let s = Sidebar()
+        for (index, space) in s.spaces.enumerated() {
+            for y in [1, 20, 39] { #expect(s.target(space, CGFloat(index * 40 + y)) == nil, "\(space.name) at \(y)") }
+        }
+        // An only child, and the last child of the last Space.
+        let parent = Space(name: "Parent"), child = Space(name: "Child", parentID: parent.id)
+        let rows = [parent, child].enumerated().map { index, space in
+            SpaceDrag.Row(id: space.id, parent: space.parentID, frame: CGRect(x: 0, y: index * 40, width: 200, height: 40))
+        }
+        #expect(SpaceDrag.target(for: child.id, at: 60, rows: rows, spaces: [parent, child]) == nil)
+    }
+
     @Test func aLoneSpaceHasNowhereToGo() {
         let only = Space(name: "Only")
         #expect(SpaceDrag.target(for: only.id, at: 10, rows: [.init(id: only.id, parent: nil, frame: .zero)], spaces: [only]) == nil)

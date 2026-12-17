@@ -9,8 +9,8 @@ import os
 ///       Items/<item id>/item.json        the sidecar, the only file edits touch
 ///       Spaces/<space id>.json           one file per Space
 ///
-/// Every edit writes exactly one small file, so two Macs editing different items
-/// or different Spaces never write the same file.
+/// An edit writes one small file, so two Macs editing different items or different Spaces
+/// rarely write the same one. Moving and deleting Spaces sometimes writes a few Space files.
 struct LibraryStore: Sendable {
     let rootURL: URL
     var itemMigrator: SchemaMigrator
@@ -234,7 +234,7 @@ struct LibraryStore: Sendable {
         guard next != spaces else { return }
         let siblings = SpaceTree.children(of: parent, in: next)
         guard let place = siblings.firstIndex(where: { $0.id == id }) else { return }
-        try settleParents(around: id, into: parent, shown: spaces, now: now)
+        try settleParents(of: spaces, now: now)
 
         let others = siblings.filter { $0.id != id }
         if !others.contains(where: { $0.position == nil }), current.position != nil,
@@ -252,11 +252,13 @@ struct LibraryStore: Sendable {
         }
     }
 
-    /// Two Macs can leave files that name each other as parents, which shows both at the top level.
-    /// Before a move, writes down what is shown for the Spaces it involves, so the move holds.
-    private func settleParents(around id: UUID, into parent: UUID?, shown: [Space], now: Date) throws {
-        for space in shown where space.id != id && space.parentID == nil {
-            guard let written = try self.space(id: space.id).parentID, written == id || space.id == parent else { continue }
+    /// Two Macs can leave a file naming a parent that can't hold it, which shows it at the top level.
+    /// Before a move or a delete, writes that down, so clearing another Space's parent doesn't make
+    /// this one valid and nest it. A parent with no file may still be syncing, so that one is kept.
+    private func settleParents(of shown: [Space], now: Date) throws {
+        let ids = Set(shown.map(\.id))
+        for space in shown where space.parentID == nil {
+            guard let written = try self.space(id: space.id).parentID, ids.contains(written) else { continue }
             try editSpace(space.id, now: now) { $0.parentID = nil }
         }
     }
@@ -268,11 +270,13 @@ struct LibraryStore: Sendable {
         }
     }
 
-    /// Changes one Space from what is on disk now, so an edit never undoes another.
+    /// Changes one Space, starting from what is on disk now.
     func editSpace(_ id: UUID, now: Date = .now, _ change: (inout Space) -> Void) throws {
-        var space = try space(id: id)
-        change(&space)
-        try update(space, now: now)
+        try Self.editLock.withLock {
+            var space = try space(id: id)
+            change(&space)
+            try update(space, now: now)
+        }
     }
 
     @discardableResult
@@ -301,6 +305,7 @@ struct LibraryStore: Sendable {
         let spaces = try allSpaces()
         let inside = SpaceTree.children(of: id, in: spaces)
         guard !inside.isEmpty else { return }
+        try settleParents(of: spaces, now: now)
         for child in inside { try editSpace(child.id, now: now) { $0.parentID = nil } }
         try number(SpaceTree.children(of: nil, in: SpaceTree.removing(id, from: spaces)), now: now)
     }

@@ -45,8 +45,10 @@ Library/
 
 1. **Every edit writes one small file.** Renaming, tagging, sorting out of the
    Inbox or adding to a Space rewrites only that item's `item.json`. Renaming a
-   Space rewrites only that Space's file. Two Macs editing different items or
-   different Spaces never write the same file.
+   Space rewrites only that Space's file. Two Macs editing different items never
+   write the same file. Moving a Space usually rewrites only its own file too; a few
+   more are written when its neighbours need new positions, or to settle Spaces that
+   name a parent that can't hold them.
 2. **Space membership lives in the item**, in `spaceIDs`, not in a list inside the
    Space. Adding 50 items to a Space writes 50 separate sidecars and never touches
    the Space file.
@@ -172,7 +174,7 @@ Macs moving different Spaces write different files. `SpaceTree` decides what is 
 Space is never left out: it shows at the top level when the Space in its `parentID` is itself,
 has no file, or is inside another Space. So if one Mac puts A inside B while another puts B
 inside A, both show at the top level after they sync. Reading doesn't correct the files;
-moving either of them does.
+moving a Space, or deleting one that holds others, does.
 
 Opening a Space shows only its own items, not those of the Spaces inside it. Which Spaces are
 collapsed in the sidebar is a setting of each Mac and isn't in the library.

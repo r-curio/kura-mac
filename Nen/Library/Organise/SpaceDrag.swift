@@ -26,6 +26,8 @@ enum SpaceDrag {
     /// `rows` are the ones on screen, top to bottom. The middle of a row means inside it, and its
     /// edges mean beside it. A Space that holds others can only go beside top-level ones.
     static func target(for id: UUID, at y: CGFloat, rows: [Row], spaces: [Space]) -> Target? {
+        // Over its own place it stays where it is, so a drag can be called off.
+        if let own = rows.first(where: { $0.id == id })?.frame, (own.minY..<own.maxY).contains(y) { return nil }
         let rows = rows.filter { $0.id != id && $0.parent != id }
         guard let first = rows.first, let last = rows.last else { return nil }
         let canNest = !spaces.contains { $0.parentID == id }

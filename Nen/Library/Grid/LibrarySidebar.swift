@@ -158,8 +158,9 @@ private struct SpaceList: View {
         var space: UUID
         /// Puts the row just below the pointer, clear of the name or the line it points at.
         var offset: CGFloat
-        /// Where the rows were when the drag began.
+        /// Where the rows and the top of the list were when the drag began.
         var rows: [SpaceDrag.Row]
+        var top: CGFloat
         var target: SpaceDrag.Target?
     }
 
@@ -169,6 +170,8 @@ private struct SpaceList: View {
     @State private var deleting: Space?
     @State private var pickingIcon: UUID?
     @State private var drag: Drag?
+    /// Goes back to false even when macOS calls the drag off, which `onEnded` doesn't hear about.
+    @GestureState private var isDragging = false
     /// The top of the list in the window, to place the line that shows where a drag would land.
     @State private var top: CGFloat = 0
 
@@ -186,6 +189,8 @@ private struct SpaceList: View {
                         theme.line.color.frame(width: NenStroke.hairline).padding(.leading, NenRowSpacing.nestedLine)
                     }
                     .padding(.bottom, NenSpacing.s1)
+                    // They go along with the Space they are in.
+                    .opacity(drag?.space == space.id ? NenOpacity.muted : NenOpacity.full)
                     .zIndex(inside.contains { $0.id == drag?.space } ? 1 : 0)
                 }
             }
@@ -205,6 +210,7 @@ private struct SpaceList: View {
         }
         .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
         .background(alignment: .topLeading) { landingLine }
+        .onChange(of: isDragging) { if !isDragging { drag = nil } }
         .alert(
             Text("Delete “\(deleting?.name ?? "")”?"),
             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
@@ -224,7 +230,7 @@ private struct SpaceList: View {
             Capsule().fill(theme.onWindow.color)
                 .frame(height: NenStroke.ring)
                 .padding(.leading, isNested ? NenRowSpacing.nestedIndent : .zero)
-                .offset(y: y - top)
+                .offset(y: y - (drag?.top ?? top))
                 .allowsHitTesting(false)
         }
     }
@@ -318,11 +324,14 @@ private struct SpaceList: View {
 
     private func reorder(_ space: Space) -> some Gesture {
         DragGesture(minimumDistance: NenSpacing.s2, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
-                var next = drag ?? Drag(space: space.id, offset: 0, rows: rows)
+                var next = drag.flatMap { $0.space == space.id ? $0 : nil } ?? Drag(space: space.id, offset: 0, rows: rows, top: top)
+                // Back to where the rows were, if the list has scrolled since.
+                let y = value.location.y - (top - next.top)
                 let start = next.rows.first { $0.id == space.id }?.frame.minY ?? value.startLocation.y
-                next.offset = value.location.y - start + NenSpacing.s2
-                next.target = SpaceDrag.target(for: space.id, at: value.location.y, rows: next.rows, spaces: model.spaces)
+                next.offset = y - start + NenSpacing.s2
+                next.target = SpaceDrag.target(for: space.id, at: y, rows: next.rows, spaces: model.spaces)
                 drag = next
             }
             .onEnded { _ in

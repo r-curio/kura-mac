@@ -162,7 +162,41 @@ struct NestedSpacesTests {
         #expect(try store.space(id: a.id).name == "A")
     }
 
+    /// Deep's file names Middle, which another Mac put inside Top, so Deep shows at the top level.
+    /// Deleting Top frees Middle, and must not pull Deep into it.
+    @Test func deletingASpaceDoesNotNestAnother() throws {
+        let top = UUID(), middle = UUID(), deep = UUID(), waiting = UUID(), unsynced = UUID()
+        try writeRaw(top, ["schemaVersion": 3, "name": "Top", "position": 0])
+        try writeRaw(middle, ["schemaVersion": 3, "name": "Middle", "position": 0, "parentID": top.uuidString])
+        try writeRaw(deep, ["schemaVersion": 3, "name": "Deep", "position": 1, "parentID": middle.uuidString])
+        try writeRaw(waiting, ["schemaVersion": 3, "name": "Waiting", "position": 2, "parentID": unsynced.uuidString])
+        #expect(try names() == ["Top", "- Middle", "Deep", "Waiting"])
+        try store.delete(spaceID: top)
+        #expect(try names() == ["Middle", "Deep", "Waiting"])
+        // Its parent may still be on its way from the other Mac.
+        #expect(try store.space(id: waiting).parentID == unsynced)
+    }
+
+    @Test func movingOneOfThreeInARingLeavesTheOthers() throws {
+        let a = UUID(), b = UUID(), c = UUID()
+        try writeRaw(a, ["schemaVersion": 3, "name": "A", "position": 0, "parentID": b.uuidString])
+        try writeRaw(b, ["schemaVersion": 3, "name": "B", "position": 1, "parentID": c.uuidString])
+        try writeRaw(c, ["schemaVersion": 3, "name": "C", "position": 2, "parentID": a.uuidString])
+        try store.moveSpace(id: a, to: 2)
+        #expect(try names() == ["B", "C", "A"])
+    }
+
     // MARK: - The sidebar
+
+    @Test func collapsingOverTheOpenSpaceOpensItsParent() async throws {
+        let a = try store.createSpace(named: "A"), b = try store.createSpace(named: "B")
+        try store.moveSpace(id: b.id, into: a.id, to: 0)
+        let model = try model()
+        await model.reload()
+        model.section = .space(b.id)
+        model.setCollapsed(a.id, true)
+        #expect(model.section == .space(a.id))
+    }
 
     @Test func collapsedSpacesAreRemembered() async throws {
         let a = try store.createSpace(named: "A"), b = try store.createSpace(named: "B")

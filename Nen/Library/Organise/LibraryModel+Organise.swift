@@ -139,6 +139,8 @@ extension LibraryModel {
 
     func setCollapsed(_ id: UUID, _ isCollapsed: Bool) {
         if isCollapsed { collapsedSpaces.insert(id) } else { collapsedSpaces.remove(id) }
+        // The open Space would lose its row, so its parent opens instead.
+        if isCollapsed, let hidden = spaces.first(where: { section == .space($0.id) }), hidden.parentID == id { section = .space(id) }
     }
 
     private static func spaceName(_ text: String) -> String? {
