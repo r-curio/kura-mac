@@ -69,7 +69,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
     private func makeWindow() async throws {
         let store = LibraryStore(rootURL: try await Self.libraryRootURL())
-        let model = LibraryModel(store: store, index: await Self.makeIndex(for: store))
+        let model = LibraryModel(store: store, index: await Self.makeIndex(for: store), defaults: .standard)
         let palettes = PaletteBackfill(store: store)
         let watcher = LibraryWatcher(rootURL: store.rootURL) { [weak model, weak palettes] in
             Task { @MainActor in

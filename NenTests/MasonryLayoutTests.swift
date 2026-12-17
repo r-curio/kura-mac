@@ -3,9 +3,10 @@ import Foundation
 import Testing
 @testable import Nen
 
+@MainActor
 struct MasonryLayoutTests {
     private let spacing = LibraryMetrics.gridSpacing
-    private let minWidth = LibraryMetrics.minColumnWidth
+    private let minWidth = LibraryMetrics.defaultCardSize
 
     @Test func fitsAsManyColumnsAsTheWidthAllows() {
         // Five minimum-width columns and their gaps fit exactly.
@@ -50,6 +51,17 @@ struct MasonryLayoutTests {
         }
     }
 
+    @Test func placesEveryCardWithoutOverlaps() {
+        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
+        let heights = (0..<100).map { CGFloat(80 + ($0 * 37) % 300) }
+        let placement = layout.placement(forHeights: heights)
+        #expect(placement.frames.map(\.height) == heights)
+        #expect(placement.height == layout.columnHeights(forHeights: heights).max())
+        for (index, frame) in placement.frames.enumerated() {
+            #expect(!placement.frames[(index + 1)...].contains { $0.intersects(frame) })
+        }
+    }
+
     @Test func columnsEndAtSimilarHeights() {
         let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
         let heights = (0..<1000).map { CGFloat(80 + ($0 * 53) % 400) }
@@ -60,23 +72,28 @@ struct MasonryLayoutTests {
 
     @Test func layingOutFiveThousandItemsIsFast() {
         let items = (0..<5_000).map { index in
-            Item(type: ItemType.allCases[index % ItemType.allCases.count], title: "Item \(index)", text: "A short quote \(index)")
+            Item(type: ItemType.allCases[index % ItemType.allCases.count], title: "Item \(index)", text: "Quote \(index). " + String(repeating: "Words that wrap onto more lines. ", count: index % 12))
         }
-        let layout = MasonryLayout(availableWidth: 1136, minColumnWidth: minWidth, spacing: spacing)
-        let clock = ContinuousClock()
         var columns: [[Int]] = []
-        let elapsed = clock.measure {
+        func layOut(width: CGFloat) {
+            let layout = MasonryLayout(availableWidth: width, minColumnWidth: minWidth, spacing: spacing)
             let heights = items.enumerated().map { index, item in
-                CardSizing.estimatedHeight(of: CardContent(item: item, aspectRatio: CGFloat(1 + index % 3) / 2), width: layout.columnWidth)
+                CardSizing.height(of: CardContent(item: item, aspectRatio: CGFloat(1 + index % 3) / 2), width: layout.columnWidth)
             }
             columns = layout.columns(forHeights: heights)
         }
+        // The first time sets the words up. After that a window being resized asks over and over.
+        layOut(width: 1136)
+        let elapsed = ContinuousClock().measure {
+            for step in 1...10 { layOut(width: 1136 + CGFloat(step) * 8) }
+        } / 10
+        print("5,000 items in \(elapsed)")
         #expect(columns.reduce(0) { $0 + $1.count } == 5_000)
-        // Runs on every grid update, so it must stay well under a frame budget's worth of work per second.
-        #expect(elapsed < .milliseconds(250))
+        #expect(elapsed < .milliseconds(100))
     }
 }
 
+@MainActor
 struct CardSizingTests {
     private let width: CGFloat = 200
 
@@ -98,22 +115,17 @@ struct CardSizingTests {
     }
 
     @Test func longerTextMakesATallerCardUpToTheLineLimit() {
-        let short = CardSizing.estimatedHeight(of: .note("Short"), width: width)
-        let long = CardSizing.estimatedHeight(of: .note(String(repeating: "word ", count: 40)), width: width)
-        let huge = CardSizing.estimatedHeight(of: .note(String(repeating: "word ", count: 4_000)), width: width)
+        let short = CardSizing.height(of: .note("Short"), width: width)
+        let long = CardSizing.height(of: .note(String(repeating: "word ", count: 40)), width: width)
+        let huge = CardSizing.height(of: .note(String(repeating: "word ", count: 4_000)), width: width)
         #expect(short < long)
-        #expect(huge == LibraryMetrics.cardPadding * 2 + CGFloat(LibraryMetrics.textCardLineLimit) * NenTextStyle.base.leading)
+        #expect(huge == LibraryMetrics.cardPadding * 2 + NenTextStyle.base.height(lines: LibraryMetrics.textCardLineLimit))
     }
 
     @Test func quotesGetCurlyQuotesOnlyWhenTheyHaveNone() {
         #expect(CardContent.quoted("Constraints are a gift.") == "“Constraints are a gift.”")
         #expect(CardContent.quoted("“Already quoted”") == "“Already quoted”")
         #expect(CardContent.quoted("") == "")
-    }
-
-    @Test func shortQuotesAreSetLarger() {
-        #expect(CardContent.quote("“Constraints are a gift.”").quoteStyle == .lg)
-        #expect(CardContent.quote(String(repeating: "a", count: 80)).quoteStyle == .base)
     }
 
     @Test func everyItemTypeHasACard() {

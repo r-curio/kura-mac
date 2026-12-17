@@ -10,9 +10,16 @@ extension LibraryModel {
             return true
         }
         if openItem != nil { return handleInDetail(key, modifiers: modifiers) }
+        if modifiers == .command, key == .character("[") || key == .character("]") {
+            if key == .character("[") { goBack() } else { goForward() }
+            return true
+        }
         if section == .tags { return handleInTags(key, modifiers: modifiers) }
         switch key {
         case .character("a") where modifiers == .command: selectAll()
+        // The plus shares a key with the equals sign.
+        case .character("="), .character("+"): if modifiers.contains(.command) { resizeCards(.bigger) } else { return false }
+        case .character("-") where modifiers == .command: resizeCards(.smaller)
         case .escape where !selection.isEmpty: clearSelection()
         case .escape where query.isActive: clearSearch()
         case .left where modifiers != .command: moveSelection(.left, extending: modifiers == .shift)
@@ -70,8 +77,8 @@ extension LibraryModel {
         switch key {
         case .left: step = -1
         case .right: step = 1
-        case .up: step = -MasonryLayout.library(width: gridWidth).columnCount
-        case .down: step = MasonryLayout.library(width: gridWidth).columnCount
+        case .up: step = -MasonryLayout.tags(width: gridWidth).columnCount
+        case .down: step = MasonryLayout.tags(width: gridWidth).columnCount
         case .enter, .space:
             guard let current else { return false }
             section = .tag(tags[current])

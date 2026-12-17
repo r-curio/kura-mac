@@ -15,10 +15,7 @@ struct LibraryView: View {
                     .frame(width: LibraryMetrics.sidebarWidth)
             }
             VStack(spacing: .zero) {
-                SearchBar(
-                    model: model,
-                    leadingInset: isSidebarHidden ? LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding : .zero
-                )
+                LibraryToolbar(model: model, leadingInset: isSidebarHidden ? LibraryMetrics.sheetActionsClearance : .zero)
                 LibraryContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
@@ -98,8 +95,6 @@ private extension LibraryView {
 private struct LibraryContent: View {
     let model: LibraryModel
 
-    @State private var frames = CardFrames()
-
     var body: some View {
         let items = model.visibleItems
         if !model.hasLoaded {
@@ -113,77 +108,147 @@ private struct LibraryContent: View {
         } else {
             GeometryReader { proxy in
                 let width = proxy.size.width - LibraryMetrics.contentPadding * 2
+                let layout = MasonryLayout.library(width: width, cardSize: model.view.cardSize)
                 ScrollViewReader { scroll in
                     ScrollView {
-                        VStack(alignment: .leading, spacing: NenSpacing.s5) {
-                            HStack(spacing: NenSpacing.s4) {
-                                Text(title(count: items.count))
-                                    .nenText(.title)
-                                    .foregroundStyle(NenColor.brand)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                if model.section == .trash, !model.query.isActive {
-                                    Button("Empty Trash") { model.confirmEmptyTrash() }
-                                        .buttonStyle(.nen(size: .small))
-                                }
+                        VStack(alignment: .trailing, spacing: LibraryMetrics.gridSpacing) {
+                            if showsEmptyTrash {
+                                Button("Empty Trash") { model.confirmEmptyTrash() }
+                                    .buttonStyle(.nen(size: .small))
                             }
-                            if model.showsResultList {
+                            if model.showsList {
                                 SearchResults(model: model, items: items)
                             } else {
-                                MasonryGrid(model: model, items: items, layout: .library(width: width), frames: frames)
+                                MasonryGrid(model: model, items: items, layout: layout, windowHeight: proxy.size.height, top: gridTop)
                             }
                         }
-                        .padding(.horizontal, LibraryMetrics.contentPadding)
-                        .padding(.vertical, NenSpacing.s6)
+                        .padding(LibraryMetrics.contentPadding)
                         .frame(minHeight: proxy.size.height, alignment: .top)
-                        .modifier(BoxSelection(model: model, frames: frames))
+                        .modifier(BoxSelection(model: model, frames: model.cardFrames))
                     }
                     .onChange(of: model.revealed) {
                         guard let id = model.revealed else { return }
-                        scroll.scrollTo(id)
+                        if model.showsList { scroll.scrollTo(id) } else { scroll.scrollTo(MasonryGrid.target) }
                         model.revealed = nil
+                    }
+                    .onChange(of: layout) {
+                        if let held = model.heldCard { scroll.scrollTo(MasonryGrid.target, anchor: held.anchor) }
                     }
                 }
                 .onChange(of: width, initial: true) { model.gridWidth = width }
                 // A fresh scroll position for each place in the sidebar and each search.
-                .id(ScrollPlace(section: model.section, query: model.query))
+                .id(ScrollPlace(section: model.section, query: model.query, order: model.view.order, layout: model.view.layout))
             }
         }
+    }
+
+    private var showsEmptyTrash: Bool { model.section == .trash && !model.query.isActive }
+
+    private var gridTop: CGFloat {
+        LibraryMetrics.contentPadding + (showsEmptyTrash ? NenControlSize.small.height + LibraryMetrics.gridSpacing : 0)
     }
 
     private struct ScrollPlace: Hashable {
         let section: LibrarySection
         let query: LibraryQuery
-    }
-
-    private func title(count: Int) -> String {
-        guard model.query.isActive else { return model.title(for: model.section) }
-        return count == 1 ? String(localized: "1 save") : String(localized: "\(count) saves")
+        let order: LibraryViewOptions.Order
+        let layout: LibraryViewOptions.Layout
     }
 }
 
-/// Columns of cards. Each column is its own lazy stack, so only cards near the visible
-/// area are built, however large the library is.
+/// Columns of cards. Every card's place is worked out up front, so the grid can go straight to
+/// any of them, and only the ones near the visible area are built, however large the library is.
 private struct MasonryGrid: View {
+    /// What to scroll to: an empty view behind the held card or the one the keyboard is on, which may not be built.
+    static let target = "card to scroll to"
+
     let model: LibraryModel
     let items: [Item]
     let layout: MasonryLayout
-    let frames: CardFrames
+    let windowHeight: CGFloat
+    let top: CGFloat
+
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The part of the grid with its cards built. `nil` until the grid is in the window.
+    @State private var built: CGRect?
 
     var body: some View {
-        let heights = model.cardHeights(of: items, width: layout.columnWidth)
-        let columns = layout.columns(forHeights: heights).map { $0.map { items[$0] } }
-        HStack(alignment: .top, spacing: layout.spacing) {
-            ForEach(columns.indices, id: \.self) { column in
-                LazyVStack(spacing: layout.spacing) {
-                    // Keyed by item, so a new save only adds its own card.
-                    ForEach(columns[column]) { item in
-                        GridCard(model: model, item: item, width: layout.columnWidth)
-                            .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(CardFrames.space)) } action: { frames.set($0, for: item.id) }
-                            .onDisappear { frames.remove(item.id) }
-                    }
-                }
-                .frame(width: layout.columnWidth)
+        let placement = model.placement(of: items, in: layout)
+        // Scrolling happens a moment after it is asked for, so this stays on the card.
+        let target = (model.heldCard?.id ?? model.cursor).flatMap { id in items.firstIndex { $0.id == id } }
+        let near = nearby(target: target.map { placement.frames[$0] })
+        let shown = items.indices.filter { index in near.contains { $0.intersects(placement.frames[index]) } }
+        Placed(frames: shown.map { placement.frames[$0] }, height: placement.height) {
+            // Keyed by item, so a new save only adds its own card.
+            ForEach(shown.map { items[$0] }) { item in
+                GridCard(model: model, item: item, width: layout.columnWidth)
+                    // A card takes its new size at once and then moves as one piece.
+                    .transaction { $0.animation = nil }
+                    .geometryGroup()
             }
+        }
+        .modifier(ScrollCushion(scrolled: model.heldScroll))
+        .animation(reduceMotion ? nil : .easeOut(duration: LibraryMetrics.resizeDuration), value: model.view.cardSize)
+        // Outside the animation, so it is at once where the card will end up.
+        .background {
+            Placed(frames: [target.map { placement.frames[$0] } ?? .zero], height: placement.height) {
+                Color.clear.accessibilityHidden(true).id(Self.target)
+            }
+        }
+        .onChange(of: placement, initial: true) {
+            model.cardFrames.top = top
+            model.cardFrames.place(items, placement)
+        }
+        .onChange(of: items) { model.cardFrames.place(items, placement) }
+        .onDisappear { if model.showsList { model.cardFrames.frames = [:] } }
+        // The height too: a taller window shows more without scrolling.
+        .onGeometryChange(for: CGRect.self) { [windowHeight] proxy in
+            CGRect(x: 0, y: -proxy.frame(in: .scrollView).minY, width: .greatestFiniteMagnitude, height: windowHeight)
+        } action: { visible in
+            model.cardFrames.visible = visible.offsetBy(dx: 0, dy: top)
+            built = CardFrames.built(around: visible)
+        }
+    }
+
+    /// What is in view and around it, and the same for a card about to be scrolled to.
+    private func nearby(target: CGRect?) -> [CGRect] {
+        let width = CGFloat.greatestFiniteMagnitude
+        var near = [built ?? CardFrames.built(around: CGRect(x: 0, y: 0, width: width, height: windowHeight))]
+        if let target {
+            near.append(CGRect(x: 0, y: target.midY - windowHeight, width: width, height: windowHeight * 2))
+        }
+        return near
+    }
+}
+
+/// The grid scrolls at once to keep a card in place, while the cards take a moment to move.
+/// This gives the scrolling back at first and lets go of it at the same pace.
+private struct ScrollCushion: GeometryEffect {
+    private let target: CGFloat
+    var animatableData: CGFloat
+
+    init(scrolled: CGFloat) {
+        target = scrolled
+        animatableData = scrolled
+    }
+
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 0, y: target - animatableData))
+    }
+}
+
+/// Puts each view in its own frame.
+private struct Placed: Layout {
+    let frames: [CGRect]
+    let height: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        CGSize(width: proposal.width ?? 0, height: height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (subview, frame) in zip(subviews, frames) {
+            subview.place(at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY), proposal: ProposedViewSize(frame.size))
         }
     }
 }

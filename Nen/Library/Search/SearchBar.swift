@@ -1,98 +1,93 @@
 import SwiftUI
 
-/// The search field, with the filters that are on inside it and the ones to choose from below.
-struct SearchBar: View {
+/// The search field in the toolbar, with the number of saves found.
+struct SearchField: View {
     @Bindable var model: LibraryModel
-    /// Room for the buttons that sit here while the sidebar is hidden.
-    var leadingInset: CGFloat = .zero
+    /// Set by the toolbar to open the field where only its icon fits, and cleared once the
+    /// field has lost the keyboard.
+    @Binding var isSearching: Bool
 
     @FocusState private var isFocused: Bool
-    /// True while Tab is on one of the filters, which would otherwise go as soon as the field loses focus.
-    @FocusState private var isInFilters: Bool
-    @State private var isPickingColour = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NenSpacing.s3) {
-            field
-                .frame(maxWidth: NenContainer.md)
-            // Only while searching, so the library itself stays in front the rest of the time.
-            if isFocused || isInFilters || isPickingColour || model.query.isActive {
-                FilterBar(model: model, isPickingColour: $isPickingColour)
-                    .focused($isInFilters)
-            }
-        }
-        .padding(.vertical, NenSpacing.s4)
-        .padding(.horizontal, LibraryMetrics.contentPadding)
-        .padding(.leading, leadingInset)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .overlay(alignment: .bottom) { NenColor.border.frame(height: NenStroke.hairline) }
-        .onChange(of: model.searchFocusRequests) { isFocused = true }
-        // Hands the keyboard to the detail view.
-        .onChange(of: model.openItemID) { if model.openItemID != nil { isFocused = false } }
-    }
-
-    private var field: some View {
-        HStack(spacing: NenSpacing.s3) {
+        HStack(spacing: NenSpacing.s1 + LibraryMetrics.rowGap) {
             NenIcon(.search2Line)
+                .foregroundStyle(NenColor.brand)
                 .accessibilityHidden(true)
-            if LibraryQuery.Filter.allCases.contains(where: model.query.has) {
-                ViewThatFits(in: .horizontal) {
-                    chips
-                    ScrollView(.horizontal) { chips }.scrollIndicators(.never)
-                }
-            }
-            TextField(text: $model.query.text, prompt: Text(placeholder).foregroundStyle(NenColor.textMuted)) { Text(placeholder) }
+            TextField(text: $model.query.text, prompt: Text("Search").foregroundStyle(NenColor.textMuted)) { Text(label) }
                 .textFieldStyle(.plain)
+                .nenText(.sm)
+                .foregroundStyle(NenColor.text)
                 .focused($isFocused)
-                .frame(minWidth: LibraryMetrics.minSearchTextWidth, maxWidth: .infinity)
+                .frame(maxWidth: .infinity)
                 .onChange(of: model.query.text) { takeHexCode(digits: 6...6) }
                 .onSubmit(submit)
                 .onKeyPress(.escape) {
-                    if model.query.isActive { model.clearSearch() } else { isFocused = false }
+                    cancel()
                     return .handled
                 }
+                // macOS may send Esc as a cancel command instead of a key press.
+                .onExitCommand(perform: cancel)
                 .onKeyPress(.downArrow) { moveCursor(by: 1) }
                 .onKeyPress(.upArrow) { moveCursor(by: -1) }
                 .onKeyPress(.delete) { removeLastFilter() }
             if model.query.isActive {
+                let count = model.visibleItems.count
+                hint(count.formatted())
+                    .monospacedDigit()
+                    .accessibilityLabel(count == 1 ? Text("1 save") : Text("\(count) saves"))
                 Button { model.clearSearch() } label: {
-                    NenIcon(.closeCircleFill)
-                        .foregroundStyle(NenColor.textSubtle)
+                    NenIcon(.closeLine, size: NenIconSize.small)
+                        .foregroundStyle(NenColor.textMuted)
+                        .frame(width: NenIconSize.regular, height: NenIconSize.regular)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Clear search")
                 .help("Clear search")
+            } else {
+                hint("⌘F").accessibilityHidden(true)
             }
         }
-        .nenFieldChrome(size: .regular, isFocused: isFocused)
+        .lineLimit(1)
+        .padding(.leading, NenSpacing.s2 + LibraryMetrics.rowGap)
+        .padding(.trailing, NenSpacing.s3)
+        .frame(height: NenControlSize.regular.height)
+        .background(RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous).fill(NenColor.bg))
+        .overlay {
+            RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
+                .strokeBorder(isFocused ? NenColor.brand : NenColor.ring, lineWidth: NenStroke.hairline)
+                .padding(-NenStroke.hairline)
+        }
         .contentShape(Rectangle())
         .onTapGesture { isFocused = true }
-    }
-
-    private var chips: some View {
-        HStack(spacing: NenSpacing.s1) {
-            ForEach(LibraryQuery.Filter.allCases.filter(model.query.has), id: \.self) { filter in
-                NenFilterChip(model.name(of: filter)) {
-                    model.query.clear(filter)
-                } icon: {
-                    if filter == .colour {
-                        NenSwatch(colour: Color(hexString: model.query.colour) ?? NenColor.surface, size: NenIconSize.small)
-                    } else {
-                        NenIcon(model.symbol(of: filter), size: NenIconSize.small)
-                    }
-                }
-                .fixedSize()
-            }
+        .onAppear {
+            // A turn later, when the field is in the window.
+            if isSearching { DispatchQueue.main.async { isFocused = true } }
         }
+        .onChange(of: model.searchFocusRequests) { isFocused = true }
+        .onChange(of: isFocused) { isSearching = isFocused }
+        // Hands the keyboard to the detail view.
+        .onChange(of: model.openItemID) { if model.openItemID != nil { isFocused = false } }
     }
 
-    /// Says what will be searched: the place that is open, unless that is everything.
-    private var placeholder: String {
+    private func hint(_ text: String) -> some View {
+        Text(text)
+            .nenText(.key)
+            .foregroundStyle(NenColor.textMuted)
+            .fixedSize()
+    }
+
+    /// Says to VoiceOver what will be searched: the place that is open, unless that is everything.
+    private var label: String {
         switch model.section {
         case .inbox, .all, .tags: String(localized: "Search your library")
         case .favorites, .trash, .space, .tag: String(localized: "Search \(model.title(for: model.section))")
         }
+    }
+
+    private func cancel() {
+        if model.query.isActive { model.clearSearch() } else { isFocused = false }
     }
 
     private func submit() {

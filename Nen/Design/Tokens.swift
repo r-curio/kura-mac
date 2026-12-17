@@ -53,9 +53,13 @@ enum NenPalette {
     /// Vermilion, the sun in the logo, means only "unread / unsorted". A small dot, never text,
     /// a large fill or an error.
     static let accent = ColorToken(name: "accent", value: 0xD8402A)
+    /// The slider's track, and its filled part while it is off.
+    static let track = ColorToken(name: "track", value: 0xCDD3DC)
+    static let trackOff = ColorToken(name: "track-off", value: 0xE8E6E0)
 
     static let all: [ColorToken] = [
         bg, sheet, surface, border, ring, iconOff, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
+        track, trackOff,
     ]
 }
 
@@ -73,6 +77,8 @@ enum NenColor {
     static let brand = NenPalette.brand.color
     static let onDark = NenPalette.onDark.color
     static let accent = NenPalette.accent.color
+    static let track = NenPalette.track.color
+    static let trackOff = NenPalette.trackOff.color
 }
 
 // MARK: - Spacing, radius, size
@@ -109,6 +115,8 @@ enum NenStroke {
     static let hairline: CGFloat = 1
     /// The ring around a selected card, and the white edge around marks on pictures.
     static let ring: CGFloat = 2
+    /// The slider's thumb.
+    static let thumb: CGFloat = 1.5
 }
 
 enum NenOpacity {
@@ -132,6 +140,12 @@ enum NenMotion {
     static let quick = 0.15
 }
 
+enum NenSliderSize {
+    static let width: CGFloat = 132
+    static let track: CGFloat = 3
+    static let thumb: CGFloat = 16
+}
+
 // MARK: - Type
 
 enum NenTextSize {
@@ -151,7 +165,7 @@ enum NenTextSize {
 
 enum NenLeading {
     static let sm: CGFloat = 20
-    static let base: CGFloat = 23
+    static let base: CGFloat = 24
     static let heading: CGFloat = 24
     static let lg: CGFloat = 26
     static let title: CGFloat = 32
@@ -205,7 +219,7 @@ struct NenTextStyle: Sendable, Equatable {
     /// Display headlines: Zen Old Mincho, only for big moments.
     static let display = NenTextStyle(family: .display, size: NenTextSize.display, leading: NenLeading.display, tracking: NenTracking.tight, weight: .regular)
     /// View titles.
-    static let title = NenTextStyle(family: .display, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.tight, weight: .regular)
+    static let title = NenTextStyle(family: .display, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.normal, weight: .regular)
     static let lg = NenTextStyle(family: .sans, size: NenTextSize.lg, leading: NenLeading.lg, tracking: NenTracking.normal, weight: .regular)
     static let heading = NenTextStyle(family: .sans, size: NenTextSize.heading, leading: NenLeading.heading, tracking: NenTracking.normal, weight: .semibold)
     static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)
@@ -216,7 +230,8 @@ struct NenTextStyle: Sendable, Equatable {
 }
 
 extension NSFont {
-    var nenLineHeight: CGFloat { ceil(ascender - descender + leading) }
+    /// The height SwiftUI gives a line, which rounds each part by itself.
+    var nenLineHeight: CGFloat { ascender.rounded() - descender.rounded() + leading.rounded() }
 }
 
 extension View {

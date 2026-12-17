@@ -111,7 +111,9 @@ final class LibraryModel {
         var apps: [String]?
         var sites: [String]?
         var spaceCounts: [UUID: Int]?
-        var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, items: [Item])?
+        var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, order: LibraryViewOptions.Order, items: [Item])?
+        var sorted: (section: LibrarySection, order: LibraryViewOptions.Order, items: [Item])?
+        var placed: (layout: MasonryLayout, items: [Item], placement: MasonryLayout.Placement)?
     }
     @ObservationIgnored var known = Known()
     private(set) var hasLoaded = false
@@ -119,11 +121,15 @@ final class LibraryModel {
     @ObservationIgnored let index: LibraryIndex?
     /// Spaces whose nested ones are folded away. Remembered on this Mac, not in the library.
     var collapsedSpaces: Set<UUID> {
-        didSet { defaults.set(collapsedSpaces.map(\.uuidString).sorted(), forKey: Self.collapsedKey) }
+        didSet { defaults?.set(collapsedSpaces.map(\.uuidString).sorted(), forKey: Self.collapsedKey) }
     }
     static let collapsedKey = "CollapsedSpaces"
-    @ObservationIgnored private let defaults: UserDefaults
     var section: LibrarySection = .inbox { didSet { if section != oldValue { sectionChanged(from: oldValue) } } }
+    /// The places opened, for the back and forward buttons.
+    var history = PlaceHistory()
+    /// Card size, order and layout.
+    var view: LibraryViewOptions { didSet { if view != oldValue, let defaults { view.save(to: defaults) } } }
+    @ObservationIgnored private let defaults: UserDefaults?
 
     /// The words, colour and filters in the search field.
     var query = LibraryQuery() { didSet { if query != oldValue { queryChanged(from: oldValue) } } }
@@ -131,7 +137,10 @@ final class LibraryModel {
     var textMatches: [UUID]?
     @ObservationIgnored var textSearch: Task<Void, Never>?
     /// Searching from the Inbox or the list of tags moves to All saves; clearing the search goes back here.
-    @ObservationIgnored var sectionBeforeSearch: LibrarySection?
+    /// Until then All saves is a detour and not a place that was opened.
+    @ObservationIgnored var sectionBeforeSearch: LibrarySection? {
+        didSet { if oldValue != nil, sectionBeforeSearch == nil { history.open(section) } }
+    }
     /// Goes up each time the search field should take the keyboard.
     var searchFocusRequests = 0
     /// The item the keyboard is on.
@@ -145,6 +154,12 @@ final class LibraryModel {
     @ObservationIgnored var selectionAnchor: UUID?
     /// The width the grid has for its columns, so the arrow keys know what is beside what.
     @ObservationIgnored var gridWidth: CGFloat = 0
+    /// Where the cards on screen are.
+    @ObservationIgnored let cardFrames = CardFrames()
+    /// The card that stays put while the card size changes.
+    @ObservationIgnored var heldCard: CardFrames.Held?
+    /// How far the grid has been scrolled in all to keep that card in place.
+    var heldScroll: CGFloat = 0
 
     /// Things fall into the empty library's box once per window, not again after each search.
     @ObservationIgnored var hasSeenArchiveBox = false
@@ -177,15 +192,17 @@ final class LibraryModel {
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
-    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, defaults: UserDefaults = .standard, loader: @escaping Loader) {
+    /// Without `defaults` nothing about the view is remembered, as in tests.
+    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, defaults: UserDefaults? = nil, loader: @escaping Loader) {
         self.store = store
         self.index = index
         self.defaults = defaults
-        collapsedSpaces = Set((defaults.stringArray(forKey: Self.collapsedKey) ?? []).compactMap(UUID.init))
+        view = defaults.map(LibraryViewOptions.init) ?? LibraryViewOptions()
+        collapsedSpaces = Set((defaults?.stringArray(forKey: Self.collapsedKey) ?? []).compactMap(UUID.init))
         self.loader = loader
     }
 
-    convenience init(store: LibraryStore, index: LibraryIndex? = nil, defaults: UserDefaults = .standard) {
+    convenience init(store: LibraryStore, index: LibraryIndex? = nil, defaults: UserDefaults? = nil) {
         self.init(store: store, index: index, defaults: defaults) { known in
             // A dispatch queue rather than a task: syncing the index can wait on another
             // process, and tasks must not block the few threads they share.
@@ -318,6 +335,7 @@ final class LibraryModel {
     /// Falls back to All when the selected Space is deleted, and to the list of tags when the
     /// selected tag is no longer used.
     func keepSectionValid() {
+        keepHistoryValid()
         switch section {
         case .inbox, .all, .favorites, .tags, .trash: break
         case .space(let id): if !snapshot.spaces.contains(where: { $0.id == id }) { section = .all }
@@ -331,6 +349,7 @@ final class LibraryModel {
         clearSelection()
         cursor = nil
         highlightedTag = nil
+        if sectionBeforeSearch == nil { history.open(section) }
         // The list of tags has no saves to search or filter.
         if section == .tags, query.isActive {
             sectionBeforeSearch = nil

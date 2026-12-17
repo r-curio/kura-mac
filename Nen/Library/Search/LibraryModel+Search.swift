@@ -4,19 +4,33 @@ import Foundation
 extension LibraryModel {
     /// What the grid or the result list shows, in order.
     var visibleItems: [Item] {
-        let snapshot = snapshot, section = section, query = query, matches = textMatches
-        if let visible = known.visible, visible.section == section, visible.query == query, visible.matches == matches {
+        let snapshot = snapshot, section = section, query = query, matches = textMatches, order = view.order
+        if let visible = known.visible, visible.section == section, visible.query == query, visible.matches == matches, visible.order == order {
             return visible.items
         }
-        var items = items(in: section)
+        var items = sortedItems(in: section, order)
         if query.isActive { items = query.matches(in: items, ranked: matches, pixelSizes: snapshot.pixelSizes) }
-        known.visible = (section, query, matches, items)
+        known.visible = (section, query, matches, order, items)
+        return items
+    }
+
+    /// Kept apart from the search, so typing doesn't put every save in order again.
+    private func sortedItems(in section: LibrarySection, _ order: LibraryViewOptions.Order) -> [Item] {
+        if let sorted = known.sorted, sorted.section == section, sorted.order == order { return sorted.items }
+        let items = order.sorted(items(in: section))
+        known.sorted = (section, order, items)
         return items
     }
 
     /// True once there are results for typed words, which are listed with the match in view.
     /// Filters and colours alone keep the grid, where pictures are easier to compare.
     var showsResultList: Bool { query.hasText && textMatches != nil }
+
+    /// True while a list is shown rather than the grid.
+    var showsList: Bool { showsResultList || view.layout == .list }
+
+    /// Typed words and colours put the best match first, whatever the order chosen for the library.
+    var isRanked: Bool { query.hasText || query.colour != nil }
 
     /// The result the keyboard is on.
     func currentResult(in items: [Item]) -> UUID? {
