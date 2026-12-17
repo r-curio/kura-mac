@@ -123,12 +123,7 @@
   for (const type of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
-  addEventListener("pagehide", () => {
-    for (const card of cards.values()) {
-      card.saveNote();
-      card.failed.forEach((change) => card.send(change));
-    }
-  });
+  addEventListener("pagehide", () => cards.forEach((card) => card.saveNote()));
 
   // MARK: - A card
 
@@ -136,6 +131,8 @@
     constructor(data) {
       this.id = data.id;
       this.sentNote = "";
+      /** Every version sent. Nen leaves the note alone if it holds anything else, written in the app since. */
+      this.sentNotes = [""];
       /** Changes shown in the card that Nen doesn't have yet: on their way, or failed. */
       this.unsaved = [];
       this.card = el("div", "card hidden");
@@ -209,17 +206,26 @@
 
     /** Tries again what failed, and stays open if it still can't be saved. Closing it once more, with
      *  nothing changed since, gives that up. */
-    async close({ isAutomatic = false } = {}) {
+    close({ isAutomatic = false } = {}) {
       clearTimeout(this.timer);
+      if (!isAutomatic) this.isLeaving = true;
+      this.closing ??= this.finish().finally(() => {
+        this.closing = null;
+        this.isLeaving = false;
+      });
+      return this.closing;
+    }
+
+    async finish() {
       this.saveNote();
       this.failed.forEach((change) => this.send(change));
       while (this.unsaved.some((change) => !change.hasFailed)) await Promise.all(this.unsaved.map((change) => change.sending));
       if (this.failed.length && !this.wasAskedToClose) {
-        this.wasAskedToClose = true;
+        this.wasAskedToClose = this.isLeaving;
         return;
       }
       // Someone came back to it while the last change was on its way.
-      if (isAutomatic && (this.isHovered || this.isFocused)) return;
+      if (!this.isLeaving && (this.isHovered || this.isFocused)) return;
       this.card.classList.add("hidden");
       if (cards.get(this.id) === this) cards.delete(this.id);
       setTimeout(() => {
@@ -241,6 +247,7 @@
     }
 
     send(change) {
+      change.isRetry = change.hasFailed;
       change.hasFailed = false;
       change.sending = send({ ...change.message, id: this.data.itemID }).then((answer) => {
         change.hasFailed = answer?.type !== "edited";
@@ -254,11 +261,16 @@
     drawError() {
       this.error?.remove();
       const { failed } = this;
-      if (!failed.length) return;
+      if (!failed.length) {
+        if (!this.unsaved.some((change) => change.isRetry)) return;
+        this.error = this.message("Saving");
+        this.card.append(this.error);
+        return;
+      }
       const notes = failed.filter((change) => change.about === "note").length;
       const text = !notes ? "Couldn’t save the tags" : notes === failed.length ? "Couldn’t save the note" : "Couldn’t save your changes";
       // The page has outlived the extension, which can't be reached again from here.
-      if (!chrome.runtime?.id) this.error = this.message(`${text}, reload the page to try again`);
+      if (!chrome.runtime?.id) this.error = this.message(`${text}, ${notes ? "copy it and reload the page" : "reload the page to add them"}`);
       else this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
       this.card.append(this.error);
     }
@@ -418,7 +430,8 @@
       clearTimeout(this.pause);
       if (this.draft === undefined || this.draft === this.sentNote) return;
       this.sentNote = this.draft;
-      this.change({ type: "note", text: this.draft });
+      this.change({ type: "note", text: this.draft, known: this.sentNotes.slice(-50) });
+      this.sentNotes.push(this.draft);
     }
   }
 

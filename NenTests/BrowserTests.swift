@@ -172,6 +172,9 @@ struct BrowserTests {
         #expect(item.inInbox)
         #expect(await session.reply(to: ["type": "note", "id": id, "text": "Late", "deadline": 1000]) == ["type": "failed", "reason": "library"])
         #expect(try store.item(id: item.id).note == "Try this weight")
+        // Changed in the app since, so a late try from the card leaves it alone.
+        #expect(await session.reply(to: ["type": "note", "id": id, "text": "Old", "known": [""]]) == ["type": "failed", "reason": "library"])
+        #expect(await session.reply(to: ["type": "note", "id": id, "text": "Newer", "known": ["", "Try this weight"]])?.object?["type"] == "edited")
         _ = await session.reply(to: ["type": "note", "id": id, "text": ""])
         #expect(try store.item(id: item.id).note == nil)
     }

@@ -12,9 +12,9 @@ import UniformTypeIdentifiers
 ///     end                       saved, duplicate or failed
 ///     tags                      every tag in the library, most used first
 ///     addTag, removeTag         id, tag: the item's tags after the change
-///     note                      id, text: done
+///     note                      id, text: done, unless `known` is given and the note is none of those
 ///
-/// The last three can carry a `deadline` in milliseconds since 1970, after which they aren't made.
+/// The edits can carry a `deadline` in milliseconds since 1970, after which they aren't made.
 actor BrowserSession {
     private let store: LibraryStore
     private let browser: FrontmostApp?
@@ -68,12 +68,23 @@ actor BrowserSession {
                 let known = try allTags(limit: .max).first { Tags.matches($0, tag) } ?? tag
                 return try edit(fields) { $0.tags = Tags.adding(known, to: $0.tags) }
             case "removeTag":
-                guard let tag = fields["tag"]?.string.flatMap(Tags.normalised) else { throw Failure.invalid }
-                return try edit(fields) { $0.tags = Tags.removing(tag, from: $0.tags) }
+                guard let tag = fields["tag"]?.string else { throw Failure.invalid }
+                return try edit(fields) {
+                    $0.tags = Tags.removing(tag, from: $0.tags)
+                    if let usual = Tags.normalised(tag) { $0.tags = Tags.removing(usual, from: $0.tags) }
+                }
             case "note":
                 guard let text = fields["text"]?.string else { throw Failure.invalid }
-                let note = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxNoteLength))
-                return try edit(fields) { $0.note = note.isEmpty ? nil : note }
+                let note = Self.note(text)
+                let known = fields["known"]?.array.map { $0.map { Self.note($0.string ?? "") } + [note] }
+                var wasChanged = false
+                let reply = try edit(fields) {
+                    // Written in the app since: the newer words stay.
+                    wasChanged = known.map { [current = $0.note] in !$0.contains(current) } ?? false
+                    if !wasChanged { $0.note = note }
+                }
+                guard !wasChanged else { throw Failure.library }
+                return reply
             default:
                 throw Failure.invalid
             }
@@ -181,6 +192,11 @@ actor BrowserSession {
 
     private func allTags(limit: Int = maxTags) throws -> [String] {
         Tags.counts(in: try store.allItems()).prefix(limit).map(\.name)
+    }
+
+    private static func note(_ text: String) -> String? {
+        let note = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(maxNoteLength))
+        return note.isEmpty ? nil : note
     }
 
     private func edit(_ fields: [String: JSONValue], _ change: (inout Item) -> Void) throws -> JSONValue {
