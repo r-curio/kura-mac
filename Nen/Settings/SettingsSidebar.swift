@@ -18,7 +18,7 @@ struct SettingsSidebar: View {
             .padding(.bottom, NenSpacing.s4 + NenSpacing.s1)
             ForEach(SettingsPage.allCases) { page in
                 Button { navigation.show(page) } label: {
-                    NenSidebarRow(title: page.title, leading: .icon(page.icon), isSelected: page == navigation.page)
+                    NenSidebarRow(title: page.title, leading: .icon(page.icon), isSelected: page == navigation.page.sidebarPage)
                 }
                 .buttonStyle(.plain)
             }

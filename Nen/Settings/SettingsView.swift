@@ -41,7 +41,8 @@ struct SettingsView: View {
                 case .appearance: AppearanceSettings()
                 case .sync: SyncSettings()
                 case .ai: AISettings()
-                case .about: AboutSettings()
+                case .about: AboutSettings(navigation: navigation)
+                case .credits: CreditsSettings()
                 }
             }
             .onChange(of: navigation.revealed, initial: true) {

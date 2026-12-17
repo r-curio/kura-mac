@@ -3,6 +3,14 @@ import Foundation
 /// A page in Settings, in sidebar order.
 enum SettingsPage: String, CaseIterable, Identifiable {
     case general, appearance, sync, ai, about
+    /// Opened from About.
+    case credits
+
+    /// The pages in the sidebar, which leaves out Credits.
+    static let allCases: [SettingsPage] = [.general, .appearance, .sync, .ai, .about]
+
+    /// The row that stays selected in the sidebar.
+    var sidebarPage: SettingsPage { self == .credits ? .about : self }
 
     var id: Self { self }
 
@@ -13,6 +21,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .sync: String(localized: "Sync")
         case .ai: String(localized: "AI")
         case .about: String(localized: "About")
+        case .credits: String(localized: "Credits")
         }
     }
 
@@ -22,7 +31,7 @@ enum SettingsPage: String, CaseIterable, Identifiable {
         case .appearance: .palette2Fill
         case .sync: .cloudFill
         case .ai: .sparklesFill
-        case .about: .informationFill
+        case .about, .credits: .informationFill
         }
     }
 }
