@@ -121,6 +121,13 @@ final class LibraryDropView: NSView {
             AppActions.shared.perform(.openSettings)
             return true
         }
+        // The key monitor handles these too, except while typing.
+        if modifiers == .command, let key = event.charactersIgnoringModifiers, key == "[" || key == "]",
+            !model.settings.isOpen, model.openItem == nil {
+            window?.makeFirstResponder(nil)
+            if key == "[" { model.goBack() } else { model.goForward() }
+            return true
+        }
         return super.performKeyEquivalent(with: event)
     }
 

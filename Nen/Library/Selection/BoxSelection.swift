@@ -1,18 +1,55 @@
 import SwiftUI
 
-/// Where the cards on screen are. Not observed: cards report it as they lay out.
+/// Where the cards are in the grid, and the part of it in view. Not observed: the grid reports both as it lays out.
 @MainActor
 final class CardFrames {
     nonisolated static let space = "library grid"
 
-    private var frames: [UUID: CGRect] = [:]
-    /// Cards that scroll away during a drag are still inside its box.
-    var isDragging = false
+    var frames: [UUID: CGRect] = [:]
+    var visible = CGRect.zero
+    /// Where the grid starts, below anything above it such as Empty Trash.
+    var top = LibraryMetrics.contentPadding
 
-    func set(_ frame: CGRect, for id: UUID) { frames[id] = frame }
-    func remove(_ id: UUID) { if !isDragging { frames[id] = nil } }
+    /// Rebuilt when the items or their places change. The same places can hold other items.
+    func place(_ items: [Item], _ placement: MasonryLayout.Placement) {
+        frames = Dictionary(zip(items.map(\.id), placement.frames.map(inContent))) { $1 }
+    }
+
+    /// From the grid's own coordinates to those of everything that scrolls.
+    func inContent(_ frame: CGRect) -> CGRect { frame.offsetBy(dx: LibraryMetrics.contentPadding, dy: top) }
+
+    /// The part of the grid to build: what is in view and one window more above and below. Moves
+    /// a window at a time, so most scrolling builds nothing.
+    static func built(around visible: CGRect) -> CGRect {
+        let window = max(visible.height, 1)
+        let page = (visible.minY / window).rounded(.down)
+        return CGRect(x: 0, y: (page - 1) * window, width: .greatestFiniteMagnitude, height: window * 4)
+    }
+
     func contains(_ point: CGPoint) -> Bool { frames.values.contains { $0.contains(point) } }
     func cards(in box: CGRect) -> Set<UUID> { Set(frames.filter { $0.value.intersects(box) }.keys) }
+
+    /// A card and where it sits in the window, so the grid can be put back around it.
+    struct Held: Equatable {
+        var id: UUID
+        /// The point of the card that lies the same share of the way down the window, as `scrollTo` counts it.
+        var anchor: UnitPoint
+
+        /// What is in view once `card` is back in place.
+        func visible(around card: CGRect, height: CGFloat) -> CGRect {
+            CGRect(x: card.minX, y: card.minY - anchor.y * (height - card.height), width: card.width, height: height)
+        }
+    }
+
+    /// The card nearest the middle of the window. `nil` at the top of the grid, which stays at the top.
+    func cardToHold() -> Held? {
+        guard visible.minY > top else { return nil }
+        let inView = frames.filter { $0.value.intersects(visible) }
+        guard let (id, card) = inView.min(by: { abs($0.value.midY - visible.midY) < abs($1.value.midY - visible.midY) }) else { return nil }
+        let room = visible.height - card.height
+        let share = room == 0 ? 0.5 : (card.minY - visible.minY) / room
+        return Held(id: id, anchor: UnitPoint(x: 0.5, y: min(max(share, 0), 1)))
+    }
 }
 
 /// Dragging from an empty spot selects every card the box touches. Clicking one clears the selection.
@@ -42,8 +79,9 @@ struct BoxSelection: ViewModifier {
                     .onEnded { _ in
                         drag = nil
                         startedOnCard = false
-                        frames.isDragging = false
-                    }
+                    },
+                // A row in the list takes the whole width, with no empty spot to start from.
+                including: model.showsList ? .subviews : .all
             )
             .overlay(alignment: .topLeading) {
                 if let box = drag?.box {
@@ -64,14 +102,12 @@ struct BoxSelection: ViewModifier {
             startedOnCard = frames.contains(value.startLocation)
             guard !startedOnCard else { return }
             endTextEditing()
-            frames.isDragging = true
             let adds = !NSEvent.modifierFlags.isDisjoint(with: [.shift, .command])
             drag = Drag(box: .zero, kept: adds ? model.selection : [])
         }
         let start = value.startLocation, end = value.location
         let box = CGRect(x: min(start.x, end.x), y: min(start.y, end.y), width: abs(end.x - start.x), height: abs(end.y - start.y))
         drag?.box = box
-        let selected = (drag?.kept ?? []).union(frames.cards(in: box))
-        if selected != model.selection { model.selection = selected }
+        model.select(boxed: frames.cards(in: box), keeping: drag?.kept ?? [])
     }
 }

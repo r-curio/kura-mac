@@ -1,33 +1,25 @@
 import SwiftUI
 
-/// The filters that aren't on yet. Choosing one moves it into the search field.
-struct FilterBar: View {
+/// The filters to choose from. One that is on has a check, and choosing it again takes it off.
+struct FilterMenu: View {
     @Bindable var model: LibraryModel
-    @Binding var isPickingColour: Bool
+
+    @State private var isPickingColour = false
 
     var body: some View {
-        FlowLayout {
-            ForEach(LibraryQuery.Filter.allCases.filter { !model.query.has($0) && isUseful($0) }, id: \.self) { filter in
+        ToolbarMenu(label: String(localized: "Filter"), icon: .filter2Line) {
+            ForEach(LibraryQuery.Filter.allCases.filter(isUseful), id: \.self) { filter in
                 switch filter {
-                case .inbox:
-                    Button { model.query.inboxOnly = true } label: { Label("Unsorted", icon: .inboxLine) }
-                        .buttonStyle(.nen(size: .small))
-                case .colour:
-                    Button { isPickingColour = true } label: { FilterLabel(name: filter.name) }
-                        .buttonStyle(.nen(size: .small))
-                        .popover(isPresented: $isPickingColour, arrowEdge: .bottom) {
-                            ColourPicker { hex in
-                                isPickingColour = false
-                                model.query.colour = hex
-                            }
-                        }
-                default:
-                    Menu { choices(for: filter) } label: { FilterLabel(name: filter.name) }
-                        .menuStyle(.button)
-                        .menuIndicator(.hidden)
-                        .buttonStyle(.nen(size: .small))
-                        .fixedSize()
+                case .inbox: Toggle(filter.name, isOn: $model.query.inboxOnly)
+                case .colour: Button("\(filter.name)…") { isPickingColour = true }
+                default: Menu(filter.name) { choices(for: filter) }
                 }
+            }
+        }
+        .popover(isPresented: $isPickingColour, arrowEdge: .bottom) {
+            ColourPicker { hex in
+                isPickingColour = false
+                model.query.colour = hex
             }
         }
     }
@@ -47,54 +39,65 @@ struct FilterBar: View {
         switch filter {
         case .type:
             ForEach(model.usedTypes, id: \.self) { type in
-                Button { model.query.type = type } label: { Label(type.name, icon: type.symbol) }
+                Toggle(isOn: isOn(\.type, type)) { Label(type.name, icon: type.symbol) }
             }
         case .space:
             ForEach(model.spaces) { space in
-                Button(space.name) { model.query.spaceIDs = [space.id] }
+                Toggle(space.name, isOn: Binding { model.query.spaceIDs == [space.id] } set: { model.query.spaceIDs = $0 ? [space.id] : [] })
             }
         case .tag:
             ForEach(model.usedTags, id: \.self) { tag in
-                Button(tag) { model.query.tag = tag }
+                Toggle(tag, isOn: isOn(\.tag, tag))
             }
         case .source:
             Section {
                 ForEach(model.usedApps, id: \.self) { app in
-                    Button(app) { model.query.source = .app(app) }
+                    Toggle(app, isOn: isOn(\.source, .app(app)))
                 }
             }
             Section {
                 ForEach(model.usedSites, id: \.self) { site in
-                    Button(site) { model.query.source = .site(site) }
+                    Toggle(site, isOn: isOn(\.source, .site(site)))
                 }
             }
         case .date:
             ForEach(LibraryQuery.DateRange.allCases, id: \.self) { range in
-                Button(range.name) { model.query.date = range }
+                Toggle(range.name, isOn: isOn(\.date, range))
             }
         case .orientation:
             ForEach(LibraryQuery.Orientation.allCases, id: \.self) { orientation in
-                Button { model.query.orientation = orientation } label: { Label(orientation.name, icon: orientation.symbol) }
+                Toggle(isOn: isOn(\.orientation, orientation)) { Label(orientation.name, icon: orientation.symbol) }
             }
         case .size:
             ForEach(LibraryQuery.SizeRange.allCases, id: \.self) { size in
-                Button(size.name) { model.query.size = size }
+                Toggle(size.name, isOn: isOn(\.size, size))
             }
         case .colour, .inbox:
             EmptyView()
         }
     }
+
+    private func isOn<Value: Equatable>(_ filter: WritableKeyPath<LibraryQuery, Value?>, _ value: Value) -> Binding<Bool> {
+        Binding { model.query[keyPath: filter] == value } set: { model.query[keyPath: filter] = $0 ? value : nil }
+    }
 }
 
-private struct FilterLabel: View {
-    let name: String
+/// The filters that are on, in a row under the toolbar. Clicking one takes it off.
+struct ActiveFilters: View {
+    let model: LibraryModel
 
     var body: some View {
-        HStack(spacing: NenSpacing.s2) {
-            Text(name)
-            NenIcon(.downLine, size: NenIconSize.small)
-                .foregroundStyle(NenColor.textMuted)
-                .accessibilityHidden(true)
+        FlowLayout {
+            ForEach(LibraryQuery.Filter.allCases.filter(model.query.has), id: \.self) { filter in
+                NenFilterChip(model.name(of: filter)) {
+                    model.query.clear(filter)
+                } icon: {
+                    // The other names say enough by themselves.
+                    if filter == .colour {
+                        NenSwatch(colour: Color(hexString: model.query.colour) ?? NenColor.surface, size: NenIconSize.small)
+                    }
+                }
+            }
         }
     }
 }
@@ -130,20 +133,6 @@ extension LibraryModel {
         case .orientation: query.orientation?.name ?? ""
         case .size: query.size?.name ?? ""
         case .inbox: filter.name
-        }
-    }
-
-    func symbol(of filter: LibraryQuery.Filter) -> NenIconName {
-        switch filter {
-        case .type: query.type?.symbol ?? .closeLine
-        case .space: .folderLine
-        case .tag: .hashtagLine
-        case .source: if case .site = query.source { .world2Line } else { .computerLine }
-        case .date: .timeLine
-        case .colour: .palette2Line
-        case .orientation: query.orientation?.symbol ?? .closeLine
-        case .size: .fullscreenLine
-        case .inbox: .inboxLine
         }
     }
 }

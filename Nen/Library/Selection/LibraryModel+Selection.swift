@@ -80,28 +80,50 @@ extension LibraryModel {
         revealed = id
     }
 
+    /// Scrolls to what is selected after a new order or layout, so the keys never act on a save out of sight.
+    func revealSelection() {
+        guard !selection.isEmpty else { return }
+        if cursor.map(selection.contains) != true { cursor = visibleItems.first { selection.contains($0.id) }?.id }
+        revealedNext = cursor
+    }
+
+    /// Selects the cards a box touches and what was selected before it. Saves that have gone since stay out.
+    func select(boxed: Set<UUID>, keeping kept: Set<UUID>) {
+        var selected = kept.union(boxed)
+        if !selected.isEmpty { selected.formIntersection(visibleItems.map(\.id)) }
+        if selected != selection { selection = selected }
+    }
+
     private func neighbour(of id: UUID, _ direction: Direction, in items: [Item]) -> UUID? {
         guard let index = items.firstIndex(where: { $0.id == id }) else { return nil }
-        if showsResultList {
+        if showsList {
             let next = direction == .up ? index - 1 : direction == .down ? index + 1 : index
             return items.indices.contains(next) && next != index ? items[next].id : nil
         }
-        let layout = MasonryLayout.library(width: gridWidth)
-        let heights = cardHeights(of: items, width: layout.columnWidth)
+        let layout = MasonryLayout.library(width: gridWidth, cardSize: view.cardSize)
+        let heights = placement(of: items, in: layout).frames.map(\.height)
         return layout.neighbour(of: index, direction, heights: heights).map { items[$0].id }
     }
 
-    func cardHeights(of items: [Item], width: CGFloat) -> [CGFloat] {
-        items.map {
-            CardSizing.estimatedHeight(of: CardContent(item: $0, aspectRatio: snapshot.pictures[$0.id]?.aspectRatio), width: width)
-        }
+    /// Where each card goes. Kept, as scrolling asks for it again.
+    func placement(of items: [Item], in layout: MasonryLayout) -> MasonryLayout.Placement {
+        let pictures = snapshot.pictures
+        if let placed = known.placed, placed.layout == layout, placed.items == items { return placed.placement }
+        let placement = layout.placement(forHeights: items.map {
+            CardSizing.height(of: CardContent(item: $0, aspectRatio: pictures[$0.id]?.aspectRatio), width: layout.columnWidth)
+        })
+        known.placed = (layout, items, placement)
+        return placement
     }
 }
 
 extension MasonryLayout {
+    /// The columns in the list of tags, which the card size slider leaves alone.
+    static func tags(width: CGFloat) -> MasonryLayout { library(width: width, cardSize: LibraryMetrics.defaultCardSize) }
+
     /// The library grid's columns for a given width.
-    static func library(width: CGFloat) -> MasonryLayout {
-        MasonryLayout(availableWidth: width, minColumnWidth: LibraryMetrics.minColumnWidth, spacing: LibraryMetrics.gridSpacing)
+    static func library(width: CGFloat, cardSize: CGFloat) -> MasonryLayout {
+        MasonryLayout(availableWidth: width, minColumnWidth: cardSize, spacing: LibraryMetrics.gridSpacing)
     }
 
     /// The card next to card `index`: above or below in its column, or the one most level

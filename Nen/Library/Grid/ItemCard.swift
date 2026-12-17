@@ -16,9 +16,9 @@ struct ItemCard: View {
             case .link(let title, let host, let ratio):
                 LinkCard(item: item, title: title, host: host, url: picture?.url, aspectRatio: ratio, width: width)
             case .quote(let text):
-                TextCard(text: text, style: content.quoteStyle, fill: NenColor.bg, outlined: true)
+                TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
             case .note(let text):
-                TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false)
+                TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false, width: width)
             }
         }
         .frame(width: width)
@@ -78,6 +78,7 @@ private struct LinkCard: View {
                     .nenText(NenTextStyle.base.weight(.medium))
                     .foregroundStyle(NenColor.text)
                     .lineLimit(LibraryMetrics.linkTitleLineLimit)
+                    .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
                 if let host {
                     Text(host)
                         .nenText(.sm)
@@ -93,25 +94,30 @@ private struct LinkCard: View {
     }
 }
 
-/// Quotes (white with a hairline) and notes (surface fill). The words keep their own punctuation.
+/// Quotes (white with a faint ring) and notes (surface fill). The words keep their own punctuation.
 private struct TextCard: View {
     let text: String
     let style: NenTextStyle
     let fill: Color
     let outlined: Bool
+    let width: CGFloat
 
     var body: some View {
         Text(text)
             .nenText(style)
             .foregroundStyle(NenColor.text)
             .lineLimit(LibraryMetrics.textCardLineLimit)
-            .frame(maxWidth: .infinity, alignment: .leading)
             .fixedSize(horizontal: false, vertical: true)
+            .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(LibraryMetrics.cardPadding)
             .background(cardShape.fill(fill))
             .overlay {
                 if outlined {
-                    cardShape.strokeBorder(NenColor.border, lineWidth: NenStroke.hairline)
+                    // Just outside the card, as around the white controls in the toolbar.
+                    RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
+                        .strokeBorder(NenColor.ring, lineWidth: NenStroke.hairline)
+                        .padding(-NenStroke.hairline)
                 }
             }
     }

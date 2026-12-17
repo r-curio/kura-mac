@@ -3,8 +3,7 @@ import CoreGraphics
 /// Places cards into equal-width columns, each card going to the column that is
 /// currently shortest (the leftmost one on a tie), so the columns end at similar heights.
 ///
-/// It only decides which card goes in which column; each column is then drawn as its own
-/// lazy stack, so only the cards on screen are built.
+/// The grid asks it where every card goes, then builds only the ones near the window.
 struct MasonryLayout: Equatable, Sendable {
     let columnCount: Int
     let columnWidth: CGFloat
@@ -33,6 +32,27 @@ struct MasonryLayout: Equatable, Sendable {
             bottoms[shortest] += (columns[shortest].count > 1 ? spacing : 0) + max(0, height)
         }
         return columns
+    }
+
+    /// Where every card goes, and how tall the grid is.
+    func placement(forHeights heights: [CGFloat]) -> Placement {
+        var frames = Array(repeating: CGRect.zero, count: heights.count)
+        var tallest: CGFloat = 0
+        for (column, cards) in columns(forHeights: heights).enumerated() {
+            var top: CGFloat = 0
+            for index in cards {
+                let height = max(0, heights[index])
+                frames[index] = CGRect(x: CGFloat(column) * (columnWidth + spacing), y: top, width: columnWidth, height: height)
+                top += height + spacing
+            }
+            tallest = max(tallest, top - spacing)
+        }
+        return Placement(frames: frames, height: max(0, tallest))
+    }
+
+    struct Placement: Equatable, Sendable {
+        var frames: [CGRect]
+        var height: CGFloat
     }
 
     /// The height of each column for `columns(forHeights:)`, cards and gaps included.

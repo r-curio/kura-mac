@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Results for typed words, best first, each with the part that matched.
+/// Saves in a list: the results for typed words, each with the part that matched, or a whole place.
 struct SearchResults: View {
     let model: LibraryModel
     let items: [Item]
@@ -11,7 +11,7 @@ struct SearchResults: View {
         LazyVStack(spacing: NenSpacing.s1) {
             ForEach(items) { item in
                 // Until something is selected, the row Return would open is marked.
-                let isCurrent = model.selection.isEmpty ? item.id == current : model.selection.contains(item.id)
+                let isCurrent = model.selection.isEmpty ? model.showsResultList && item.id == current : model.selection.contains(item.id)
                 ResultRow(model: model, item: item, words: words, isCurrent: isCurrent)
                     .modifier(ItemClicks(model: model, id: item.id))
                     .modifier(ItemMenu(model: model, item: item))
@@ -102,12 +102,7 @@ private struct ResultRow: View {
         }
     }
 
-    /// Quotes and notes usually have no title, so their words stand in for it.
-    private var title: String {
-        if !item.title.isEmpty { return item.title }
-        if let text = item.text, !text.isEmpty { return SearchMatch.singleLine(text) }
-        return item.source.url.map(ItemDetailText.address) ?? item.type.name
-    }
+    private var title: String { item.displayTitle }
 
     private var whereItIs: String {
         item.isUnsorted ? String(localized: "Unsorted") : model.spaces(of: item).first?.name ?? ""
@@ -148,5 +143,14 @@ private struct ResultThumbnail: View {
         .frame(width: size.width, height: size.height)
         .clipShape(cardShape)
         .accessibilityHidden(true)
+    }
+}
+
+extension Item {
+    /// Quotes and notes usually have no title, so their words stand in for it.
+    var displayTitle: String {
+        if !title.isEmpty { return title }
+        if let text, !text.isEmpty { return SearchMatch.singleLine(text) }
+        return source.url.map(ItemDetailText.address) ?? type.name
     }
 }

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A filter that is on, inside the search field. Clicking it takes it off.
+/// A filter that is on. Clicking it takes it off.
 struct NenFilterChip<Icon: View>: View {
     let name: String
     let remove: () -> Void
@@ -15,24 +15,21 @@ struct NenFilterChip<Icon: View>: View {
     @State private var isHovered = false
 
     var body: some View {
+        let size = NenControlSize.small
         let shape = RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)
         Button(action: remove) {
-            HStack(spacing: NenSpacing.s1) {
-                // The cross takes the icon's place, so the chip doesn't change width.
-                ZStack {
-                    icon.opacity(isHovered ? .zero : NenOpacity.full)
-                    NenIcon(.closeLine, size: NenIconSize.small).opacity(isHovered ? NenOpacity.full : .zero)
-                }
-                .frame(width: NenIconSize.regular, height: NenIconSize.regular)
+            HStack(spacing: NenSpacing.s2) {
+                icon
                 Text(name)
-                    .nenText(NenTextStyle.sm.weight(.medium))
+                    .nenText(size.textStyle.weight(.medium))
                     .lineLimit(1)
+                NenIcon(.closeLine, size: NenIconSize.small)
+                    .foregroundStyle(isHovered ? NenColor.text : NenColor.textMuted)
             }
             .foregroundStyle(NenColor.text)
-            .padding(.horizontal, NenSpacing.s2)
-            .frame(height: NenTextStyle.sm.leading)
+            .padding(.horizontal, size.horizontalPadding)
+            .frame(height: size.height)
             .background(shape.fill(NenColor.surface))
-            .overlay(shape.strokeBorder(NenColor.borderStrong, lineWidth: NenStroke.hairline))
             .contentShape(shape)
         }
         .buttonStyle(.plain)

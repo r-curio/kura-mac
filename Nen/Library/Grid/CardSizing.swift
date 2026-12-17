@@ -1,4 +1,4 @@
-import CoreGraphics
+import AppKit
 
 /// Sizes used by the library window. Every value is built from the design tokens.
 enum LibraryMetrics {
@@ -21,10 +21,11 @@ enum LibraryMetrics {
     /// How far the toolbar moves over to clear them.
     static let sheetActionsClearance = sheetActionsLeading + sheetActionsWidth + NenSpacing.s3
     static let stampHeight = NenSpacing.s9 * 2.75
-    /// Columns are at least this wide; the grid fits as many as the window allows.
-    static let minColumnWidth = NenSpacing.s9 * 2.5
+    /// The card size slider. Columns are at least this wide; the grid fits as many as the window allows.
+    static let cardSizes = NenSpacing.s9 * 1.5...NenSpacing.s9 * 4.5
+    static let defaultCardSize = NenSpacing.s9 * 2.85
     static let gridSpacing = NenSpacing.s3
-    static let contentPadding = NenSpacing.s6
+    static let contentPadding = NenSpacing.s4 + NenSpacing.s1
     static let cardPadding = NenSpacing.s4
 
     /// Width over height. Very tall screenshots and very wide banners are cropped to these,
@@ -34,16 +35,24 @@ enum LibraryMetrics {
     /// Used for a picture whose size isn't known yet.
     static let fallbackAspectRatio: CGFloat = 4 / 3
 
-    /// A quote this short or shorter is set larger.
-    static let shortQuoteLength = 40
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
+    static let resizeDuration = 0.2
+
+    // The toolbar.
+    static let toolbarHeight = NenSpacing.s8
+    static let toolbarGap = NenSpacing.s3
+    static let searchWidth = NenSpacing.s9 * 3
+    /// The search field gives up this much before anything leaves the toolbar.
+    static let minSearchWidth = NenSpacing.s9 * 2
+    /// Room for a place's name, such as "Unsorted".
+    static let minTitleWidth = NenSpacing.s9 + NenSpacing.s4
+    /// How far a long name shrinks before it is cut.
+    static let titleScale: CGFloat = 0.85
 
     // Search results.
     static let resultThumbnail = CGSize(width: NenSpacing.s9 * 1.5, height: NenSpacing.s9)
     static let resultPlaceWidth = NenSpacing.s9 * 1.5
-    /// What's left for typing when the search field is full of filters.
-    static let minSearchTextWidth = NenSpacing.s9 * 1.5
     static let colourColumns = 5
     /// The Space icon picker.
     static let iconColumns = 7
@@ -112,11 +121,6 @@ enum CardContent: Equatable {
         guard let first = text.first else { return text }
         return "“\"'‘«「".contains(first) ? text : "“\(text)”"
     }
-
-    var quoteStyle: NenTextStyle {
-        if case .quote(let text) = self, text.count <= LibraryMetrics.shortQuoteLength { return .lg }
-        return .base
-    }
 }
 
 enum CardSizing {
@@ -126,31 +130,80 @@ enum CardSizing {
         return (width / ratio).rounded()
     }
 
-    /// The card's height at `width`. Exact for pictures; an estimate for text, which is
-    /// only used to balance the columns.
-    static func estimatedHeight(of content: CardContent, width: CGFloat) -> CGFloat {
+    /// The card's height at `width`. Exact, since the grid places every card by it.
+    @MainActor static func height(of content: CardContent, width: CGFloat) -> CGFloat {
         let padding = LibraryMetrics.cardPadding
-        let textWidth = width - padding * 2
+        let textWidth = textWidth(inCard: width)
         switch content {
         case .picture(let ratio):
             return pictureHeight(aspectRatio: ratio, width: width)
         case .link(let title, let host, let ratio):
-            var height = padding * 2 + textHeight(title, style: .base, width: textWidth, lineLimit: LibraryMetrics.linkTitleLineLimit)
-            if host != nil { height += NenSpacing.s1 + NenTextStyle.sm.leading }
+            var height = padding * 2 + textHeight(title, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.linkTitleLineLimit)
+            if host != nil { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
             if let ratio { height += pictureHeight(aspectRatio: ratio, width: width) }
             return height
         case .quote(let text):
-            return padding * 2 + textHeight(text, style: content.quoteStyle, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            return padding * 2 + textHeight(text, style: .lg, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .note(let text):
-            return padding * 2 + textHeight(text, style: .base, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         }
     }
 
-    /// Rough height of wrapped text: an average glyph is about half the font size wide.
-    static func textHeight(_ text: String, style: NenTextStyle, width: CGFloat, lineLimit: Int) -> CGFloat {
-        let charactersPerLine = max(1, Int(width / (style.size * 0.5)))
-        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
-            .reduce(0) { $0 + max(1, ($1.count + charactersPerLine - 1) / charactersPerLine) }
-        return CGFloat(min(max(1, lines), lineLimit)) * style.leading
+    /// The width words wrap at. In steps, so most of a window resize wraps nothing again.
+    static func textWidth(inCard width: CGFloat) -> CGFloat {
+        let step = NenSpacing.s1
+        return max(((width - LibraryMetrics.cardPadding * 2) / step).rounded(.down) * step, step)
+    }
+
+    private struct Words: Hashable {
+        let text: String
+        let size: CGFloat
+        let lineLimit: Int
+    }
+
+    /// Words ready to be wrapped at any width. Setting them up is the slow part.
+    private final class Typeset {
+        let typesetter: CTTypesetter
+        let length: Int
+        var counted: (width: CGFloat, lines: Int)?
+
+        init(_ words: Words, font: NSFont) {
+            let string = NSAttributedString(string: words.text, attributes: [.font: font])
+            typesetter = CTTypesetterCreateWithAttributedString(string)
+            length = string.length
+        }
+
+        func lines(width: CGFloat, limit: Int) -> Int {
+            if let counted, counted.width == width { return counted.lines }
+            var start = 0, lines = 0
+            while start < length, lines < limit {
+                start += max(CTTypesetterSuggestLineBreak(typesetter, start, width), 1)
+                lines += 1
+            }
+            counted = (width, max(lines, 1))
+            return max(lines, 1)
+        }
+    }
+
+    @MainActor private static var typeset: [Words: Typeset] = [:]
+    private static let maxTypeset = 20_000
+    /// More characters than fit on a line of the widest card, so a long note isn't typeset in full.
+    private static let maxLineLength = 250
+
+    @MainActor static func textHeight(_ text: String, style: NenTextStyle, width: CGFloat, lineLimit: Int) -> CGFloat {
+        let words = Words(text: String(text.prefix(lineLimit * maxLineLength)), size: style.size, lineLimit: lineLimit)
+        let known = typeset[words] ?? {
+            if typeset.count >= maxTypeset { typeset = [:] }
+            let new = Typeset(words, font: style.nsFont)
+            typeset[words] = new
+            return new
+        }()
+        return style.height(lines: known.lines(width: width, limit: lineLimit))
+    }
+}
+
+extension NenTextStyle {
+    func height(lines: Int) -> CGFloat {
+        nsFont.nenLineHeight * CGFloat(lines) + lineSpacing * CGFloat(lines - 1)
     }
 }
