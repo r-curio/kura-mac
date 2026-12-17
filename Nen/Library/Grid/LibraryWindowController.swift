@@ -156,30 +156,22 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         }
     }
 
-    /// The library folder. Debug builds can point it elsewhere with `-NenLibraryPath <folder>`,
-    /// or fill a throwaway library with `-NenFixtureItems <count>` to try a large grid.
+    /// The library folder, filled with made-up items first when a debug build asks for them.
     private static func libraryRootURL() async throws -> URL {
+        let root = try LibraryStore.currentRootURL()
         #if DEBUG
-        let defaults = UserDefaults.standard
-        if let path = defaults.string(forKey: "NenLibraryPath") {
-            return URL(filePath: path, directoryHint: .isDirectory)
-        }
-        let count = defaults.integer(forKey: "NenFixtureItems")
-        if count > 0 {
-            let root = FileManager.default.temporaryDirectory
-                .appending(path: "NenFixtures-\(count)", directoryHint: .isDirectory)
-            // The marker is written last, so a run that was cut short is generated again.
+        if let count = LibraryStore.fixtureCount() {
+            // The marker is written last, so a run that was cut short is generated again. Nothing is
+            // cleared first: something may have been saved here before the window opened.
             let finished = root.appending(path: ".fixtures-complete", directoryHint: .notDirectory)
             if !FileManager.default.fileExists(atPath: finished.path) {
                 try await Task.detached {
-                    try? FileManager.default.removeItem(at: root)
                     try LibraryFixtures.generate(count: count, in: LibraryStore(rootURL: root))
                     try Data().write(to: finished)
                 }.value
             }
-            return root
         }
         #endif
-        return try LibraryStore.defaultRootURL()
+        return root
     }
 }

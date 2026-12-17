@@ -26,7 +26,7 @@ struct MCPServer {
         signal(SIGPIPE, SIG_IGN)
 
         do {
-            let server = MCPServer(tools: MCPTools(library: LibraryReader(rootURL: try libraryRootURL())))
+            let server = MCPServer(tools: MCPTools(library: LibraryReader(rootURL: try LibraryStore.currentRootURL())))
             while let line = readLine() {
                 guard !line.allSatisfy(\.isWhitespace), let reply = server.reply(to: line) else { continue }
                 guard write(reply.line + Data("\n".utf8), to: output) else { break }
@@ -36,16 +36,6 @@ struct MCPServer {
             log("Nen's MCP server could not find the library: \(error)")
             return 1
         }
-    }
-
-    /// Debug builds follow `-NenLibraryPath`, as the window does.
-    private static func libraryRootURL() throws -> URL {
-        #if DEBUG
-        if let path = UserDefaults.standard.string(forKey: "NenLibraryPath") {
-            return URL(filePath: path, directoryHint: .isDirectory)
-        }
-        #endif
-        return try LibraryStore.defaultRootURL()
     }
 
     private static func log(_ message: String) {

@@ -130,6 +130,9 @@ final class LibraryModel {
     /// The width the grid has for its columns, so the arrow keys know what is beside what.
     @ObservationIgnored var gridWidth: CGFloat = 0
 
+    /// Things fall into the empty library's box once per window, not again after each search.
+    @ObservationIgnored var hasSeenArchiveBox = false
+
     /// The item open in the detail view, and the order its neighbours come in.
     var openItemID: UUID?
     @ObservationIgnored var openOrder: [UUID] = []

@@ -199,33 +199,3 @@ struct ItemClicks: ViewModifier {
         }
     }
 }
-
-/// What an empty place says. One line, no illustration.
-private struct EmptyLibraryView: View {
-    let model: LibraryModel
-
-    var body: some View {
-        VStack(spacing: .zero) {
-            ForEach(Array(lines.enumerated()), id: \.offset) { index, line in
-                Text(line)
-                    .nenText(.display)
-                    .foregroundStyle(index == 0 ? NenColor.text : NenColor.textSubtle)
-            }
-        }
-        .multilineTextAlignment(.center)
-        .padding(LibraryMetrics.contentPadding)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
-
-    private var lines: [String] {
-        if model.items.isEmpty {
-            return [String(localized: "Save your first thing")]
-        }
-        switch model.section {
-        case .inbox:
-            return [String(localized: "All sorted"), String(localized: "Nothing left in Unsorted")]
-        case .all, .space, .tag:
-            return [String(localized: "Nothing here yet")]
-        }
-    }
-}

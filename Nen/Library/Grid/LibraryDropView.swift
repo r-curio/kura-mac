@@ -84,7 +84,7 @@ final class LibraryDropView: NSView {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let row = row(under: sender)
         dropState.targetedRow = nil
-        DropImporter.importContents(of: sender.draggingPasteboard, to: target(row: row), acceptsPromises: true)
+        DropImporter.importContents(of: sender.draggingPasteboard, to: model.importTarget(row: row, store: store), acceptsPromises: true)
         return true
     }
 
@@ -132,16 +132,6 @@ final class LibraryDropView: NSView {
             NSSound.beep()
             return
         }
-        DropImporter.importContents(of: pasteboard, to: target(row: nil), acceptsPromises: false)
-    }
-
-    /// A row takes what is dropped on it. Drops on the grid and pastes go into the Space being
-    /// shown, so they appear where you are, else to Unsorted.
-    private func target(row: LibrarySection?) -> DropImporter.Target {
-        guard case .space(let id) = row ?? model.section else {
-            return DropImporter.Target(destination: .inbox, store: store)
-        }
-        let name = model.spaces.first { $0.id == id }?.name
-        return DropImporter.Target(destination: .space(id), spaceName: name, store: store)
+        DropImporter.importContents(of: pasteboard, to: model.importTarget(store: store), acceptsPromises: false)
     }
 }
