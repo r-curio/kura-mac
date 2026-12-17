@@ -109,6 +109,12 @@ final class LibraryModel {
     private(set) var hasLoaded = false
     /// Finds items by their words. `nil` if it could not be opened.
     @ObservationIgnored let index: LibraryIndex?
+    /// Spaces whose nested ones are folded away. Remembered on this Mac, not in the library.
+    var collapsedSpaces: Set<UUID> {
+        didSet { defaults.set(collapsedSpaces.map(\.uuidString).sorted(), forKey: Self.collapsedKey) }
+    }
+    static let collapsedKey = "CollapsedSpaces"
+    @ObservationIgnored private let defaults: UserDefaults
     var section: LibrarySection = .inbox { didSet { if section != oldValue { clearSelection(); cursor = nil } } }
 
     /// The words, colour and filters in the search field.
@@ -156,14 +162,16 @@ final class LibraryModel {
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
 
-    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, loader: @escaping Loader) {
+    init(store: LibraryStore? = nil, index: LibraryIndex? = nil, defaults: UserDefaults = .standard, loader: @escaping Loader) {
         self.store = store
         self.index = index
+        self.defaults = defaults
+        collapsedSpaces = Set((defaults.stringArray(forKey: Self.collapsedKey) ?? []).compactMap(UUID.init))
         self.loader = loader
     }
 
-    convenience init(store: LibraryStore, index: LibraryIndex? = nil) {
-        self.init(store: store, index: index) { known in
+    convenience init(store: LibraryStore, index: LibraryIndex? = nil, defaults: UserDefaults = .standard) {
+        self.init(store: store, index: index, defaults: defaults) { known in
             // A dispatch queue rather than a task: syncing the index can wait on another
             // process, and tasks must not block the few threads they share.
             try await withCheckedThrowingContinuation { continuation in

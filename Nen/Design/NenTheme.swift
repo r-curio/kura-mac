@@ -79,12 +79,44 @@ enum NenTheme: String, CaseIterable, Sendable {
     /// The faint 念 at the foot of the sidebar.
     var stamp: ColorToken { isDark ? token("stamp", 0xFFFFFF, 0.05) : token("stamp", 0x5B2138, 0.07) }
 
+    /// The line beside the Spaces inside another.
+    var line: ColorToken { isDark ? token("line", 0xFFFFFF, 0.2) : token("line", 0x5B2138, 0.2) }
+
+    /// A Space's icon on the window.
+    func space(_ colour: SpaceColour) -> ColorToken {
+        guard !isDark else { return Self.pastel(colour) }
+        return switch colour {
+        case .orange: token("space-orange", 0x9A5B12)
+        case .yellow: token("space-yellow", 0x7A6408)
+        case .green: token("space-green", 0x2F6B4A)
+        case .teal: token("space-teal", 0x1F6B68)
+        case .blue: token("space-blue", 0x2A5F94)
+        case .purple: token("space-purple", 0x6B4BA3)
+        case .pink: token("space-pink", 0xA03468)
+        case .grey: token("space-grey", 0x566377)
+        }
+    }
+
+    /// The shades on dark windows and in the icon picker.
+    static func pastel(_ colour: SpaceColour) -> ColorToken {
+        switch colour {
+        case .orange: ColorToken(name: "space-orange", value: 0xEBB567)
+        case .yellow: ColorToken(name: "space-yellow", value: 0xE8DC84)
+        case .green: ColorToken(name: "space-green", value: 0x9CCFA7)
+        case .teal: ColorToken(name: "space-teal", value: 0x86D0CC)
+        case .blue: ColorToken(name: "space-blue", value: 0x9CC8F0)
+        case .purple: ColorToken(name: "space-purple", value: 0xC6B0EA)
+        case .pink: ColorToken(name: "space-pink", value: 0xF0A8C8)
+        case .grey: ColorToken(name: "space-grey", value: 0xB9C2CF)
+        }
+    }
+
     /// A solid fill on the sheet: the primary button and switches that are on. The window colour,
     /// except on Sakura, where white text would not be readable on it.
     var fill: ColorToken { isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
 
     var tokens: [ColorToken] {
-        [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, unsorted, unsortedOnWash, stamp, fill]
+        [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, unsorted, unsortedOnWash, line, stamp, fill]
     }
 
     private func token(_ name: String, _ value: UInt32, _ opacity: Double = 1) -> ColorToken {

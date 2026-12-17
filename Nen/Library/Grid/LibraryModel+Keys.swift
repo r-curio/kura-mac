@@ -22,7 +22,7 @@ extension LibraryModel {
             open(id)
         case .delete where !selection.isEmpty: deleteSelection()
         default:
-            guard section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: spaces) else { return false }
+            guard section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) else { return false }
             // With nothing selected yet, the first key only shows where sorting starts.
             if selection.isEmpty { visibleItems.first.map { reveal($0.id) } } else { sort(selection, action) }
         }
@@ -35,7 +35,7 @@ extension LibraryModel {
     }
 
     private func handleInDetail(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
-        if let item = openItem, item.inInbox, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: spaces) {
+        if let item = openItem, item.inInbox, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) {
             sortOpenItem(item.id, action)
             return true
         }

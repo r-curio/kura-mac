@@ -114,12 +114,16 @@ enum NenStroke {
 enum NenOpacity {
     static let full: Double = 1
     static let muted: Double = 0.6
+    /// A row that is being dragged.
+    static let dragged: Double = 0.8
     /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
     static let wash: Double = 0.12
 }
 
 enum NenIconSize {
     static let regular: CGFloat = 20
+    /// Icons of nested Spaces.
+    static let nested: CGFloat = 18
     static let small: CGFloat = 14
 }
 
@@ -222,6 +226,10 @@ enum NenRowSpacing {
     static let leading: CGFloat = 10
     static let trailing: CGFloat = NenSpacing.s3
     static let gap: CGFloat = 10
+    static let nestedGap: CGFloat = NenSpacing.s2
+    /// How far nested rows sit in, and the line beside them.
+    static let nestedIndent: CGFloat = 30
+    static let nestedLine: CGFloat = 19
 }
 
 /// A button in a `NenButtonGroup`.

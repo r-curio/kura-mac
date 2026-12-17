@@ -40,6 +40,7 @@ struct NenSearchField: View {
     }
 
     @FocusState private var isFocused: Bool
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         HStack(spacing: NenSpacing.s3) {
@@ -51,7 +52,8 @@ struct NenSearchField: View {
             }
             .textFieldStyle(.plain)
             .focused($isFocused)
-            .onExitCommand { text = "" }
+            // Once it is empty, Escape is for what the field is in.
+            .onExitCommand { if text.isEmpty { dismiss() } else { text = "" } }
         }
         .nenFieldChrome(size: size, isFocused: isFocused)
         .contentShape(Rectangle())

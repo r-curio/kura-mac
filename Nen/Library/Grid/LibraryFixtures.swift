@@ -27,6 +27,7 @@ enum LibraryFixtures {
     /// Sidecars are written directly, with fixed dates, so this stays fast for thousands of items.
     static func generate(count: Int, in store: LibraryStore) throws {
         let spaces = try ["UI inspo", "Quotes", "Ideas", "Reading"].map { try store.createSpace(named: $0) }
+        try dress(spaces, in: store)
         let start = Date(timeIntervalSince1970: 1_765_000_000)
 
         for index in 0..<count {
@@ -54,6 +55,22 @@ enum LibraryFixtures {
                 let shape = shapes[index % shapes.count]
                 try writeJPEG(width: shape.0 * 16, height: shape.1 * 16, colour: colour, to: store.thumbnailURL(for: item.id))
             }
+        }
+    }
+
+    /// Icons and colours for the Spaces, and some Spaces inside them.
+    private static func dress(_ spaces: [Space], in store: LibraryStore) throws {
+        let looks: [(NenIconName, SpaceColour)] = [(.paletteFill, .orange), (.quoteLeftFill, .purple), (.bulbFill, .green), (.book6Fill, .blue)]
+        for (space, look) in zip(spaces, looks) {
+            try store.editSpace(space.id) { ($0.icon, $0.colour) = (look.0.rawValue, look.1.rawValue) }
+        }
+        let inside: [(String, Int, NenIconName)] = [
+            ("Typography", 0, .fontSizeFill), ("Empty states", 0, .emptyBoxFill), ("Nen", 2, .sparkles2Fill), ("Side projects", 2, .hammerFill),
+        ]
+        for (name, parent, icon) in inside {
+            let space = try store.createSpace(named: name)
+            try store.moveSpace(id: space.id, into: spaces[parent].id, to: .max)
+            try store.editSpace(space.id) { ($0.icon, $0.colour) = (icon.rawValue, looks[parent].1.rawValue) }
         }
     }
 

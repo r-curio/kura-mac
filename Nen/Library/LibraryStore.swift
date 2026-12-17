@@ -192,7 +192,7 @@ struct LibraryStore: Sendable {
         // New Spaces go last. Ones that were never ordered are numbered first, to have a last place.
         let spaces = try allSpaces()
         if spaces.contains(where: { $0.position == nil }) { try number(spaces, now: now) }
-        let position = (try allSpaces().compactMap(\.position).max() ?? -1) + 1
+        let position = (SpaceTree.children(of: nil, in: try allSpaces()).compactMap(\.position).max() ?? -1) + 1
         return try write(Space(name: name, position: position, createdAt: now))
     }
 
@@ -206,11 +206,12 @@ struct LibraryStore: Sendable {
         return space
     }
 
-    /// Every Space, in sidebar order. Spaces that were never ordered come last, by name.
+    /// Every Space in sidebar order, each followed by the ones inside it. See `SpaceTree`.
+    /// Spaces that were never ordered come last, by name.
     func allSpaces() throws -> [Space] {
         let fileManager = FileManager.default
         guard fileManager.fileExists(atPath: spacesURL.path) else { return [] }
-        return try fileManager.contentsOfDirectory(at: spacesURL, includingPropertiesForKeys: nil)
+        let spaces = try fileManager.contentsOfDirectory(at: spacesURL, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "json" }
             .compactMap { UUID(uuidString: $0.deletingPathExtension().lastPathComponent) }
             .compactMap { id -> Space? in
@@ -221,37 +222,47 @@ struct LibraryStore: Sendable {
                     return nil
                 }
             }
-            .sorted(by: Space.sidebarOrder)
+        return SpaceTree.arranged(spaces)
     }
 
-    /// Moves a Space to `index` in the sidebar order. Usually writes that one Space's file;
-    /// all of them are numbered afresh only when there is no room left between the neighbours.
-    func moveSpace(id: UUID, to index: Int, now: Date = .now) throws {
-        var spaces = try allSpaces()
-        guard let from = spaces.firstIndex(where: { $0.id == id }) else { throw LibraryError.spaceNotFound(id) }
-        var moved = spaces.remove(at: from)
-        let index = min(max(index, 0), spaces.count)
-        guard index != from else { return }
+    /// Moves a Space to `index` among the ones inside `parent`, or at the top level. Usually writes
+    /// that one Space's file; its siblings are numbered afresh only when there is no room left.
+    func moveSpace(id: UUID, into parent: UUID? = nil, to index: Int, now: Date = .now) throws {
+        let spaces = try allSpaces()
+        guard let current = spaces.first(where: { $0.id == id }) else { throw LibraryError.spaceNotFound(id) }
+        let next = SpaceTree.moving(id, into: parent, at: index, in: spaces)
+        guard next != spaces else { return }
+        let siblings = SpaceTree.children(of: parent, in: next)
+        guard let place = siblings.firstIndex(where: { $0.id == id }) else { return }
 
-        if !spaces.contains(where: { $0.position == nil }), moved.position != nil,
+        let others = siblings.filter { $0.id != id }
+        if !others.contains(where: { $0.position == nil }), current.position != nil,
             let position = Space.position(
-                between: index > 0 ? spaces[index - 1].position : nil,
-                and: index < spaces.count ? spaces[index].position : nil
+                between: place > 0 ? others[place - 1].position : nil,
+                and: place < others.count ? others[place].position : nil
             ) {
-            moved.position = position
-            try update(moved, now: now)
+            try editSpace(id, now: now) {
+                $0.parentID = parent
+                $0.position = position
+            }
         } else {
-            spaces.insert(moved, at: index)
-            try number(spaces, now: now)
+            try editSpace(id, now: now) { $0.parentID = parent }
+            try number(siblings, now: now)
         }
     }
 
     /// Gives Spaces whole-number positions in the order given, writing only those that change.
     private func number(_ spaces: [Space], now: Date) throws {
-        for (position, var space) in spaces.enumerated() where space.position != Double(position) {
-            space.position = Double(position)
-            try update(space, now: now)
+        for (position, space) in spaces.enumerated() where space.position != Double(position) {
+            try editSpace(space.id, now: now) { $0.position = Double(position) }
         }
+    }
+
+    /// Changes one Space from what is on disk now, so an edit never undoes another.
+    func editSpace(_ id: UUID, now: Date = .now, _ change: (inout Space) -> Void) throws {
+        var space = try space(id: id)
+        change(&space)
+        try update(space, now: now)
     }
 
     @discardableResult
@@ -263,16 +274,25 @@ struct LibraryStore: Sendable {
         return try write(updated)
     }
 
-    /// Removes the Space's file. Items keep the old id in `spaceIDs` and readers
-    /// ignore ids with no Space file. Rewriting every member's sidecar would touch
-    /// many files at once, and could drop membership on a Mac where the Space file
-    /// simply hasn't synced yet.
+    /// Moves the Spaces inside it up a level, into its place, then removes the Space's file.
+    /// Items keep the old id in `spaceIDs` and readers ignore ids with no Space file. Rewriting
+    /// every member's sidecar would touch many files at once, and could drop membership on a Mac
+    /// where the Space file simply hasn't synced yet.
     func delete(spaceID: UUID) throws {
         let url = spaceURL(for: spaceID)
         guard FileManager.default.fileExists(atPath: url.path) else {
             throw LibraryError.spaceNotFound(spaceID)
         }
+        try releaseSpaces(inside: spaceID)
         try FileManager.default.removeItem(at: url)
+    }
+
+    private func releaseSpaces(inside id: UUID, now: Date = .now) throws {
+        let spaces = try allSpaces()
+        let inside = SpaceTree.children(of: id, in: spaces)
+        guard !inside.isEmpty else { return }
+        for child in inside { try editSpace(child.id, now: now) { $0.parentID = nil } }
+        try number(SpaceTree.children(of: nil, in: SpaceTree.removing(id, from: spaces)), now: now)
     }
 
     // MARK: - Files

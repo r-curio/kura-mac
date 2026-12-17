@@ -14,12 +14,18 @@ struct NenSidebarRow: View {
 
     let title: String
     var leading: Leading = .none
+    /// A Space's own colour. Otherwise icons take the theme's.
+    var iconColour: Color?
     var count: Int?
     var showsUnreadDot = false
     var isSelected = false
     /// Something is being dragged over the row and will be saved into it when dropped.
     var isDropTarget = false
     var size: NenControlSize = .regular
+    /// A Space inside another: shorter, with a smaller icon.
+    var isNested = false
+    /// After the title of a Space that holds others: whether they are showing.
+    var isExpanded: Bool?
     /// In a list on the sheet, such as tag suggestions, rather than in the sidebar.
     var isOnSheet = false
     /// An action rather than a place ("New Space"), so it stays in the background.
@@ -32,14 +38,22 @@ struct NenSidebarRow: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)
-        HStack(spacing: NenRowSpacing.gap) {
+        HStack(spacing: isNested ? NenRowSpacing.nestedGap : NenRowSpacing.gap) {
             leadingView
-                .frame(width: size.iconSize, height: size.iconSize)
-            Text(title)
-                .nenText(textStyle)
-                .foregroundStyle(titleColor)
-                .lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(width: iconSize, height: iconSize)
+                .anchorPreference(key: NenSidebarRowParts.self, value: .bounds) { [.icon: $0] }
+            HStack(spacing: NenSpacing.s1 + NenStroke.ring) {
+                Text(title)
+                    .nenText(textStyle)
+                    .foregroundStyle(titleColor)
+                    .lineLimit(1)
+                if let isExpanded {
+                    NenIcon(isExpanded ? .downLine : .rightLine, size: NenIconSize.small)
+                        .foregroundStyle(muted)
+                        .anchorPreference(key: NenSidebarRowParts.self, value: .bounds) { [.chevron: $0] }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
             if showsUnreadDot || count != nil {
                 HStack(spacing: NenSpacing.s2) {
                     if showsUnreadDot {
@@ -68,7 +82,7 @@ struct NenSidebarRow: View {
         }
         .padding(.leading, NenRowSpacing.leading)
         .padding(.trailing, NenRowSpacing.trailing)
-        .frame(height: size.height)
+        .frame(height: height)
         .background(shape.fill(background))
         .contentShape(shape)
         .onHover { isHovered = $0 }
@@ -76,6 +90,8 @@ struct NenSidebarRow: View {
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
+    private var height: CGFloat { isNested ? NenControlSize.small.height : size.height }
+    private var iconSize: CGFloat { isNested ? NenIconSize.nested : size.iconSize }
     private var titleColor: Color { isQuiet ? muted : primary }
     private var primary: Color { isOnSheet ? NenColor.text : theme.onWindow.color }
     /// Muted text is too faint on the highlight in Denim and Aizome, so there it is full strength.
@@ -95,8 +111,8 @@ struct NenSidebarRow: View {
     @ViewBuilder private var leadingView: some View {
         switch leading {
         case .icon(let name):
-            NenIcon(name, size: size.iconSize)
-                .foregroundStyle(isQuiet ? muted : isOnSheet ? NenColor.brand : theme.onWindowIcon.color)
+            NenIcon(name, size: iconSize)
+                .foregroundStyle(iconColour ?? (isQuiet ? muted : isOnSheet ? NenColor.brand : theme.onWindowIcon.color))
         case .glyph(let glyph):
             Text(glyph)
                 .nenText(size.textStyle)
@@ -104,6 +120,17 @@ struct NenSidebarRow: View {
         case .none:
             Color.clear
         }
+    }
+}
+
+/// Where a row drew the parts that do something of their own, so buttons can sit over them.
+struct NenSidebarRowParts: PreferenceKey {
+    enum Part: Hashable, Sendable { case icon, chevron }
+
+    static let defaultValue: [Part: Anchor<CGRect>] = [:]
+
+    static func reduce(value: inout [Part: Anchor<CGRect>], nextValue: () -> [Part: Anchor<CGRect>]) {
+        value.merge(nextValue()) { $1 }
     }
 }
 

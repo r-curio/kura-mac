@@ -38,7 +38,6 @@ enum LibraryMetrics {
     static let shortQuoteLength = 40
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
-    static let reorderDuration = 0.15
 
     // Search results.
     static let resultThumbnail = CGSize(width: NenSpacing.s9 * 1.5, height: NenSpacing.s9)
@@ -46,6 +45,11 @@ enum LibraryMetrics {
     /// What's left for typing when the search field is full of filters.
     static let minSearchTextWidth = NenSpacing.s9 * 1.5
     static let colourColumns = 5
+    /// The Space icon picker.
+    static let iconColumns = 7
+    static let iconCell = NenControlSize.regular.height
+    static let iconPickerWidth = iconCell * CGFloat(iconColumns)
+    static let iconRows = 5
     /// The tag editor above the selection bar.
     static let tagPanelWidth = NenSpacing.s9 * 5
 
