@@ -58,6 +58,8 @@ struct SettingRow<Control: View>: View {
                 control
             }
             .environment(\.fadesWhenDisabled, false)
+            // Faded as one picture, or a switch's knob would let its track show through.
+            .compositingGroup()
             .opacity(NenOpacity.unavailable)
             .accessibilityElement(children: .ignore)
             // In the label, because VoiceOver doesn't say that plain text is dimmed.

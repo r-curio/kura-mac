@@ -114,7 +114,7 @@ enum NenStroke {
 enum NenOpacity {
     static let full: Double = 1
     static let muted: Double = 0.6
-    /// A setting that isn't built yet.
+    /// A setting that isn't built yet, or waits on another one.
     static let unavailable: Double = 0.42
     /// The light wash on dark fills (`color-mix(--color-on-dark 12%)` in Paper).
     static let wash: Double = 0.12
