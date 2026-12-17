@@ -176,6 +176,23 @@ struct FavoritesTagsTrashTests {
         #expect(model.section == .tags)
     }
 
+    @Test func openingTagsEndsASearch() async throws {
+        let item = try await note("One", tags: ["poster"])
+        _ = try await note("Two", tags: ["serif"])
+        let model = await loaded()
+        model.query.type = .note
+        #expect(model.section == .all)
+        model.section = .tags
+        #expect(model.section == .tags && !model.query.isActive)
+
+        // The same when the last save with the open tag goes.
+        model.section = .tag("poster")
+        model.query.type = .note
+        model.trash([item.id])
+        #expect(model.section == .tags && !model.query.isActive)
+        await settle(model)
+    }
+
     // MARK: - Trash
 
     @Test func trashedSavesAreHiddenEverywhereElse() async throws {
@@ -284,6 +301,20 @@ struct FavoritesTagsTrashTests {
         #expect(model.items == [saved])
     }
 
+    /// Background jobs and the window writing the same file at the same moment.
+    @Test func editsAtTheSameTimeAllLand() async throws {
+        let item = try await note("One")
+        await withThrowingTaskGroup(of: Void.self) { group in
+            for number in 0..<40 {
+                group.addTask { [store] in
+                    try store.edit(itemID: item.id) { $0.tags.append("\(number)") }
+                    try number.isMultiple(of: 2) ? store.trash(itemID: item.id) : store.putBack(itemID: item.id)
+                }
+            }
+        }
+        #expect(try Set(store.item(id: item.id).tags).count == 40)
+    }
+
     /// Another Mac, or a background job, writes the same file while the window shows an older copy.
     @Test func changesOnDiskMeanwhileAreKept() async throws {
         let item = try await note("One")
@@ -382,5 +413,24 @@ struct FavoritesTagsTrashTests {
         model.section = .all
         await model.textSearch?.value
         #expect(model.visibleItems.map(\.id) == [kept.id])
+    }
+
+    @Test func filtersOfferWhatIsInTheOpenPlace() async throws {
+        let gone = try await note("Gone", tags: ["secret"])
+        _ = try await note("Kept", tags: ["open"])
+        try store.trash(itemID: gone.id)
+        let model = await loaded()
+        model.section = .all
+        #expect(model.usedTags == ["open"])
+        #expect(model.usedApps == ["App Kept"])
+        model.section = .trash
+        #expect(model.usedTags == ["secret"])
+        #expect(model.usedApps == ["App Gone"])
+        #expect(model.usedSites == ["gone.example.com"])
+        model.query.tag = "secret"
+        #expect(model.visibleItems.map(\.id) == [gone.id])
+        // Nothing outside the Trash has the tag, so the filter goes.
+        model.section = .all
+        #expect(model.query.tag == nil)
     }
 }

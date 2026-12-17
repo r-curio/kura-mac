@@ -93,7 +93,7 @@ final class LibraryWatcherTests {
         try watcher.start()
         defer { watcher.stop() }
 
-        try store.delete(itemID: item.id)
+        try FileManager.default.removeItem(at: store.folderURL(for: item.id))
         #expect(await waitUntil { changes.count > 0 })
 
         let before = changes.count

@@ -181,17 +181,6 @@ struct LibraryStore: Sendable {
         try edit(itemID: itemID, now: now) { $0.deletedAt = nil }
     }
 
-    /// Removes the item's folder: original, thumbnail and sidecar.
-    func delete(itemID: UUID) throws {
-        try Self.editLock.withLock {
-            let folder = folderURL(for: itemID)
-            guard FileManager.default.fileExists(atPath: folder.path) else {
-                throw LibraryError.itemNotFound(itemID)
-            }
-            try FileManager.default.removeItem(at: folder)
-        }
-    }
-
     /// Takes an item in the Trash out of the library. Its folder goes to the macOS Trash, so there
     /// is still a way back. Returns where it went, or `nil` when there was nothing to do: the item
     /// is already gone, or was put back since the window last read it.

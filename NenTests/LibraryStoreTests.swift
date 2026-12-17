@@ -134,18 +134,6 @@ final class LibraryStoreTests {
         }
     }
 
-    @Test func deleteRemovesTheWholeFolder() async throws {
-        let png = try sourceFile("a.png")
-        try Fixtures.writeImage(width: 64, height: 64, to: png)
-        let item = try await store.create(sampleItem(), original: png)
-
-        try store.delete(itemID: item.id)
-
-        #expect(!FileManager.default.fileExists(atPath: store.folderURL(for: item.id).path))
-        #expect(throws: LibraryError.itemNotFound(item.id)) { try store.item(id: item.id) }
-        #expect(throws: LibraryError.itemNotFound(item.id)) { try store.delete(itemID: item.id) }
-    }
-
     @Test func allItemsIsNewestFirstAndSkipsUnfinishedOrBrokenFolders() async throws {
         #expect(try store.allItems().isEmpty)
 

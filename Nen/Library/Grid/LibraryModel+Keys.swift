@@ -44,7 +44,7 @@ extension LibraryModel {
     }
 
     private func handleInDetail(_ key: LibraryKey, modifiers: NSEvent.ModifierFlags) -> Bool {
-        if let item = openItem, item.inInbox, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) {
+        if let item = openItem, item.isUnsorted, section == .inbox, modifiers.isEmpty, let action = SortAction(key, spaces: listedSpaces) {
             sortOpenItem(item.id, action)
             return true
         }

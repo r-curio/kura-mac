@@ -58,8 +58,7 @@ struct ItemPanel: View {
                             .frame(minHeight: NenControlSize.small.height)
                     }
                     if !item.palette.isEmpty {
-                        // Searching for a colour leaves the Trash, so there it is only shown.
-                        PanelRow(icon: .palette2Line) { palette.allowsHitTesting(!item.isTrashed).accessibilityHidden(item.isTrashed) }
+                        PanelRow(icon: .palette2Line) { palette }
                     }
                     if let recognised {
                         PanelRow(icon: .scanLine) {
@@ -82,12 +81,19 @@ struct ItemPanel: View {
     private var palette: some View {
         HStack(spacing: NenSpacing.s2) {
             ForEach(item.palette, id: \.self) { hex in
-                Button { model.searchColour(hex) } label: {
-                    NenSwatch(colour: Color(hexString: hex) ?? NenColor.surface, size: NenSpacing.s5)
+                let swatch = NenSwatch(colour: Color(hexString: hex) ?? NenColor.surface, size: NenSpacing.s5)
+                // Searching for a colour leaves the Trash, so there it is only shown.
+                if item.isTrashed {
+                    swatch
+                        .accessibilityElement()
+                        .accessibilityLabel(hex)
+                        .help(hex)
+                } else {
+                    Button { model.searchColour(hex) } label: { swatch }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Find \(hex)")
+                        .help(hex)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Find \(hex)")
-                .help(hex)
             }
         }
         .frame(height: NenControlSize.small.height)

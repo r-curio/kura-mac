@@ -36,7 +36,7 @@ struct FilterBar: View {
     private func isUseful(_ filter: LibraryQuery.Filter) -> Bool {
         switch filter {
         case .space: !model.spaces.isEmpty
-        case .tag: !model.tagCounts.isEmpty
+        case .tag: !model.usedTags.isEmpty
         case .source: !model.usedApps.isEmpty || !model.usedSites.isEmpty
         case .inbox: model.section != .inbox && model.section != .trash
         case .type, .date, .colour, .orientation, .size: true
@@ -54,8 +54,8 @@ struct FilterBar: View {
                 Button(space.name) { model.query.spaceIDs = [space.id] }
             }
         case .tag:
-            ForEach(model.tagCounts, id: \.name) { tag in
-                Button(tag.name) { model.query.tag = tag.name }
+            ForEach(model.usedTags, id: \.self) { tag in
+                Button(tag) { model.query.tag = tag }
             }
         case .source:
             Section {

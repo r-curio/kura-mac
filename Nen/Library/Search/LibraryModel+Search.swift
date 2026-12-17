@@ -78,7 +78,7 @@ extension LibraryModel {
         let text = query.text
         let index = index
         let inTrash = section == .trash
-        let items = inTrash ? snapshot.trashed : snapshot.items
+        let items = searchedItems
         textSearch = Task {
             let found = await Task.detached(priority: .userInitiated) {
                 (try? index?.search(text, inTrash: inTrash)) ?? Self.plainSearch(text, in: items)
@@ -105,27 +105,34 @@ extension LibraryModel {
     /// Drops filters on a Space or tag that no longer exists, so nothing is hidden by a chip with no name.
     func keepFiltersValid() {
         if !query.spaceIDs.isEmpty, !spaces.contains(where: { query.spaceIDs.contains($0.id) }) { query.clear(.space) }
-        if let tag = query.tag, !snapshot.items.contains(where: { $0.tags.contains { Tags.matches($0, tag) } }) { query.clear(.tag) }
+        if let tag = query.tag, !searchedItems.contains(where: { $0.tags.contains { Tags.matches($0, tag) } }) { query.clear(.tag) }
     }
 
     // MARK: - What can be filtered by
 
-    /// The types in the library, in their usual order.
+    /// The Trash when it is open, and otherwise everything outside it.
+    private var searchedItems: [Item] { section == .trash ? snapshot.trashed : snapshot.items }
+
+    /// The types in use, in their usual order.
     var usedTypes: [ItemType] {
-        let used = Set(snapshot.items.map(\.type))
+        let used = Set(searchedItems.map(\.type))
         return ItemType.allCases.filter(used.contains)
+    }
+
+    var usedTags: [String] {
+        section == .trash ? Tags.counts(in: snapshot.trashed).map(\.name) : tagCounts.map(\.name)
     }
 
     /// Apps and sites things were saved from, most used first.
     var usedApps: [String] {
-        let items = snapshot.items
+        let items = searchedItems
         if let apps = known.apps { return apps }
         let apps = Self.mostUsed(items.compactMap(\.source.appName))
         known.apps = apps
         return apps
     }
     var usedSites: [String] {
-        let items = snapshot.items
+        let items = searchedItems
         if let sites = known.sites { return sites }
         let sites = Self.mostUsed(items.compactMap(\.source.site))
         known.sites = sites

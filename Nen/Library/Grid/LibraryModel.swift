@@ -331,7 +331,17 @@ final class LibraryModel {
         clearSelection()
         cursor = nil
         highlightedTag = nil
-        // The words are looked up in the Trash or outside it, never in both.
-        if (section == .trash) != (old == .trash), query.hasText { updateTextMatches() }
+        // The list of tags has no saves to search or filter.
+        if section == .tags, query.isActive {
+            sectionBeforeSearch = nil
+            clearSearch()
+        }
+        // What can be found and filtered by comes from the Trash or from outside it, never both.
+        if (section == .trash) != (old == .trash) {
+            known = Known()
+            textMatches = nil
+            updateTextMatches()
+            keepFiltersValid()
+        }
     }
 }
