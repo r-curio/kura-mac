@@ -33,6 +33,7 @@ final class NenAppDelegate: NSObject, NSApplicationDelegate {
         MainActor.assumeIsolated {
             StatusItemController.shared.install()
             SaveNotifier.shared.install()
+            if !SaveNotifier.isRunningTests { BrowserConnection.register() }
         }
     }
 

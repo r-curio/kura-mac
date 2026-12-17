@@ -67,7 +67,7 @@ struct ImportPlan: Equatable, Sendable {
 
 /// Turns what was dropped or pasted into items, following the same rules wherever it lands.
 enum PasteboardImport {
-    /// GIFs and videos are capped at about 100 MB (#13). Pictures and other files share it.
+    /// Pictures, GIFs and text files are capped at about 100 MB. Videos have no limit.
     static let maxByteCount: Int64 = 100_000_000
 
     static func plan(
@@ -100,13 +100,14 @@ enum PasteboardImport {
         if !contents.files.isEmpty {
             for file in contents.files {
                 let name = file.url.lastPathComponent
-                guard file.byteCount <= maxByteCount else {
+                let url = file.isPromised ? webURL : nil
+                let fileType = file.contentType ?? UTType(filenameExtension: file.url.pathExtension)
+                let fileKind = fileType.flatMap(kind)
+                guard fileKind == .picture(.video) || file.byteCount <= maxByteCount else {
                     plan.refusals.append(.tooLarge(name: name))
                     continue
                 }
-                let url = file.isPromised ? webURL : nil
-                let fileType = file.contentType ?? UTType(filenameExtension: file.url.pathExtension)
-                switch fileType.flatMap(kind) {
+                switch fileKind {
                 case .picture(let type):
                     let ownExtension = file.url.pathExtension
                     let fileExtension = ownExtension.isEmpty ? fileType?.preferredFilenameExtension ?? "" : ownExtension
@@ -177,9 +178,10 @@ enum PasteboardImport {
     }
 
     /// The item type for a picture or video, or `nil` when Nen can't show it. Pictures must
-    /// be a format ImageIO reads, so every saved picture gets a card (an SVG would not).
+    /// be a format ImageIO reads, or an SVG, so every saved picture gets a card.
     static func pictureType(for type: UTType) -> ItemType? {
         if type.conforms(to: .gif) { return .gif }
+        if type.conforms(to: .svg) { return .image }
         if type.conforms(to: .image) {
             let readable = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
             return readable.contains(type.identifier) ? .image : nil

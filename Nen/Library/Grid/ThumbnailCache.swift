@@ -48,6 +48,7 @@ final class ThumbnailCache: @unchecked Sendable {
     }
 
     static func decode(_ url: URL, maxPixelSize: Int) -> CGImage? {
+        if SVGImage.isSVG(url) { return SVGImage.image(at: url, maxPixelSize: maxPixelSize) }
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary) else {
             return nil
         }

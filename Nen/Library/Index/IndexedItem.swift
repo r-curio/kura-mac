@@ -64,7 +64,8 @@ struct IndexedItem {
         try db.execute(sql: """
             INSERT INTO itemText (rowid, title, tags, text, source, ocr, labels) VALUES (?, ?, ?, ?, ?, ?, ?)
             """, arguments: [
-                db.lastInsertedRowID, item.title, item.tags.joined(separator: "\n"), item.text ?? "",
+                db.lastInsertedRowID, item.title, item.tags.joined(separator: "\n"),
+                [item.text, item.note].compactMap { $0 }.joined(separator: "\n"),
                 item.source.searchText, item.ai.ocrText ?? "", item.ai.imageLabels.joined(separator: "\n"),
             ])
     }

@@ -56,6 +56,8 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var title: String
     /// The words of a quote or note. `nil` for other types.
     var text: String?
+    /// The user's own words about the item, on any type.
+    var note: String?
     var tags: [String]
     /// The Spaces this item is in. Membership lives here, not in the Space,
     /// so editing one item never writes a file another item shares.
@@ -81,6 +83,7 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         type: ItemType,
         title: String = "",
         text: String? = nil,
+        note: String? = nil,
         tags: [String] = [],
         spaceIDs: [UUID] = [],
         inInbox: Bool = true,
@@ -96,6 +99,7 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
         self.type = type
         self.title = title
         self.text = text
+        self.note = note
         self.tags = tags
         self.spaceIDs = spaceIDs
         self.inInbox = inInbox

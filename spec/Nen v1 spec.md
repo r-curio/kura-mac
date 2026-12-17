@@ -1,6 +1,6 @@
 # Nen v1 spec
 
-Updated 2026-12-14.
+Updated 2026-12-17.
 
 **What Nen is:** a calm Mac library for visual inspiration and the things you find along the way. It collects like Eagle, looks and feels like Resurf, has AI that runs on your Mac, and you pay once.
 
@@ -30,8 +30,12 @@ Updated 2026-12-14.
 
 - **Images:** photos, saved web images, dragged-in files
 - **Screenshots:** a region capture from a global shortcut
-- **GIFs and short videos:** they play in the grid, with a size cap of about 100 MB
+- **GIFs and videos:** they play in the grid. GIFs and pictures are capped at about 100 MB; videos have no size limit.
 - **Links:** shown as a visual card with the lead image and title, from page metadata. No article reader.
+- **PDFs:** the whole file, with its first page as the cover
+- **Social posts:** author, text and photos, and video where the site allows it
+- **Products, books, films and recipes:** a link card with the details that matter, such as price and shop
+- **Colours:** a swatch from a hex code or picked off a page
 - **Quotes:** selected text from any app, shown as a typographic card with its source
 - **Short notes:** typed into the capture panel
 
@@ -39,11 +43,36 @@ Updated 2026-12-14.
 
 - **Global shortcut for the capture panel.** Paste, drop a file or type a note.
 - **Global shortcut for a screen-region screenshot.**
-- **Global shortcut to save the current browser page** (URL, title and lead image), using macOS Automation for Safari, Chrome and Arc.
+- **Global shortcut to save the current browser page** (URL, title and lead image), using macOS Automation. Mostly for Safari, since Chrome has the extension.
 - **Global shortcut to save selected text as a quote card.** Also in the Services menu.
 - **Drag and drop** onto the menu bar icon or the main window. Images dragged from a browser keep their source URL.
 - **Paste** from the clipboard.
-- **No browser extension in v1.**
+- **Chrome extension.** See below.
+
+## Chrome extension
+
+Chrome only for now. It sends saves straight to Nen on the same Mac, with no server or account, and works when Nen isn't open.
+
+**How saving feels**
+- **One step.** Click the toolbar button or press Cmd+Shift+S to save the page, or right-click an image, video, link or selected text and choose "Save to Nen".
+- **It saves straight away.** Nen works out what it is, and it lands in the Inbox.
+- **A small card confirms it.** Add a tag or a note there, or ignore it and it fades away.
+- "Every image on this page" and screenshots are in the toolbar button's right-click menu.
+
+**What it saves**
+- **Images:** PNG, JPG, GIF, WebP, AVIF, HEIC, TIFF, BMP, ICO and SVG, at full size
+- **Every image on a page:** picked from a grid
+- **Screenshots:** an area, the visible page or the full page
+- **Video files:** no size limit
+- **YouTube, Vimeo, TikTok, Twitch and Loom:** link, title and thumbnail. The video itself isn't downloaded.
+- **PDFs:** the whole file
+- **Selected text:** a quote with a link back to its place on the page, or its page number in a PDF where Chrome gives it
+- **Pages and links:** title, site and lead image, or a page screenshot when there is no image
+- **Products, books, films and recipes**
+- **Colours**
+- **Social posts:** X, Instagram, Reddit, Threads, Bluesky, LinkedIn and Hacker News. A post that can't be read is saved as a link.
+
+**Left out:** audio, an article reader, and special cards for GitHub and Wikipedia (they save as ordinary links).
 
 ## Organising
 
@@ -107,8 +136,8 @@ Updated 2026-12-14.
 - Importers (come in v1.3)
 - Quick-preview with spacebar and a thumbnail size slider
 - Find duplicates, ratings, annotations
-- Browser extension, command-line tool
-- PDFs, audio, design files
+- Extensions for browsers other than Chrome, command-line tool
+- Audio, design files
 - Shared or exported boards (export comes in v1.1)
 
 ## Releases after v1
@@ -142,9 +171,9 @@ Updated 2026-12-14.
 
 1. Capture: the shortcuts, drag and paste, the menu bar
 2. Library grid, Inbox, Spaces and tags
-3. Files and iCloud sync
-4. Colour search and filters
-5. Link cards and quote cards
+3. Chrome extension, with link cards and quote cards
+4. Files and iCloud sync
+5. Colour search and filters
 6. AI titles, tags and suggested Space
 7. Search by meaning and "similar" images
 8. Text inside screenshots (OCR)
