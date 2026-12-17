@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nen empty state hover</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(data:font/ttf;base64,{{INTER400}})}
+@font-face{font-family:Inter;font-weight:500;src:url(data:font/ttf;base64,{{INTER500}})}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#ECEEF1;font:500 14px/20px Inter,sans-serif;color:#161616;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px}
+#fit{position:relative}#win{width:1440px;height:900px;transform-origin:0 0;background:#fff;border-radius:12px;overflow:hidden;position:absolute;left:0;top:0}
+.side{position:absolute;inset:0 auto 0 0;width:240px;background:#FAF7F1}.dots{position:absolute;left:20px;top:20px;display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;background:#DADADA}
+.nav{position:absolute;left:12px;width:216px;height:36px;border-radius:6px;display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid transparent}.nav svg,.search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.bar{position:absolute;left:240px;right:0;top:0;height:69px;border-bottom:1px solid #E6E6E6;background:#fff;z-index:2}.search{position:absolute;left:32px;top:16px;width:720px;height:36px;border:1px solid #DADADA;border-radius:6px;display:flex;align-items:center;gap:12px;padding:0 15px;font-weight:400;color:#6E6E6E}
+.main{position:absolute;left:240px;right:0;top:69px;bottom:0;overflow:hidden}#art{position:absolute;left:428.5px;top:44px;overflow:visible}
+#words{position:absolute;left:0;right:0;top:0;bottom:0}#head{position:absolute;left:364px;top:524px;width:472px;height:80px;overflow:visible}
+.btns{position:absolute;top:622px;left:0;right:0;display:flex;gap:8px;justify-content:center}.btns button,.ctl button{font:500 14px/20px Inter,sans-serif;height:36px;border-radius:6px;padding:0 15px;border:1px solid #DADADA;background:#fff;color:#161616;cursor:pointer}.btns button:first-child,.ctl button[aria-pressed=true]{background:#1D3557;border-color:#1D3557;color:#fff}.btns span{color:#6E6E6E;margin-left:14px;font-weight:400}
+#hit{position:absolute;left:412px;width:376px;bottom:350px}#cur{display:none;position:absolute;left:0;top:0;z-index:9;pointer-events:none}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}.ctl input{width:min(420px,60vw);accent-color:#1D3557}.ctl output{width:48px;font-variant-numeric:tabular-nums}body.bare{padding:0;gap:0;background:#fff}body.bare .ctl{display:none}body.bare #win{border-radius:0}button:focus-visible{outline:2px solid #1D3557;outline-offset:2px}
+</style></head><body>
+<div id="fit"><div id="win"><div class="side"><div class="dots"><i></i><i></i><i></i></div>
+<div class="nav" style="top:68px"><svg viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h3.5l1 2h3l1-2H14"/></svg>Inbox</div>
+<div class="nav" style="top:108px;background:#fff;border-color:#E6E6E6"><svg viewBox="0 0 16 16"><path d="M2 2h5v6H2zM9 2h5v4H9zM2 10h5v4H2zM9 8h5v6H9z"/></svg>All saves</div>
+<div class="nav" style="top:176px;color:#6E6E6E"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New Space</div></div>
+<div class="bar"><div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Search your library</div></div>
+<div class="main"><svg id="art" width="343" height="447" viewBox="-150.4 -257.3 342.5 446.8" aria-hidden="true"></svg>
+<div id="words"><svg id="head" viewBox="0 0 472 80" role="img" aria-label="Save your first thing"></svg><div class="btns"><button id="add">Add files</button><button id="shot">Take a screenshot<span>⌥⌘4</span></button></div></div><div id="hit"></div></div></div></div>
+<div class="ctl"><button id="slow" aria-pressed="false">Slow motion</button></div>
+<svg id="cur" width="22" height="30" viewBox="0 0 11 15"><path d="M1 1v11l2.6-2.4 1.7 4 1.8-.8-1.7-3.8H9z" fill="#161616" stroke="#fff"/></svg>
+<script>const TYPE={{TYPE}};
+{{ENGINE}}
+const $=i=>document.getElementById(i);let rate=1,prev=0,auto=true
+const box=new HoverBox(),calm=matchMedia('(prefers-reduced-motion:reduce)')
+$('head').innerHTML=(()=>{const G=TYPE['Save your first thing'],X=G.flat().map(p=>p[0]),k=.56,a=Math.min(...X),b=Math.max(...X);return `<path fill="#161616" d="${G.map(c=>path(c.map(p=>[(p[0]-(a+b)/2)*k+236,p[1]*k+58]))).join('')}"/>`})()
+const show=()=>{$('art').innerHTML=box.draw();$('hit').style.top=box.over?'20px':'226px'}
+window.step=d=>{auto=false;box.step(d);show()}
+function tick(n){const d=Math.min(.04,(n-prev)/1000)*rate;prev=n;if(auto&&!box.still){box.step(d);show()}requestAnimationFrame(tick)}
+const hover=on=>{box.hover(on);if(calm.matches)box.jump();show()}
+$('hit').onpointerenter=e=>e.pointerType!='touch'&&hover(true);$('hit').onpointerleave=e=>e.pointerType!='touch'&&hover(false)
+$('hit').onpointerup=e=>e.pointerType=='touch'&&hover(!box.over)
+$('slow').onclick=e=>{rate=rate==1?.2:1;e.target.setAttribute('aria-pressed',rate!=1)}
+function fit(){const bare=document.body.classList.contains('bare'),k=bare?1:Math.min(1,(innerWidth-48)/1440,(innerHeight-116)/900);$('win').style.transform=`scale(${k})`;$('fit').style.width=1440*k+'px';$('fit').style.height=900*k+'px'}
+if(location.hash=='#bare')document.body.classList.add('bare');addEventListener('resize',fit);fit()
+show();requestAnimationFrame(n=>{prev=n;tick(n)})
+</script></body></html>

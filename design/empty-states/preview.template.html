@@ -1,0 +1,40 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nen empty state animation</title>
+<style>
+@font-face{font-family:Inter;font-weight:400;src:url(data:font/ttf;base64,{{INTER400}})}
+@font-face{font-family:Inter;font-weight:500;src:url(data:font/ttf;base64,{{INTER500}})}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#ECEEF1;font:500 14px/20px Inter,sans-serif;color:#161616;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:24px}
+#fit{position:relative}#win{width:1440px;height:900px;transform-origin:0 0;background:#fff;border-radius:12px;overflow:hidden;position:absolute;left:0;top:0}
+.side{position:absolute;inset:0 auto 0 0;width:240px;background:#FAF7F1}.dots{position:absolute;left:20px;top:20px;display:flex;gap:8px}.dots i{width:12px;height:12px;border-radius:50%;background:#DADADA}
+.nav{position:absolute;left:12px;width:216px;height:36px;border-radius:6px;display:flex;align-items:center;gap:12px;padding:0 12px;border:1px solid transparent}.nav svg,.search svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linejoin:round;stroke-linecap:round}
+.bar{position:absolute;left:240px;right:0;top:0;height:69px;border-bottom:1px solid #E6E6E6;background:#fff;z-index:2}.search{position:absolute;left:32px;top:16px;width:720px;height:36px;border:1px solid #DADADA;border-radius:6px;display:flex;align-items:center;gap:12px;padding:0 15px;font-weight:400;color:#6E6E6E}
+.main{position:absolute;left:240px;right:0;top:69px;bottom:0;overflow:hidden}#art{position:absolute;left:428.5px;top:108px;overflow:visible}
+#words{position:absolute;left:0;right:0;top:0;bottom:0}#head{position:absolute;left:364px;top:588px;width:472px;height:80px;overflow:visible}
+.btns{position:absolute;top:686px;left:0;right:0;display:flex;gap:8px;justify-content:center}.btns button,.ctl button{font:500 14px/20px Inter,sans-serif;height:36px;border-radius:6px;padding:0 15px;border:1px solid #DADADA;background:#fff;color:#161616;cursor:pointer}.btns button:first-child,.ctl button[aria-pressed=true]{background:#1D3557;border-color:#1D3557;color:#fff}.btns span{color:#6E6E6E;margin-left:14px;font-weight:400}
+#card{position:absolute;left:32px;top:32px;width:272px;height:296px;border-radius:10px;overflow:hidden;opacity:0}
+.ctl{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}.ctl input{width:min(420px,60vw);accent-color:#1D3557}.ctl output{width:48px;font-variant-numeric:tabular-nums}body.bare{padding:0;gap:0;background:#fff}body.bare .ctl{display:none}body.bare #win{border-radius:0}button:focus-visible{outline:2px solid #1D3557;outline-offset:2px}
+</style></head><body>
+<div id="fit"><div id="win"><div class="side"><div class="dots"><i></i><i></i><i></i></div>
+<div class="nav" style="top:68px"><svg viewBox="0 0 16 16"><path d="M2 9l2-6h8l2 6v4H2zM2 9h3.5l1 2h3l1-2H14"/></svg>Inbox</div>
+<div class="nav" style="top:108px;background:#fff;border-color:#E6E6E6"><svg viewBox="0 0 16 16"><path d="M2 2h5v6H2zM9 2h5v4H9zM2 10h5v4H2zM9 8h5v6H9z"/></svg>All saves</div>
+<div class="nav" style="top:176px;color:#6E6E6E"><svg viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></svg>New Space</div></div>
+<div class="bar"><div class="search"><svg viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5L14 14"/></svg>Search your library</div></div>
+<div class="main"><svg id="card" viewBox="0 0 272 296" role="img" aria-label="First save"></svg><svg id="art" width="343" height="447" viewBox="-150.4 -257.3 342.5 446.8" aria-hidden="true"></svg>
+<div id="words"><svg id="head" viewBox="0 0 472 80" role="img" aria-label="Save your first thing"></svg><div class="btns"><button id="add">Add files</button><button id="shot">Take a screenshot<span>⌥⌘4</span></button></div></div></div></div></div>
+<div class="ctl"><button id="play">Pause</button><button id="replay">Replay</button><button id="save">First save</button><button id="slow" aria-pressed="false">Slow motion</button><input id="scrub" type="range" min="0" max="10" step="0.01" aria-label="Time"><output id="time"></output></div>
+<script>const TYPE={{TYPE}};
+{{ENGINE}}
+const $=i=>document.getElementById(i),END=10,SAVED=2.4;let t=0,s=null,run=true,rate=1,prev=0
+$('head').innerHTML=(()=>{const G=TYPE['Save your first thing'],X=G.flat().map(p=>p[0]),k=.56,a=Math.min(...X),b=Math.max(...X);return `<path fill="#161616" d="${G.map(c=>path(c.map(p=>[(p[0]-(a+b)/2)*k+236,p[1]*k+58]))).join('')}"/>`})()
+$('card').innerHTML=(()=>{let h='<rect width="272" height="296" fill="#E8ECF1"/><rect y="200" width="272" height="96" fill="#DCE2E9"/>';chair((P,c)=>h+=`<path d="${path(P)}" fill="${c}"/>`,136,206,2);return h})()
+function show(){$('art').innerHTML=scene(t,s);const g=s==null?0:smooth((s-1.4)/.35),c=s==null?0:smooth((s-1.65)/.45)
+  $('art').style.opacity=$('words').style.opacity=1-g;$('words').style.visibility=g==1?'hidden':'';$('card').style.opacity=c;$('card').style.transform=`translateY(${8*(1-c)}px)`
+  const now=s==null?t:s;$('scrub').max=s==null?END:SAVED;$('scrub').value=now;$('time').textContent=now.toFixed(1)+' s';$('play').textContent=run?'Pause':'Play'}
+window.seek=(a,b)=>{run=false;t=a;s=b;show()}
+function tick(n){const d=Math.min(.05,(n-prev)/1000)*rate;prev=n;if(run){t+=d;if(s!=null)s=Math.min(SAVED,s+d);show()}requestAnimationFrame(tick)}
+const drop=()=>{if(s==null){t=Math.max(t,0);s=0}run=true}
+$('replay').onclick=()=>{t=0;s=null;run=true};$('play').onclick=()=>{run=!run;show()};for(const i of ['save','add','shot'])$(i).onclick=()=>{if(s!=null)return;if(t<3.9)t=3.9;drop()}
+$('slow').onclick=e=>{rate=rate==1?.25:1;e.target.setAttribute('aria-pressed',rate!=1)};$('scrub').oninput=e=>{run=false;s==null?t=+e.target.value:s=+e.target.value;show()}
+function fit(){const bare=document.body.classList.contains('bare'),k=bare?1:Math.min(1,(innerWidth-48)/1440,(innerHeight-116)/900);$('win').style.transform=`scale(${k})`;$('fit').style.width=1440*k+'px';$('fit').style.height=900*k+'px'}
+if(location.hash=='#bare')document.body.classList.add('bare');addEventListener('resize',fit);fit()
+if(matchMedia('(prefers-reduced-motion:reduce)').matches){t=99;run=false}show();requestAnimationFrame(n=>{prev=n;tick(n)})
+</script></body></html>

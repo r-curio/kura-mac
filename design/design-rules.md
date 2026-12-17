@@ -7,7 +7,7 @@ Tokens live in the Paper file "Nen · Design exploration". Use them for every va
 ## Agreed rules
 
 1. **No separator characters.** No `·`, `•`, `|`, `/` or `—` joining bits of text, as in "Inbox · 12 waiting" or "Quote · Safari". If two pieces of information belong together, use layout: put them on separate lines, in separate columns, or apart with spacing.
-2. **No eyebrows.** No small label above a heading or section that announces what follows ("INBOX", "CURATOR'S NOTE", "NEW"). The heading or the content says it.
+2. **No eyebrows.** No small label above a heading or section that announces what follows ("INBOX", "CURATOR'S NOTE", "NEW"). The heading or the content says it. The one exception is "Spaces" in the library sidebar, which separates your Spaces from the built-in places.
 3. **No explanatory subtext.** No helper lines under titles, buttons, cards or settings that describe what the thing does. If a control needs explaining, rename it, change its icon or redesign it.
 4. **Show only metadata that changes what you do next.** A quote card doesn't need to say "Quote". A screenshot card doesn't need to say "Screenshot". Show the source or date only where it helps you find or act on the item, such as in the detail view.
 
@@ -22,6 +22,7 @@ Tokens live in the Paper file "Nen · Design exploration". Use them for every va
 9. **Content first.** Saved items carry the colour and personality. The interface around them stays quiet: white, warm paper, hairline borders, no shadows. `--color-sidebar` is the sidebar and `--color-surface` is note cards, tag chips and hovered controls. Indigo (`--color-brand`) marks only view titles, the current sidebar place, focus, selection and the one primary action. Reading text stays `--color-text`. The one exception: windows that float over other apps (the quick-note panel, the Screen Recording panel) keep the standard macOS window shadow, so they read as above the app beneath. They get no border. Save confirmations and errors use macOS notifications, never a custom toast.
 10. **Prefer fewer elements.** When choosing between adding something and removing something, remove it.
 11. **One shape per job.** Anything you can click (buttons, search, sidebar rows, tag chips, pickers, icon buttons) uses `--radius-sm`. Containers (cards, sheets, the selection bar, saved images, text boxes, app icons) use `--radius-md`. Only status marks (the unread dot, selection checks, the AI badge) are fully round. Controls come in two heights: regular (36px: `--spacing-2` × `--spacing-4` padding, `--text-sm`) and small (28px: `--spacing-1` × `--spacing-3`). Buttons have a 1px `--color-border-strong` outline, tag values have a `--color-surface` fill, and an indigo `--color-brand` fill is kept for the one primary action on screen.
+13. **One icon set: MingCute.** Every icon in our own windows comes from [MingCute](https://github.com/mingcute-design/mingcute-icons) (Apache 2.0). Don't draw icons by hand or mix in another set. Sidebar places and Spaces use the solid version (`inbox-fill`, `grid-fill`, `folder-fill`). Buttons use the outline version (`add-line`, `settings-3-line`, `sidebar-left-line`). A Space can have its own icon and colour, with `folder-fill` as the default. Never red, which means unsorted.
 
 ## Logo
 
