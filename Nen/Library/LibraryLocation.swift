@@ -5,7 +5,7 @@ extension LibraryStore {
     /// be shown while saves go to the real one.
     ///
     /// Debug builds can point it elsewhere with `-NenLibraryPath <folder>`, or use a throwaway
-    /// library of made-up items with `-NenFixtureItems <count>`. A count of 0 is an empty one.
+    /// library of made-up items with `-NenFixtureItems <count>`. A count of 0 starts empty.
     static func currentRootURL(defaults: UserDefaults = .standard) throws -> URL {
         #if DEBUG
         if let path = defaults.string(forKey: "NenLibraryPath") {

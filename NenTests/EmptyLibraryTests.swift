@@ -101,19 +101,67 @@ struct ArchiveBoxMotionTests {
 
 @MainActor
 struct ArchiveBoxViewTests {
-    private func window(with view: NSView) -> NSWindow {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = view
-        return window
+    /// A window that says whether it can be seen, as macOS would.
+    private final class SeenWindow: NSWindow {
+        var isSeen = true {
+            didSet { NotificationCenter.default.post(name: NSWindow.didChangeOcclusionStateNotification, object: self) }
+        }
+        override var occlusionState: NSWindow.OcclusionState { isSeen ? .visible : [] }
     }
 
-    @Test func nothingRunsInAWindowNobodyCanSee() {
+    @Test func itRunsOnlyWhileItCanBeSeenAndHasSomethingToMove() {
         let view = ArchiveBoxView()
-        let window = window(with: view)
-        defer { window.close() }
-        view.show(scale: 1, headroom: 100, isStill: false)
         #expect(!view.isRunning)
+        let window = SeenWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 560), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        window.contentView = view
+        #expect(view.isRunning)
+        window.isSeen = false
+        #expect(!view.isRunning)
+        window.isSeen = true
+        #expect(view.isRunning)
+
+        var time = 0.0
+        while view.isRunning, time < 30 {
+            view.nextFrame(at: time)
+            time += 1 / 60
+        }
+        #expect((15..<18).contains(time), "comes to rest on its own")
+        view.hover(true)
+        #expect(view.isRunning)
+        view.show(scale: 1, headroom: 0, isStill: true)
+        #expect(!view.isRunning)
+        view.show(scale: 1, headroom: 0, isStill: false)
+        view.hover(true)
+        #expect(view.isRunning)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(!view.motion.isHovered)
+        window.contentView = nil
+        #expect(!view.isRunning)
+    }
+
+    /// Drawn for real, since a sheet's outline depends on how it is turned and curled.
+    @Test(arguments: [0.0, 108, 400, 900])
+    func everythingStartsOutOfSight(headroom: Double) throws {
+        func picture(_ pose: @escaping (ArchiveBoxArt.Item) -> SheetPose?) throws -> Data? {
+            let size = CGSize(width: 455, height: 447 + headroom)
+            let context = try #require(CGContext(
+                data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8, bytesPerRow: 0,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.translateBy(x: size.width / 2, y: size.height - headroom)
+            context.scaleBy(x: 1, y: -1)
+            context.translateBy(x: -ArchiveBoxArt.frame.midX, y: -ArchiveBoxArt.frame.minY)
+            ArchiveBoxArt(context: context).draw(pose: pose)
+            return context.makeImage()?.dataProvider?.data as Data?
+        }
+        let box = try picture { _ in nil }
+        for item in ArchiveBoxArt.Item.all {
+            var motion = ArchiveBoxMotion()
+            motion.advance(by: item.fall.start + 0.0001)
+            #expect(motion.pose(of: item, headroom: headroom) != nil)
+            #expect(try picture { $0.id == item.id ? motion.pose(of: $0, headroom: headroom) : nil } == box, "item \(item.id)")
+        }
     }
 
     @Test func reduceMotionShowsTheFinishedPictureAndIgnoresThePointer() {
@@ -127,7 +175,8 @@ struct ArchiveBoxViewTests {
     }
 
     @Test func itLetsClicksAndDropsThrough() {
-        let view = ArchiveBoxView(frame: NSRect(x: 0, y: 0, width: 460, height: 560))
+        let view = ArchiveBoxView()
+        view.frame = NSRect(x: 0, y: 0, width: 460, height: 560)
         #expect(view.hitTest(NSPoint(x: 200, y: 200)) == nil)
     }
 }
@@ -199,14 +248,22 @@ struct AddFilesTests {
         let target = model.importTarget(store: store)
         #expect(target.destination == .space(space.id))
         #expect(target.spaceName == "Posters")
-        #expect(target.store?.rootURL == store.rootURL)
+
+        let note = folder.url.appending(path: "idea.txt")
+        try "A quiet library".write(to: note, atomically: true, encoding: .utf8)
+        DropImporter.importFiles([note], to: target)
+        let item = try #require(try await savedItems(count: 1).first)
+        #expect(item.spaceIDs == [space.id])
+        #expect(!item.inInbox)
     }
 
     @Test func thePickerOffersWhatNenCanSave() {
         for type in [UTType.png, .jpeg, .heic, .gif, .webP, .mpeg4Movie, .quickTimeMovie, .plainText] {
             #expect(FilePicker.contentTypes.contains { type.conforms(to: $0) }, "\(type)")
         }
-        #expect(!FilePicker.contentTypes.contains { UTType.pdf.conforms(to: $0) })
+        for type in [UTType.pdf, .svg, .zip, .folder] {
+            #expect(!FilePicker.contentTypes.contains { type.conforms(to: $0) }, "\(type)")
+        }
     }
 }
 

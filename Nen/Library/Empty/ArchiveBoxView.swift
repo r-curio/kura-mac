@@ -11,8 +11,10 @@ struct ArchiveBox: NSViewRepresentable {
     var headroom: CGFloat
     /// Shows the finished picture and nothing moves.
     var isStill: Bool
+    /// Starts with everything landed, for a box that has been seen already.
+    var hasLanded: Bool
 
-    func makeNSView(context: Context) -> ArchiveBoxView { ArchiveBoxView() }
+    func makeNSView(context: Context) -> ArchiveBoxView { ArchiveBoxView(motion: hasLanded ? .still : ArchiveBoxMotion()) }
 
     func updateNSView(_ view: ArchiveBoxView, context: Context) {
         view.show(scale: scale, headroom: headroom, isStill: isStill)
@@ -22,7 +24,7 @@ struct ArchiveBox: NSViewRepresentable {
 /// Draws the box on the display's beat, and only while there is something to move and someone to
 /// see it: it stops once the prints rest, and while the window is hidden, covered or minimised.
 final class ArchiveBoxView: NSView {
-    private(set) var motion = ArchiveBoxMotion()
+    private(set) var motion: ArchiveBoxMotion
     private var scale: CGFloat = 1
     private var headroom: CGFloat = 0
     private var isStill = false
@@ -32,8 +34,9 @@ final class ArchiveBoxView: NSView {
     /// Whether frames are being drawn.
     var isRunning: Bool { link.map { !$0.isPaused } ?? false }
 
-    override init(frame: NSRect) {
-        super.init(frame: frame)
+    init(motion: ArchiveBoxMotion = ArchiveBoxMotion()) {
+        self.motion = motion
+        super.init(frame: .zero)
         wantsLayer = true
         // Things fall from behind the toolbar, not across it.
         clipsToBounds = true
@@ -97,7 +100,7 @@ final class ArchiveBoxView: NSView {
         link?.isPaused = !runs
     }
 
-    fileprivate func nextFrame(at time: CFTimeInterval) {
+    func nextFrame(at time: CFTimeInterval) {
         // A slow frame is drawn late, not skipped over.
         if let lastFrame { motion.advance(by: min(0.05, max(0, time - lastFrame))) }
         lastFrame = time
@@ -111,9 +114,7 @@ final class ArchiveBoxView: NSView {
         context.translateBy(x: bounds.midX, y: headroom)
         context.scaleBy(x: scale, y: scale)
         context.translateBy(x: -frame.midX, y: -frame.minY)
-        // The lowest thing lies this far down the picture, so that is how far it has to have fallen.
-        let reach = max(1, (headroom / scale + 400) / 510)
-        ArchiveBoxArt(context: context, lineScale: max(1, 0.7 / scale)).draw { motion.pose(of: $0, reach: reach) }
+        ArchiveBoxArt(context: context, lineScale: max(1, 0.7 / scale)).draw { motion.pose(of: $0, headroom: headroom / scale) }
     }
 
     // MARK: - Pointer

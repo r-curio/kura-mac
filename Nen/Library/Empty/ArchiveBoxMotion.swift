@@ -77,9 +77,9 @@ struct ArchiveBoxMotion {
         }
     }
 
-    /// Where a thing is now, or `nil` before it starts to fall. `reach` makes it fall from
-    /// further up, so in a tall window it still starts out of sight.
-    func pose(of item: ArchiveBoxArt.Item, reach: Double = 1) -> SheetPose? {
+    /// Where a thing is now, or `nil` before it starts to fall. With more `headroom`
+    /// above the picture it falls from further up, so it always starts out of sight.
+    func pose(of item: ArchiveBoxArt.Item, headroom: Double = 0) -> SheetPose? {
         let fall = item.fall
         let progress = Self.clamp((time - fall.start) / fall.duration)
         guard progress > 0 else { return nil }
@@ -89,10 +89,13 @@ struct ArchiveBoxMotion {
         }
 
         guard progress < 1 else { return pose }
+        // However it is turned, a sheet reaches at most this far down from its middle in this projection.
+        let reach = hypot(item.width, item.height) / 2 * 1.5.squareRoot() + 1
+        let drop = max(fall.drop, headroom + item.rest.y - ArchiveBoxArt.frame.minY + reach)
         let left = 1 - progress, swing = pow(left, 1.25), w = 2 * .pi * fall.turns * left
         // Paper reaches a steady speed, then the air under it cushions the stop.
         pose.x += fall.sway * sin(w) * swing
-        pose.y -= fall.drop * reach * pow(left, item.lift == nil ? 1.45 : 1.9)
+        pose.y -= drop * pow(left, item.lift == nil ? 1.45 : 1.9)
         pose.roll += fall.lean * (fall.sway < 0 ? -1 : 1) * cos(w) * swing
         pose.tilt += fall.lean * 0.6 * sin(w * 0.9) * swing
         let curl = cos(w * 1.1) * pow(left, 0.9)

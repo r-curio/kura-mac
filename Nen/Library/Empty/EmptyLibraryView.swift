@@ -46,7 +46,7 @@ private struct FirstSaveView: View {
                 Color.clear
                     .frame(width: layout.art.width, height: layout.art.height)
                     .overlay(alignment: .bottom) {
-                        ArchiveBox(scale: layout.scale, headroom: layout.headroom, isStill: reduceMotion)
+                        ArchiveBox(scale: layout.scale, headroom: layout.headroom, isStill: reduceMotion, hasLanded: model.hasSeenArchiveBox)
                             .frame(width: layout.art.width + ArchiveBox.sway * 2, height: layout.art.height + layout.headroom)
                     }
                     .accessibilityHidden(true)
@@ -73,10 +73,12 @@ private struct FirstSaveView: View {
                     .buttonStyle(.nen())
                     .background(NenColor.bg, in: RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous))
                     .accessibilityLabel("Take a screenshot")
+                    .accessibilityValue(shortcut ?? "")
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
+        .onDisappear { model.hasSeenArchiveBox = true }
         // Shortcuts are kept in the defaults, and KeyboardShortcuts doesn't share its own notice of a change.
         .onReceive(NotificationCenter.default.publisher(for: UserDefaults.didChangeNotification).receive(on: DispatchQueue.main)) { _ in
             shortcut = NenShortcut.screenshot.keys

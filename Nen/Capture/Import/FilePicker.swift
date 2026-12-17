@@ -1,11 +1,13 @@
 import AppKit
+import ImageIO
 import UniformTypeIdentifiers
 
 /// "Add files": lets the user choose files and saves them the way a drop would.
 @MainActor
 enum FilePicker {
     /// The kinds of file Nen can save.
-    static let contentTypes: [UTType] = [.image, .movie, .plainText]
+    static let contentTypes = (CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
+        .compactMap(UTType.init).filter { $0.conforms(to: .image) } + [.movie, .plainText]
 
     static func addFiles(to model: LibraryModel) {
         guard let store = model.store else { return }
@@ -18,7 +20,7 @@ enum FilePicker {
             guard response == .OK else { return }
             DropImporter.importFiles(panel.urls, to: model.importTarget(store: store))
         }
-        if let window = NSApp.keyWindow {
+        if let window = NSApp.windows.first(where: { $0.contentView is LibraryDropView }) {
             panel.beginSheetModal(for: window, completionHandler: save)
         } else {
             panel.begin(completionHandler: save)

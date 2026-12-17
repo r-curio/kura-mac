@@ -161,11 +161,11 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         let root = try LibraryStore.currentRootURL()
         #if DEBUG
         if let count = LibraryStore.fixtureCount() {
-            // The marker is written last, so a run that was cut short is generated again.
+            // The marker is written last, so a run that was cut short is generated again. Nothing is
+            // cleared first: something may have been saved here before the window opened.
             let finished = root.appending(path: ".fixtures-complete", directoryHint: .notDirectory)
             if !FileManager.default.fileExists(atPath: finished.path) {
                 try await Task.detached {
-                    try? FileManager.default.removeItem(at: root)
                     try LibraryFixtures.generate(count: count, in: LibraryStore(rootURL: root))
                     try Data().write(to: finished)
                 }.value
