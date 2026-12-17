@@ -62,6 +62,14 @@ struct LibrarySidebarTests {
             #expect(abs(size.height - frame.midY - LibraryMetrics.windowButtonsCentre) <= 1)
             #expect(abs(frame.midX - LibraryMetrics.windowButtonsLeading - 6) <= 1)
         }
+        // Changing the theme lays the title bar out again too.
+        for theme in [NenTheme.sakura, .midnight] {
+            LibraryWindowController.dress(window, in: theme)
+            window.layoutIfNeeded()
+            let close = try #require(window.standardWindowButton(.closeButton))
+            let frame = close.convert(close.bounds, to: nil)
+            #expect(abs(window.frame.height - frame.midY - LibraryMetrics.windowButtonsCentre) <= 1)
+        }
         withExtendedLifetime(placement) {}
     }
 }

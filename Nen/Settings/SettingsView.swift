@@ -38,7 +38,7 @@ struct SettingsView: View {
             SettingsColumn {
                 switch navigation.page {
                 case .general: GeneralSettings(recorder: navigation.recorder)
-                case .appearance: AppearanceSettings()
+                case .appearance: AppearanceSettings(navigation: navigation)
                 case .sync: SyncSettings()
                 case .ai: AISettings()
                 case .about: AboutSettings(navigation: navigation)

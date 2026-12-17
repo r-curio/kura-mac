@@ -16,9 +16,11 @@ final class WindowButtonPlacement {
         for name in [NSWindow.didResizeNotification, NSWindow.didExitFullScreenNotification, NSWindow.didBecomeKeyNotification] {
             observers.append(center.addObserver(forName: name, object: window, queue: nil, using: again))
         }
-        if let close = window.standardWindowButton(.closeButton) {
-            close.postsFrameChangedNotifications = true
-            observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: close, queue: nil, using: again))
+        // The title bar too: changing the theme moves it without moving the buttons inside it.
+        let close = window.standardWindowButton(.closeButton)
+        for case let view? in [close, close?.superview?.superview] {
+            view.postsFrameChangedNotifications = true
+            observers.append(center.addObserver(forName: NSView.frameDidChangeNotification, object: view, queue: nil, using: again))
         }
         place()
     }

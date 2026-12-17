@@ -1,11 +1,11 @@
 import SwiftUI
 
-// The rest of this page is #57.
+// "Play videos on hover" is the rest of #57, once videos play in the grid (#13).
 
 extension Setting {
     static let theme = Setting(
         id: "theme", page: .appearance, title: String(localized: "Theme"),
-        summary: String(localized: "Choose the colour of the window"), keywords: String(localized: "color dark light"), isAvailable: false
+        summary: String(localized: "Choose the colour of the window"), keywords: String(localized: "color dark light")
     )
     static let playVideosOnHover = Setting(
         id: "playVideosOnHover", page: .appearance, title: String(localized: "Play videos on hover"),
@@ -28,11 +28,14 @@ extension Setting {
 }
 
 struct AppearanceSettings: View {
-    @Environment(\.nenTheme) private var theme
+    let navigation: SettingsNavigation
+    @Bindable var themes = ThemeStore.shared
 
     var body: some View {
         SettingsSection(String(localized: "Theme")) {
-            SettingRow(.theme) { NenMenuValue(theme.name) }
+            ThemePicker(selection: $themes.theme, navigation: navigation)
+                .settingsRowDivider()
+                .id(Setting.theme.id)
         }
         SettingsSection(String(localized: "Library")) {
             SettingRow(.playVideosOnHover) { NenSwitch(Setting.playVideosOnHover.title, isOn: .constant(false)) }
