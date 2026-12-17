@@ -46,7 +46,7 @@ struct Setting: Identifiable, Equatable {
     let summary: String
     /// Other words someone might look for it by, separated by spaces.
     var keywords = ""
-    /// False for a setting planned for later, which is shown greyed out.
+    /// False for a setting that is planned for later or waits on another one. It is shown greyed out.
     var isAvailable = true
 
     static let all: [Setting] = general + appearance + sync + ai + about

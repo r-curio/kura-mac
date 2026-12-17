@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 
 /// The "MCP server" switch in Settings. Off until the user turns it on.
 enum MCPSetting {
@@ -15,18 +15,43 @@ enum MCPSetting {
         return value as? Bool ?? false
     }
 
-    /// What to paste into a client's configuration, pointing at this copy of Nen.
+    /// The program an AI app starts: this copy of Nen, wherever it is.
+    static var command: String {
+        (Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0])).resolvingSymlinksInPath().path
+    }
+
+    /// Asks an AI app to set up the connection itself. In English whatever the app's language,
+    /// since it is the AI app that reads it.
+    static var prompt: String {
+        """
+        Connect Nen to this AI app. Nen keeps my saved images, links, quotes and notes on this Mac, and has a read-only MCP server.
+
+        1. Add an MCP server named "nen" to your own settings. Keep any servers already there. It runs locally over stdio.
+           Command: \(command)
+           Argument: mcp
+        2. Tell me if I need to restart this app.
+        3. Once it is connected, use the Nen "find" tool and tell me how many saves I have.
+
+        If you can't change your own settings, show me exactly what to paste and where.
+        """
+    }
+
+    /// What to paste into an AI app's configuration by hand.
     static var configuration: String {
-        let path = (Bundle.main.executableURL ?? URL(filePath: CommandLine.arguments[0])).resolvingSymlinksInPath().path
-        return """
-            {
-              "mcpServers": {
-                "nen": {
-                  "command": \(String(decoding: JSONValue.string(path).line, as: UTF8.self)),
-                  "args": ["mcp"]
-                }
-              }
+        """
+        {
+          "mcpServers": {
+            "nen": {
+              "command": \(String(decoding: JSONValue.string(command).line, as: UTF8.self)),
+              "args": ["mcp"]
             }
-            """
+          }
+        }
+        """
+    }
+
+    static func copy(_ text: String, to pasteboard: NSPasteboard = .general) {
+        pasteboard.clearContents()
+        pasteboard.setString(text, forType: .string)
     }
 }

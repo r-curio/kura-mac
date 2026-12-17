@@ -23,6 +23,9 @@ struct SettingTests {
 
     @Test func plannedSettingsAreUnavailable() {
         for setting in [Setting.importSaves, .dailyView, .largestVideo, .appLanguage] { #expect(!setting.isAvailable) }
+        for setting in [Setting.onThisMac, .withMyOwnKey, .writeTitles, .suggestSpace, .similarSaves, .searchByMeaning, .textInScreenshots] {
+            #expect(!setting.isAvailable)
+        }
         for setting in [Setting.openAtLogin, .notifyWhenSaved, .takeScreenshot, .mcpServer] { #expect(setting.isAvailable) }
     }
 
@@ -33,7 +36,8 @@ struct SettingTests {
 
     @Test(arguments: [
         ("login", ["openAtLogin"]), ("LOGIN open", ["openAtLogin"]), ("shot", ["takeScreenshot", "textInScreenshots"]),
-        ("mcp", ["mcpServer"]), ("save quote", ["saveQuote"]), ("nothing like this", []), ("  ", []),
+        ("mcp", ["mcpServer"]), ("save quote", ["saveQuote"]), ("setup", ["mcpServer", "setupPrompt", "setupText"]),
+        ("prompt", ["setupPrompt"]), ("nothing like this", []), ("  ", []),
     ])
     func searchFindsByName(query: String, ids: [String]) {
         #expect(Setting.matching(query).map(\.id) == ids)
@@ -203,6 +207,50 @@ struct LoginItemTests {
         try? service.unregister()
         item.refresh()
         #expect(!item.isOn)
+    }
+}
+
+struct MCPSetupTests {
+    @Test func thePromptNamesTheRunningApp() {
+        #expect(FileManager.default.isExecutableFile(atPath: MCPSetting.command))
+        #expect(MCPSetting.command == Bundle.main.executableURL?.resolvingSymlinksInPath().path)
+        #expect(MCPSetting.prompt == """
+            Connect Nen to this AI app. Nen keeps my saved images, links, quotes and notes on this Mac, and has a read-only MCP server.
+
+            1. Add an MCP server named "nen" to your own settings. Keep any servers already there. It runs locally over stdio.
+               Command: \(MCPSetting.command)
+               Argument: mcp
+            2. Tell me if I need to restart this app.
+            3. Once it is connected, use the Nen "find" tool and tell me how many saves I have.
+
+            If you can't change your own settings, show me exactly what to paste and where.
+            """)
+    }
+
+    @Test func theSetupTextIsJSONThatStartsTheRunningApp() throws {
+        struct Configuration: Decodable {
+            struct Server: Decodable, Equatable { var command: String, args: [String] }
+            var mcpServers: [String: Server]
+        }
+        let read = try JSONDecoder().decode(Configuration.self, from: Data(MCPSetting.configuration.utf8))
+        #expect(read.mcpServers == ["nen": .init(command: MCPSetting.command, args: ["mcp"])])
+    }
+
+    /// On a pasteboard of its own, so the tests leave the clipboard alone.
+    @Test func copyingReplacesWhatWasThere() {
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString("Old", forType: .string)
+        MCPSetting.copy(MCPSetting.prompt, to: pasteboard)
+        #expect(pasteboard.string(forType: .string) == MCPSetting.prompt)
+    }
+
+    @Test func aSettingCanWaitForAnother() {
+        for setting in [Setting.setupPrompt, .setupText] {
+            #expect(setting.available(true) == setting)
+            #expect(!setting.available(false).isAvailable)
+            #expect(setting.available(false).id == setting.id)
+        }
     }
 }
 
