@@ -34,6 +34,11 @@ struct NenThemeTests {
             #expect(RGB(theme.unsortedOnWash).contrast(with: ground) >= 3)
         }
         #expect(RGB(NenPalette.onDark).contrast(with: RGB(theme.fill)) >= 4.5)
+        for colour in SpaceColour.allCases {
+            for ground in [window, RGB(theme.wash, over: window), RGB(theme.selected, over: window)] {
+                #expect(RGB(theme.space(colour)).contrast(with: ground) >= 3, "\(colour)")
+            }
+        }
     }
 
     @Test func textOnTheSheetIsReadable() {

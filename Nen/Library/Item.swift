@@ -106,16 +106,26 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
 struct Space: Codable, Hashable, Identifiable, Sendable {
     var id: UUID
     var name: String
-    /// Where the Space sits in the sidebar, lowest first. A fraction between its neighbours,
+    /// Where the Space sits among its siblings, lowest first. A fraction between its neighbours,
     /// so moving one Space rewrites only its own file. `nil` until Spaces are first ordered.
     var position: Double?
+    /// The Space this one is inside. See `SpaceTree` for what counts as nested.
+    var parentID: UUID?
+    /// The MingCute name of its icon, such as "palette-fill". `nil` is the folder. A plain string,
+    /// so an icon added by a newer Nen is kept even where it can't be drawn.
+    var icon: String?
+    /// The name of its colour, such as "orange". A plain string for the same reason.
+    var colour: String?
     var createdAt: Date
     var modifiedAt: Date
 
-    init(id: UUID = UUID(), name: String, position: Double? = nil, createdAt: Date = .now, modifiedAt: Date? = nil) {
+    init(id: UUID = UUID(), name: String, position: Double? = nil, parentID: UUID? = nil, icon: String? = nil, colour: String? = nil, createdAt: Date = .now, modifiedAt: Date? = nil) {
         self.id = id
         self.name = name
         self.position = position
+        self.parentID = parentID
+        self.icon = icon
+        self.colour = colour
         self.createdAt = createdAt.wholeSeconds
         self.modifiedAt = (modifiedAt ?? createdAt).wholeSeconds
     }

@@ -219,7 +219,7 @@ final class LibraryModelTests {
         await model.reload()
 
         #expect(model.items.count == 1_000)
-        #expect(model.spaces.count == 4)
+        #expect(model.spaces.count == 8)
         let pictureItems = model.items.filter { $0.type.isVisual }
         #expect(pictureItems.allSatisfy { model.picture(for: $0) != nil })
         for type in ItemType.allCases {

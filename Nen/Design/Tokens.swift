@@ -120,6 +120,8 @@ enum NenOpacity {
 
 enum NenIconSize {
     static let regular: CGFloat = 20
+    /// Icons of nested Spaces.
+    static let nested: CGFloat = 18
     static let small: CGFloat = 14
 }
 
@@ -222,6 +224,10 @@ enum NenRowSpacing {
     static let leading: CGFloat = 10
     static let trailing: CGFloat = NenSpacing.s3
     static let gap: CGFloat = 10
+    static let nestedGap: CGFloat = NenSpacing.s2
+    /// How far nested rows sit in, and the line beside them.
+    static let nestedIndent: CGFloat = 30
+    static let nestedLine: CGFloat = 19
 }
 
 /// A button in a `NenButtonGroup`.

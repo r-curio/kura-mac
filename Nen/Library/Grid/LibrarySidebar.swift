@@ -110,10 +110,13 @@ private struct LibrarySidebarRow: View {
     let icon: NenIconName
     var count = 0
     var showsUnreadDot = false
-    var isDragged = false
+    var isDropTarget = false
     var keyHint: String?
     /// Given for rows that take drops.
     var dropState: LibraryDropState?
+    var iconColour: Color?
+    var isNested = false
+    var isExpanded: Bool?
 
     var body: some View {
         Button {
@@ -125,10 +128,13 @@ private struct LibrarySidebarRow: View {
             NenSidebarRow(
                 title: model.title(for: section),
                 leading: .icon(icon),
+                iconColour: iconColour,
                 count: count > 0 && keyHint == nil ? count : nil,
                 showsUnreadDot: showsUnreadDot,
                 isSelected: model.section == section,
-                isDropTarget: isDragged || dropState?.targetedRow == section,
+                isDropTarget: isDropTarget || dropState?.targetedRow == section,
+                isNested: isNested,
+                isExpanded: isExpanded,
                 keyHint: keyHint
             )
         }
@@ -142,36 +148,50 @@ private struct LibrarySidebarRow: View {
 
 // MARK: - Spaces
 
-/// The Spaces, with "New Space" below them. Drag a row to reorder; right-click to rename or delete.
+/// The Spaces, each with the ones inside it, then "New Space". Drag a row to reorder it or put it
+/// inside another; right-click for the same from a menu.
 private struct SpaceList: View {
     let model: LibraryModel
     let dropState: LibraryDropState
 
     private struct Drag: Equatable {
         var space: UUID
+        /// Puts the row just below the pointer, clear of the name or the line it points at.
         var offset: CGFloat
-        var target: Int
+        /// Where the rows and the top of the list were when the drag began.
+        var rows: [SpaceDrag.Row]
+        var top: CGFloat
+        var target: SpaceDrag.Target?
     }
 
     @Environment(\.nenTheme) private var theme
     @State private var isCreating = false
     @State private var renaming: UUID?
     @State private var deleting: Space?
+    @State private var pickingIcon: UUID?
     @State private var drag: Drag?
-
-    /// From the top of one row to the top of the next.
-    private static let rowStep = NenControlSize.regular.height + LibraryMetrics.rowGap
+    /// Goes back to false even when macOS calls the drag off, which `onEnded` doesn't hear about.
+    @GestureState private var isDragging = false
+    /// The top of the list in the window, to place the line that shows where a drag would land.
+    @State private var top: CGFloat = 0
 
     var body: some View {
         VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
-            ForEach(Array(model.spaces.enumerated()), id: \.element.id) { index, space in
-                if renaming == space.id {
-                    SpaceNameField(name: space.name) { name in
-                        if let name { model.renameSpace(space.id, to: name) }
-                        renaming = nil
+            ForEach(SpaceTree.children(of: nil, in: model.spaces)) { space in
+                let inside = SpaceTree.children(of: space.id, in: model.spaces)
+                row(space, isExpanded: inside.isEmpty ? nil : !model.collapsedSpaces.contains(space.id))
+                if !inside.isEmpty, !model.collapsedSpaces.contains(space.id) {
+                    VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
+                        ForEach(inside) { row($0) }
                     }
-                } else {
-                    row(space, at: index)
+                    .padding(.leading, NenRowSpacing.nestedIndent)
+                    .overlay(alignment: .leading) {
+                        theme.line.color.frame(width: NenStroke.hairline).padding(.leading, NenRowSpacing.nestedLine)
+                    }
+                    .padding(.bottom, NenSpacing.s1)
+                    // They go along with the Space they are in.
+                    .opacity(drag?.space == space.id ? NenOpacity.muted : NenOpacity.full)
+                    .zIndex(inside.contains { $0.id == drag?.space } ? 1 : 0)
                 }
             }
             if isCreating {
@@ -188,6 +208,9 @@ private struct SpaceList: View {
                 .buttonStyle(.plain)
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.frame(in: .global).minY } action: { top = $0 }
+        .background(alignment: .topLeading) { landingLine }
+        .onChange(of: isDragging) { if !isDragging { drag = nil } }
         .alert(
             Text("Delete “\(deleting?.name ?? "")”?"),
             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } },
@@ -195,56 +218,133 @@ private struct SpaceList: View {
         ) { space in
             Button("Delete Space", role: .destructive) { model.deleteSpace(space.id) }
             Button("Cancel", role: .cancel) {}
-        } message: { _ in
-            Text("Everything in it stays in All saves")
+        } message: { space in
+            SpaceTree.children(of: space.id, in: model.spaces).isEmpty
+                ? Text("Everything in it stays in All saves")
+                : Text("Everything in it stays in All saves, and the Spaces inside it move up a level")
         }
     }
 
-    private func row(_ space: Space, at index: Int) -> some View {
-        LibrarySidebarRow(
-            model: model, section: .space(space.id), icon: .folderFill, count: model.spaceCounts[space.id] ?? 0,
-            isDragged: drag?.space == space.id, keyHint: model.sortingKey(at: index), dropState: dropState
-        )
-        .contextMenu {
-            Button("Rename") { renaming = space.id }
-            // The same as dragging, for the keyboard and VoiceOver.
-            Button("Move Up") { model.moveSpace(space.id, to: index - 1) }.disabled(index == 0)
-            Button("Move Down") { model.moveSpace(space.id, to: index + 1) }.disabled(index == model.spaces.count - 1)
-            Button("Delete…") { deleting = space }
+    @ViewBuilder private var landingLine: some View {
+        if case .line(let y, let isNested) = drag?.target?.mark {
+            Capsule().fill(theme.onWindow.color)
+                .frame(height: NenStroke.ring)
+                .padding(.leading, isNested ? NenRowSpacing.nestedIndent : .zero)
+                .offset(y: y - (drag?.top ?? top))
+                .allowsHitTesting(false)
         }
-        // Solid while it is dragged, so the rows it passes don't show through.
-        .background {
-            if drag?.space == space.id {
-                RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.window.color)
+    }
+
+    @ViewBuilder private func row(_ space: Space, isExpanded: Bool? = nil) -> some View {
+        if renaming == space.id {
+            SpaceNameField(name: space.name, icon: space.shownIcon, iconColour: colour(of: space), isNested: space.parentID != nil) { name in
+                if let name { model.renameSpace(space.id, to: name) }
+                renaming = nil
+            }
+        } else {
+            placeRow(space, isExpanded: isExpanded)
+        }
+    }
+
+    private func colour(of space: Space) -> Color? { space.shownColour.map { theme.space($0).color } }
+
+    private func placeRow(_ space: Space, isExpanded: Bool?) -> some View {
+        let isDragged = drag?.space == space.id
+        return LibrarySidebarRow(
+            model: model, section: .space(space.id), icon: space.shownIcon, count: model.spaceCounts[space.id] ?? 0,
+            isDropTarget: isDragged || drag?.target?.mark == .inside(space.id),
+            keyHint: model.listedSpaces.firstIndex { $0.id == space.id }.flatMap(model.sortingKey), dropState: dropState,
+            iconColour: colour(of: space), isNested: space.parentID != nil, isExpanded: isExpanded
+        )
+        .overlayPreferenceValue(NenSidebarRowParts.self) { parts in
+            GeometryReader { proxy in
+                if let icon = parts[.icon] {
+                    part(String(localized: "Choose icon"), of: space, over: proxy[icon]) { pickingIcon = space.id }
+                }
+                if let chevron = parts[.chevron], let isExpanded {
+                    part(isExpanded ? String(localized: "Collapse") : String(localized: "Expand"), of: space, over: proxy[chevron]) {
+                        model.setCollapsed(space.id, isExpanded)
+                    }
+                }
             }
         }
-        .offset(y: offset(of: space, at: index))
-        .zIndex(drag?.space == space.id ? 1 : 0)
-        .animation(drag?.space == space.id ? nil : .easeOut(duration: LibraryMetrics.reorderDuration), value: drag?.target)
+        .popover(isPresented: Binding { pickingIcon == space.id } set: { if !$0 { pickingIcon = nil } }, arrowEdge: .trailing) {
+            SpaceIconPicker(space: space) { model.setIcon($0, ofSpace: space.id) } chooseColour: { model.setColour($0, ofSpace: space.id) }
+        }
+        .contextMenu { menu(for: space) }
+        // Solid while it is dragged, so the rows it passes don't show through.
+        .background {
+            if isDragged { RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.window.color) }
+        }
+        .padding(.leading, isDragged && space.parentID == nil ? NenRowSpacing.nestedIndent : .zero)
+        .offset(y: isDragged ? drag?.offset ?? 0 : 0)
+        .zIndex(isDragged ? 1 : 0)
         // High priority, so dragging a row doesn't also press it.
-        .highPriorityGesture(reorder(space, from: index))
+        .highPriorityGesture(reorder(space))
     }
 
-    private func reorder(_ space: Space, from index: Int) -> some Gesture {
+    /// A button over part of a row, a little larger than what it covers.
+    private func part(_ label: String, of space: Space, over frame: CGRect, action: @escaping () -> Void) -> some View {
+        let frame = frame.insetBy(dx: -NenSpacing.s1, dy: -NenSpacing.s1)
+        return Button(action: action) { Color.clear.contentShape(Rectangle()) }
+            .buttonStyle(.plain)
+            .frame(width: frame.width, height: frame.height)
+            .offset(x: frame.minX, y: frame.minY)
+            .accessibilityLabel(Text("\(label), \(space.name)"))
+            .help(label)
+    }
+
+    /// The same as dragging and clicking the icon, for the keyboard and VoiceOver.
+    @ViewBuilder private func menu(for space: Space) -> some View {
+        let siblings = SpaceTree.children(of: space.parentID, in: model.spaces).map(\.id)
+        let index = siblings.firstIndex(of: space.id) ?? 0
+        Button("Rename") { renaming = space.id }
+        Button("Choose Icon…") { pickingIcon = space.id }
+        Divider()
+        Button("Move Up") { model.moveSpace(space.id, into: space.parentID, at: index - 1) }.disabled(index == 0)
+        Button("Move Down") { model.moveSpace(space.id, into: space.parentID, at: index + 1) }.disabled(index == siblings.count - 1)
+        let parents = SpaceTree.children(of: nil, in: model.spaces)
+            .filter { $0.id != space.parentID && SpaceTree.canMove(space.id, into: $0.id, in: model.spaces) }
+        if !parents.isEmpty {
+            Menu("Move Into") {
+                ForEach(parents) { parent in
+                    Button(parent.name) { model.moveSpace(space.id, into: parent.id, at: .max) }
+                }
+            }
+        }
+        if let parent = model.spaces.first(where: { $0.id == space.parentID }) {
+            Button("Move Out of “\(parent.name)”") {
+                let top = SpaceTree.children(of: nil, in: model.spaces).firstIndex { $0.id == parent.id } ?? 0
+                model.moveSpace(space.id, into: nil, at: top + 1)
+            }
+        }
+        Divider()
+        Button("Delete…") { deleting = space }
+    }
+
+    private func reorder(_ space: Space) -> some Gesture {
         DragGesture(minimumDistance: NenSpacing.s2, coordinateSpace: .global)
+            .updating($isDragging) { _, isDragging, _ in isDragging = true }
             .onChanged { value in
-                let target = index + Int((value.translation.height / Self.rowStep).rounded())
-                drag = Drag(space: space.id, offset: value.translation.height, target: min(max(target, 0), model.spaces.count - 1))
+                var next = drag.flatMap { $0.space == space.id ? $0 : nil } ?? Drag(space: space.id, offset: 0, rows: rows, top: top)
+                // Back to where the rows were, if the list has scrolled since.
+                let y = value.location.y - (top - next.top)
+                let start = next.rows.first { $0.id == space.id }?.frame.minY ?? value.startLocation.y
+                next.offset = y - start + NenSpacing.s2
+                next.target = SpaceDrag.target(for: space.id, at: y, rows: next.rows, spaces: model.spaces)
+                drag = next
             }
             .onEnded { _ in
                 let target = drag?.target
                 drag = nil
-                if let target { model.moveSpace(space.id, to: target) }
+                if let target { model.moveSpace(space.id, into: target.parent, at: target.index) }
             }
     }
 
-    /// The dragged row follows the pointer, and the rows it passes step out of its way.
-    private func offset(of space: Space, at index: Int) -> CGFloat {
-        guard let drag, let from = model.spaces.firstIndex(where: { $0.id == drag.space }) else { return 0 }
-        if space.id == drag.space { return drag.offset }
-        if from < index, index <= drag.target { return -Self.rowStep }
-        if drag.target <= index, index < from { return Self.rowStep }
-        return 0
+    private var rows: [SpaceDrag.Row] {
+        model.listedSpaces.compactMap { space in
+            dropState.rowFrames[.space(space.id)].map { SpaceDrag.Row(id: space.id, parent: space.parentID, frame: $0) }
+        }
     }
 }
 
@@ -252,20 +352,30 @@ private struct SpaceList: View {
 private struct SpaceNameField: View {
     /// Called once, with the name or `nil` if it was dropped.
     let finish: (String?) -> Void
+    let icon: NenIconName
+    let iconColour: Color?
+    let isNested: Bool
 
     @State private var name: String
     @State private var isFinished = false
     @FocusState private var isFocused: Bool
     @Environment(\.nenTheme) private var theme
 
-    init(name: String, finish: @escaping (String?) -> Void) {
+    init(
+        name: String, icon: NenIconName = SpaceIcon.standard, iconColour: Color? = nil, isNested: Bool = false,
+        finish: @escaping (String?) -> Void
+    ) {
         self.finish = finish
+        self.icon = icon
+        self.iconColour = iconColour
+        self.isNested = isNested
         _name = State(initialValue: name)
     }
 
     var body: some View {
-        HStack(spacing: NenRowSpacing.gap) {
-            NenIcon(.folderFill)
+        HStack(spacing: isNested ? NenRowSpacing.nestedGap : NenRowSpacing.gap) {
+            NenIcon(icon, size: isNested ? NenIconSize.nested : NenIconSize.regular)
+                .foregroundStyle(iconColour ?? theme.onWindowIcon.color)
             TextField(text: $name, prompt: Text("Name").foregroundStyle(theme.onWindowMuted.color)) { Text("Space name") }
                 .textFieldStyle(.plain)
                 .nenText(.sm)
@@ -276,7 +386,7 @@ private struct SpaceNameField: View {
         .foregroundStyle(theme.onWindow.color)
         .padding(.leading, NenRowSpacing.leading)
         .padding(.trailing, NenRowSpacing.trailing)
-        .frame(height: NenControlSize.regular.height)
+        .frame(height: (isNested ? NenControlSize.small : .regular).height)
         .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.wash.color))
         .overlay {
             RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)

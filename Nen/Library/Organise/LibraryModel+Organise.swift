@@ -93,25 +93,54 @@ extension LibraryModel {
         perform { snapshot in
             if let index = snapshot.spaces.firstIndex(where: { $0.id == id }) { snapshot.spaces[index].name = name }
         } write: { store in
-            var space = try store.space(id: id)
-            space.name = name
-            try store.update(space)
+            try store.editSpace(id) { $0.name = name }
         }
     }
 
-    func moveSpace(_ id: UUID, to index: Int) {
-        guard let from = spaces.firstIndex(where: { $0.id == id }), from != index else { return }
+    /// Moves a Space to `index` among those inside `parent`, or at the top level.
+    func moveSpace(_ id: UUID, into parent: UUID?, at index: Int) {
+        guard SpaceTree.moving(id, into: parent, at: index, in: spaces) != spaces else { return }
+        if let parent { setCollapsed(parent, false) }
         perform { snapshot in
-            let space = snapshot.spaces.remove(at: from)
-            snapshot.spaces.insert(space, at: min(max(index, 0), snapshot.spaces.count))
+            snapshot.spaces = SpaceTree.moving(id, into: parent, at: index, in: snapshot.spaces)
         } write: { store in
-            try store.moveSpace(id: id, to: index)
+            try store.moveSpace(id: id, into: parent, to: index)
         }
     }
 
-    /// Removes the Space. Its items stay in the library.
+    /// `nil` for the folder it starts with.
+    func setIcon(_ icon: NenIconName?, ofSpace id: UUID) {
+        changeLook(of: id) { $0.icon = icon == SpaceIcon.standard ? nil : icon?.rawValue }
+    }
+
+    func setColour(_ colour: SpaceColour?, ofSpace id: UUID) {
+        changeLook(of: id) { $0.colour = colour?.rawValue }
+    }
+
+    private func changeLook(of id: UUID, _ change: @escaping @Sendable (inout Space) -> Void) {
+        perform { snapshot in
+            if let index = snapshot.spaces.firstIndex(where: { $0.id == id }) { change(&snapshot.spaces[index]) }
+        } write: { store in
+            try store.editSpace(id, change)
+        }
+    }
+
+    /// Removes the Space. Its items stay in the library, and the Spaces inside it move up a level.
     func deleteSpace(_ id: UUID) {
-        perform { $0.spaces.removeAll { $0.id == id } } write: { try $0.delete(spaceID: id) }
+        perform { $0.spaces = SpaceTree.removing(id, from: $0.spaces) } write: { try $0.delete(spaceID: id) }
+    }
+
+    // MARK: - Collapsing
+
+    /// The Spaces with a row in the sidebar: all but those inside a collapsed one.
+    var listedSpaces: [Space] {
+        spaces.filter { space in space.parentID.map { !collapsedSpaces.contains($0) } ?? true }
+    }
+
+    func setCollapsed(_ id: UUID, _ isCollapsed: Bool) {
+        if isCollapsed { collapsedSpaces.insert(id) } else { collapsedSpaces.remove(id) }
+        // The open Space would lose its row, so its parent opens instead.
+        if isCollapsed, let hidden = spaces.first(where: { section == .space($0.id) }), hidden.parentID == id { section = .space(id) }
     }
 
     private static func spaceName(_ text: String) -> String? {
