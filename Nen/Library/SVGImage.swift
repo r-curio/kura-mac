@@ -45,13 +45,20 @@ enum SVGImage {
 
     /// The size the drawing asks for.
     static func pixelSize(of url: URL) -> PixelSize? {
-        guard let size = NSImage(contentsOf: url)?.size, size.width > 0, size.height > 0 else { return nil }
+        guard let size = drawing(at: url)?.size else { return nil }
         return PixelSize(width: max(1, Int(size.width.rounded())), height: max(1, Int(size.height.rounded())))
+    }
+
+    /// The file can ask for any size at all, so ones no picture has are refused.
+    private static func drawing(at url: URL) -> NSImage? {
+        guard let drawing = NSImage(contentsOf: url) else { return nil }
+        let sides = 0.01...1_000_000.0
+        return sides.contains(drawing.size.width) && sides.contains(drawing.size.height) ? drawing : nil
     }
 
     /// Drawn so its longest side is `maxPixelSize`. A drawing is sharp at any size, so small ones are enlarged.
     static func image(at url: URL, maxPixelSize: Int) -> CGImage? {
-        guard let drawing = NSImage(contentsOf: url), drawing.size.width > 0, drawing.size.height > 0 else { return nil }
+        guard let drawing = drawing(at: url) else { return nil }
         let scale = CGFloat(maxPixelSize) / max(drawing.size.width, drawing.size.height)
         let width = max(1, Int((drawing.size.width * scale).rounded()))
         let height = max(1, Int((drawing.size.height * scale).rounded()))

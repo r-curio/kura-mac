@@ -77,6 +77,14 @@ struct BrowserTests {
         #expect(size == (800, 400))
     }
 
+    @Test(arguments: ["1e20", "1e400", "0", "-5", "nan"])
+    func anSVGOfAnImpossibleSizeIsStillSaved(size: String) async throws {
+        let drawing = Data("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"\(size)\" height=\"\(size)\"><rect width=\"9\" height=\"9\"/></svg>".utf8)
+        #expect(await save(drawing, in: session())["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        _ = SVGImage.pixelSize(of: try #require(store.originalURL(for: item)))
+    }
+
     @Test(arguments: [
         "<!DOCTYPE html><html><body><svg></svg></body></html>", "<!-- a page --><html><svg></svg></html>",
         "<template><svg viewBox=\"0 0 1 1\"></svg></template>", "just words", "",
