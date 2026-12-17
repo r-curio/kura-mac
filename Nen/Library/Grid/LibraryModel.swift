@@ -102,6 +102,7 @@ final class LibraryModel {
         var tagCounts: [Tags.Count]?
         var apps: [String]?
         var sites: [String]?
+        var spaceCounts: [UUID: Int]?
         var visible: (section: LibrarySection, query: LibraryQuery, matches: [UUID]?, items: [Item])?
     }
     @ObservationIgnored var known = Known()
@@ -246,6 +247,17 @@ final class LibraryModel {
 
     var inboxCount: Int { snapshot.items.reduce(0) { $0 + ($1.inInbox ? 1 : 0) } }
 
+    /// How many saves each Space holds.
+    var spaceCounts: [UUID: Int] {
+        let items = snapshot.items
+        if let counts = known.spaceCounts { return counts }
+        let counts = items.reduce(into: [UUID: Int]()) { counts, item in
+            for id in Set(item.spaceIDs) { counts[id, default: 0] += 1 }
+        }
+        known.spaceCounts = counts
+        return counts
+    }
+
     func items(in section: LibrarySection) -> [Item] {
         switch section {
         case .inbox: snapshot.items.filter(\.inInbox)
@@ -257,7 +269,7 @@ final class LibraryModel {
 
     func title(for section: LibrarySection) -> String {
         switch section {
-        case .inbox: String(localized: "Inbox")
+        case .inbox: String(localized: "Unsorted")
         case .all: String(localized: "All saves")
         case .space(let id): snapshot.spaces.first { $0.id == id }?.name ?? ""
         case .tag(let name): name

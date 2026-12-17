@@ -83,7 +83,12 @@ struct DesignGallery: View {
 
             HStack(spacing: NenSpacing.s4) {
                 ForEach(NenTheme.allCases, id: \.self) { theme in
-                    VStack(alignment: .leading, spacing: NenSpacing.s1) {
+                    VStack(alignment: .leading, spacing: NenSpacing.s1 / 2) {
+                        NenButtonGroup(isOnWindow: true) {
+                            NenGroupButton("New", icon: .addLine) {}
+                            NenGroupButton("Hide sidebar", icon: .sidebarLeftLine) {}
+                        }
+                        .padding(.bottom, NenSpacing.s2)
                         NenSidebarRow(title: "Unsorted", leading: .icon(.inboxFill), count: 12, showsUnreadDot: true, size: size)
                         NenSidebarRow(title: "All saves", leading: .icon(.gridFill), count: 248, isSelected: true, size: size)
                         NenSidebarRow(title: "Moodboard", leading: .icon(.folderFill), count: 48, size: size)

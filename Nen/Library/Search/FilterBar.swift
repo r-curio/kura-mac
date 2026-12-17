@@ -10,7 +10,7 @@ struct FilterBar: View {
             ForEach(LibraryQuery.Filter.allCases.filter { !model.query.has($0) && isUseful($0) }, id: \.self) { filter in
                 switch filter {
                 case .inbox:
-                    Button { model.query.inboxOnly = true } label: { Label("Inbox", icon: .inboxLine) }
+                    Button { model.query.inboxOnly = true } label: { Label("Unsorted", icon: .inboxLine) }
                         .buttonStyle(.nen(size: .small))
                 case .colour:
                     Button { isPickingColour = true } label: { FilterLabel(name: filter.name) }
@@ -112,7 +112,7 @@ extension LibraryQuery.Filter {
         case .colour: String(localized: "Colour")
         case .orientation: String(localized: "Shape")
         case .size: String(localized: "Size")
-        case .inbox: String(localized: "Inbox")
+        case .inbox: String(localized: "Unsorted")
         }
     }
 }

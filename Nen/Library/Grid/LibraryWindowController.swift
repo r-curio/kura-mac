@@ -14,6 +14,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var palettes: PaletteBackfill?
     private var keys: LibraryKeyMonitor?
     private var isFollowingTheme = false
+    private var buttons: WindowButtonPlacement?
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
 
@@ -93,6 +94,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
             isFollowingTheme = true
             followTheme()
         }
+        buttons = WindowButtonPlacement(window: window)
         self.watcher = watcher
         self.palettes = palettes
         keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }
@@ -135,6 +137,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         watcher = nil
         palettes?.stop()
         palettes = nil
+        buttons = nil
         keys?.stop()
         keys = nil
         model = nil

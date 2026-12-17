@@ -51,7 +51,10 @@ enum NenTheme: String, CaseIterable, Sendable {
     /// Behind the current place in the sidebar.
     var selected: ColorToken { token("selected", 0xFFFFFF, isDark ? 0.12 : 0.5) }
 
-    /// Behind a hovered row and around grouped buttons on the window.
+    /// Behind grouped buttons on the window.
+    var group: ColorToken { token("group", 0xFFFFFF, isDark ? 0.1 : 0.5) }
+
+    /// Behind a hovered row.
     var wash: ColorToken { token("wash", 0xFFFFFF, isDark ? 0.06 : 0.3) }
 
     /// The unsorted dot on the window. Lighter on the mid-tone windows, where the usual
@@ -81,7 +84,7 @@ enum NenTheme: String, CaseIterable, Sendable {
     var fill: ColorToken { isDark ? token("fill", window.value) : token("fill", 0x5B2138) }
 
     var tokens: [ColorToken] {
-        [window, onWindow, onWindowMuted, onWindowIcon, selected, wash, unsorted, unsortedOnWash, stamp, fill]
+        [window, onWindow, onWindowMuted, onWindowIcon, selected, group, wash, unsorted, unsortedOnWash, stamp, fill]
     }
 
     private func token(_ name: String, _ value: UInt32, _ opacity: Double = 1) -> ColorToken {

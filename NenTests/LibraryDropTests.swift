@@ -13,9 +13,9 @@ struct LibraryDropTests {
         store = LibraryStore(rootURL: folder.url.appending(path: "Library", directoryHint: .isDirectory))
     }
 
-    private func makeWindow() async throws -> (NSWindow, LibraryDropView, LibraryDropState, Space) {
+    private func makeWindow(model: LibraryModel? = nil) async throws -> (NSWindow, LibraryDropView, LibraryDropState, Space) {
         let space = try store.createSpace(named: "Brand refresh")
-        let model = LibraryModel(store: store)
+        let model = model ?? LibraryModel(store: store)
         await model.reload()
         let dropState = LibraryDropState()
         let view = LibraryDropView(model: model, store: store, dropState: dropState)
@@ -25,7 +25,7 @@ struct LibraryDropTests {
         window.layoutIfNeeded()
         view.layoutSubtreeIfNeeded()
         // Let SwiftUI lay out and report the rows.
-        for _ in 0..<20 where dropState.spaceRowFrames[space.id] == nil {
+        for _ in 0..<20 where dropState.rowFrames[.space(space.id)] == nil {
             window.displayIfNeeded()
             try await Task.sleep(for: .milliseconds(50))
         }
@@ -58,21 +58,41 @@ struct LibraryDropTests {
     @Test func dropOnASpaceRowSavesIntoThatSpace() async throws {
         let (window, view, dropState, space) = try await makeWindow()
         defer { window.close() }
-        let frame = try #require(dropState.spaceRowFrames[space.id])
+        let frame = try #require(dropState.rowFrames[.space(space.id)])
         let pasteboard = try pictureOnPasteboard()
         defer { pasteboard.releaseGlobally() }
 
         let drag = FakeDrag(pasteboard: pasteboard, location: windowPoint(CGPoint(x: frame.midX, y: frame.midY), in: view), window: window)
         #expect(view.draggingEntered(drag) == .copy)
-        #expect(dropState.targetedSpace == space.id)
+        #expect(dropState.targetedRow == .space(space.id))
         #expect(view.performDragOperation(drag))
-        #expect(dropState.targetedSpace == nil)
+        #expect(dropState.targetedRow == nil)
 
         let item = try #require(try await savedItems(count: 1).first)
         #expect(item.type == .image)
         #expect(item.spaceIDs == [space.id])
         #expect(!item.inInbox)
         #expect(item.originalFilename == "original.png")
+    }
+
+    /// Dropping on Unsorted means "sort it later", even while a Space is open.
+    @Test func dropOnUnsortedStaysUnsorted() async throws {
+        let model = LibraryModel(store: store)
+        let (window, view, dropState, space) = try await makeWindow(model: model)
+        defer { window.close() }
+        model.section = .space(space.id)
+        let frame = try #require(dropState.rowFrames[.inbox])
+        let pasteboard = try pictureOnPasteboard()
+        defer { pasteboard.releaseGlobally() }
+
+        let drag = FakeDrag(pasteboard: pasteboard, location: windowPoint(CGPoint(x: frame.midX, y: frame.midY), in: view), window: window)
+        #expect(view.draggingEntered(drag) == .copy)
+        #expect(dropState.targetedRow == .inbox)
+        #expect(view.performDragOperation(drag))
+
+        let item = try #require(try await savedItems(count: 1).first)
+        #expect(item.inInbox)
+        #expect(item.spaceIDs.isEmpty)
     }
 
     @Test func dropOnTheGridSavesToTheInbox() async throws {
@@ -83,7 +103,7 @@ struct LibraryDropTests {
 
         let drag = FakeDrag(pasteboard: pasteboard, location: windowPoint(CGPoint(x: 700, y: 300), in: view), window: window)
         #expect(view.draggingEntered(drag) == .copy)
-        #expect(dropState.targetedSpace == nil)
+        #expect(dropState.targetedRow == nil)
         #expect(view.performDragOperation(drag))
 
         let item = try #require(try await savedItems(count: 1).first)

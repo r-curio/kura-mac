@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A row in the library sidebar: a fixed icon slot, the title, and an optional count. It sits on
 /// the window and takes its colours from the theme, unless `isOnSheet`.
-/// The vermilion dot appears only when the row holds unsorted items (the Inbox).
+/// The vermilion dot appears only when the row holds unsorted items (Unsorted).
 struct NenSidebarRow: View {
     enum Leading: Sendable, Equatable {
         /// A MingCute icon, drawn in the same colour as the title.
@@ -32,7 +32,7 @@ struct NenSidebarRow: View {
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous)
-        HStack(spacing: NenSpacing.s3) {
+        HStack(spacing: NenRowSpacing.gap) {
             leadingView
                 .frame(width: size.iconSize, height: size.iconSize)
             Text(title)
@@ -46,7 +46,7 @@ struct NenSidebarRow: View {
                         Circle()
                             .fill((isHighlighted || isHovered ? theme.unsortedOnWash : theme.unsorted).color)
                             .frame(width: NenSpacing.s2, height: NenSpacing.s2)
-                            .accessibilityLabel("Unsorted")
+                            .accessibilityHidden(true)
                     }
                     if let count {
                         Text(count, format: .number)
@@ -59,13 +59,15 @@ struct NenSidebarRow: View {
             }
             if let keyHint {
                 Text(keyHint)
-                    .nenText(size.textStyle)
+                    .nenText(.key)
                     .monospacedDigit()
                     .foregroundStyle(muted)
+                    .modifier(KeyCap(isShown: keyHint.count == 1))
                     .accessibilityHidden(true)
             }
         }
-        .padding(.horizontal, NenSpacing.s3)
+        .padding(.leading, NenRowSpacing.leading)
+        .padding(.trailing, NenRowSpacing.trailing)
         .frame(height: size.height)
         .background(shape.fill(background))
         .contentShape(shape)
@@ -101,6 +103,23 @@ struct NenSidebarRow: View {
                 .foregroundStyle(muted)
         case .none:
             Color.clear
+        }
+    }
+}
+
+/// Frames a single key, so "2" on a Space reads as a key to press and not as a count.
+private struct KeyCap: ViewModifier {
+    let isShown: Bool
+
+    @Environment(\.nenTheme) private var theme
+
+    func body(content: Content) -> some View {
+        if isShown {
+            content
+                .frame(width: NenIconSize.regular, height: NenIconSize.regular)
+                .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.group.color))
+        } else {
+            content
         }
     }
 }

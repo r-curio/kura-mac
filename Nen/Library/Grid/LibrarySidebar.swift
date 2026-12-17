@@ -17,49 +17,102 @@ private struct SidebarStamp: View {
     }
 }
 
-/// The places in the library: Inbox and All saves, the Spaces, then the most used tags.
+/// The window buttons' strip, the places in the library, the Spaces, and Settings at the foot.
 struct LibrarySidebar: View {
     @Bindable var model: LibraryModel
     let dropState: LibraryDropState
+    let hide: () -> Void
 
     @State private var height: CGFloat = 0
     @State private var rowsHeight: CGFloat = 0
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: NenSpacing.s6) {
-                VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                    LibrarySidebarRow(model: model, section: .inbox, leading: .icon(.inboxFill), count: model.inboxCount)
-                    LibrarySidebarRow(model: model, section: .all, leading: .icon(.gridFill))
-                }
-                SpaceList(model: model, dropState: dropState)
-                let tags = model.tagCounts.prefix(LibraryMetrics.sidebarTagLimit)
-                if !tags.isEmpty {
-                    VStack(alignment: .leading, spacing: NenSpacing.s1) {
-                        ForEach(tags, id: \.name) { tag in
-                            LibrarySidebarRow(model: model, section: .tag(tag.name), leading: .glyph("#"))
-                        }
-                    }
-                }
+        VStack(alignment: .leading, spacing: .zero) {
+            NenButtonGroup(isOnWindow: true) {
+                NewCaptureButton()
+                NenGroupButton(String(localized: "Hide sidebar"), icon: .sidebarLeftLine, action: hide)
             }
-            .padding(.vertical, NenSpacing.s4)
-            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .frame(height: LibraryMetrics.titleBarHeight)
+            .padding(.top, LibraryMetrics.titleBarInset)
+            ScrollView {
+                VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
+                    LibrarySidebarRow(
+                        model: model, section: .inbox, icon: .inboxFill, count: model.inboxCount,
+                        showsUnreadDot: model.inboxCount > 0, dropState: dropState
+                    )
+                    LibrarySidebarRow(model: model, section: .all, icon: .gridFill, count: model.items.count)
+                    Text("Spaces")
+                        .modifier(SpacesHeading())
+                    SpaceList(model: model, dropState: dropState)
+                }
+                .padding(.top, NenSpacing.s3 + LibraryMetrics.rowGap)
+                .padding(.bottom, NenSpacing.s3)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { rowsHeight = $0 }
+            }
+            .scrollIndicators(.never)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            Button { AppActions.shared.perform(.openSettings) } label: {
+                NenSidebarRow(title: String(localized: "Settings"), leading: .icon(.settings3Fill), keyHint: "⌘,")
+            }
+            .buttonStyle(.plain)
+            .keyboardShortcut(",", modifiers: .command)
         }
-        .scrollIndicators(.never)
         .background(alignment: .bottomLeading) {
-            if rowsHeight + LibraryMetrics.stampHeight <= height { SidebarStamp() }
+            // Settings sits on the foot of the stamp, so only the rows above need to clear it.
+            if rowsHeight + LibraryMetrics.stampHeight <= height + NenControlSize.regular.height { SidebarStamp() }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+    }
+}
+
+/// What the sidebar's buttons become while it is hidden: one group on the sheet, beside the
+/// window buttons. Settings joins them, because its row has gone.
+struct HiddenSidebarActions: View {
+    let show: () -> Void
+
+    var body: some View {
+        NenButtonGroup {
+            NenGroupButton(String(localized: "Show sidebar"), icon: .sidebarLeftLine, action: show)
+            NewCaptureButton()
+            NenGroupButton(String(localized: "Settings"), icon: .settings3Line) { AppActions.shared.perform(.openSettings) }
+                .keyboardShortcut(",", modifiers: .command)
+        }
+    }
+}
+
+private struct NewCaptureButton: View {
+    var body: some View {
+        NenGroupButton(String(localized: "New"), icon: .addLine) { AppActions.shared.perform(.showCapturePanel) }
+            // Off until there is a capture panel to open (#7).
+            .disabled(!AppActions.shared.hasHandler(for: .showCapturePanel))
+    }
+}
+
+private struct SpacesHeading: ViewModifier {
+    @Environment(\.nenTheme) private var theme
+
+    func body(content: Content) -> some View {
+        content
+            .nenText(.xs.weight(.medium))
+            .foregroundStyle(theme.onWindowMuted.color)
+            .frame(height: NenSpacing.s4)
+            .padding(.horizontal, NenSpacing.s3)
+            .padding(.top, NenSpacing.s4 + NenSpacing.s1)
+            .padding(.bottom, NenSpacing.s1 + LibraryMetrics.rowGap)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
 private struct LibrarySidebarRow: View {
     let model: LibraryModel
     let section: LibrarySection
-    let leading: NenSidebarRow.Leading
+    let icon: NenIconName
     var count = 0
-    var isDropTarget = false
+    var showsUnreadDot = false
+    var isDragged = false
     var keyHint: String?
+    /// Given for rows that take drops.
+    var dropState: LibraryDropState?
 
     var body: some View {
         Button {
@@ -70,15 +123,18 @@ private struct LibrarySidebarRow: View {
         } label: {
             NenSidebarRow(
                 title: model.title(for: section),
-                leading: leading,
-                count: count > 0 ? count : nil,
-                showsUnreadDot: count > 0,
+                leading: .icon(icon),
+                count: count > 0 && keyHint == nil ? count : nil,
+                showsUnreadDot: showsUnreadDot,
                 isSelected: model.section == section,
-                isDropTarget: isDropTarget,
+                isDropTarget: isDragged || dropState?.targetedRow == section,
                 keyHint: keyHint
             )
         }
         .buttonStyle(.plain)
+        // Reported so a drop on the row lands in this place.
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { dropState?.rowFrames[section] = $0 }
+        .onDisappear { dropState?.rowFrames[section] = nil }
     }
 }
 
@@ -102,10 +158,10 @@ private struct SpaceList: View {
     @State private var drag: Drag?
 
     /// From the top of one row to the top of the next.
-    private static let rowStep = NenControlSize.regular.height + NenSpacing.s1
+    private static let rowStep = NenControlSize.regular.height + LibraryMetrics.rowGap
 
     var body: some View {
-        VStack(alignment: .leading, spacing: NenSpacing.s1) {
+        VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
             ForEach(Array(model.spaces.enumerated()), id: \.element.id) { index, space in
                 if renaming == space.id {
                     SpaceNameField(name: space.name) { name in
@@ -144,15 +200,9 @@ private struct SpaceList: View {
 
     private func row(_ space: Space, at index: Int) -> some View {
         LibrarySidebarRow(
-            model: model, section: .space(space.id), leading: .icon(.folderFill),
-            isDropTarget: dropState.targetedSpace == space.id || drag?.space == space.id,
-            keyHint: model.sortingKey(at: index)
+            model: model, section: .space(space.id), icon: .folderFill, count: model.spaceCounts[space.id] ?? 0,
+            isDragged: drag?.space == space.id, keyHint: model.sortingKey(at: index), dropState: dropState
         )
-        // Reported so a drop on the row lands in this Space.
-        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
-            dropState.spaceRowFrames[space.id] = frame
-        }
-        .onDisappear { dropState.spaceRowFrames[space.id] = nil }
         .contextMenu {
             Button("Rename") { renaming = space.id }
             // The same as dragging, for the keyboard and VoiceOver.
@@ -212,7 +262,7 @@ private struct SpaceNameField: View {
     }
 
     var body: some View {
-        HStack(spacing: NenSpacing.s3) {
+        HStack(spacing: NenRowSpacing.gap) {
             NenIcon(.folderFill)
             TextField(text: $name, prompt: Text("Name").foregroundStyle(theme.onWindowMuted.color)) { Text("Space name") }
                 .textFieldStyle(.plain)
@@ -222,7 +272,8 @@ private struct SpaceNameField: View {
                 .onExitCommand { end(nil) }
         }
         .foregroundStyle(theme.onWindow.color)
-        .padding(.horizontal, NenSpacing.s3)
+        .padding(.leading, NenRowSpacing.leading)
+        .padding(.trailing, NenRowSpacing.trailing)
         .frame(height: NenControlSize.regular.height)
         .background(RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.wash.color))
         .overlay {

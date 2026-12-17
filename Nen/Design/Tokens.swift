@@ -37,6 +37,10 @@ enum NenPalette {
     /// The sheet inside the window, which holds the content in every theme.
     static let sheet = ColorToken(name: "sheet", value: 0xFCFBF7)
     static let border = ColorToken(name: "border", value: 0xE6E6E6)
+    /// The hairline around grouped buttons and the search field on the sheet.
+    static let ring = ColorToken(name: "ring", value: 0x12233C, opacity: 0.1)
+    /// Icons of buttons that are off.
+    static let iconOff = ColorToken(name: "icon-off", value: 0xA9B4C4)
     static let borderStrong = ColorToken(name: "border-strong", value: 0xDADADA)
     static let text = ColorToken(name: "text", value: 0x161616)
     static let textMuted = ColorToken(name: "text-muted", value: 0x566377)
@@ -51,7 +55,7 @@ enum NenPalette {
     static let accent = ColorToken(name: "accent", value: 0xD8402A)
 
     static let all: [ColorToken] = [
-        bg, sheet, surface, border, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
+        bg, sheet, surface, border, ring, iconOff, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
     ]
 }
 
@@ -60,6 +64,8 @@ enum NenColor {
     static let surface = NenPalette.surface.color
     static let sheet = NenPalette.sheet.color
     static let border = NenPalette.border.color
+    static let ring = NenPalette.ring.color
+    static let iconOff = NenPalette.iconOff.color
     static let borderStrong = NenPalette.borderStrong.color
     static let text = NenPalette.text.color
     static let textMuted = NenPalette.textMuted.color
@@ -121,6 +127,8 @@ enum NenIconSize {
 
 enum NenTextSize {
     static let xs: CGFloat = 12
+    /// Shortcuts written beside what they do, such as ⌘F.
+    static let key: CGFloat = 13
     static let sm: CGFloat = 14
     static let base: CGFloat = 15
     static let lg: CGFloat = 17
@@ -190,6 +198,7 @@ struct NenTextStyle: Sendable, Equatable {
     static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)
     /// Interface text: controls, rows, labels.
     static let sm = NenTextStyle(family: .sans, size: NenTextSize.sm, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
+    static let key = NenTextStyle(family: .sans, size: NenTextSize.key, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
     static let xs = NenTextStyle(family: .sans, size: NenTextSize.xs, leading: NenLeading.sm, tracking: NenTracking.normal, weight: .regular)
 }
 
@@ -207,6 +216,19 @@ extension View {
 }
 
 // MARK: - Controls
+
+/// Inside a sidebar row.
+enum NenRowSpacing {
+    static let leading: CGFloat = 10
+    static let trailing: CGFloat = NenSpacing.s3
+    static let gap: CGFloat = 10
+}
+
+/// A button in a `NenButtonGroup`.
+enum NenGroupSize {
+    static let onSheet = CGSize(width: 36, height: 32)
+    static let onWindow = CGSize(width: 32, height: 28)
+}
 
 /// Controls come in two heights: regular (36) and small (28).
 enum NenControlSize: Sendable, CaseIterable {

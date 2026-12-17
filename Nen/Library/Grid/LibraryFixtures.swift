@@ -18,7 +18,7 @@ enum LibraryFixtures {
     private static let words = [
         "Constraints are a gift.",
         "Good software is opinionated. It makes the common thing easy and the rare thing possible.",
-        "Empty Inbox should feel like a clean desk. One line, no illustration.",
+        "An empty Unsorted should feel like a clean desk. One line, no illustration.",
         "Try a weekly digest of saves that couldn't be placed",
         "Users rarely read onboarding. They skim for the one button that gets them back to work, then leave.",
     ]

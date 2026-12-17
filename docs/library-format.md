@@ -103,7 +103,7 @@ Every file has a top-level `schemaVersion`.
 | `text` | string, optional | The words of a quote or note. |
 | `tags` | array of strings | Added by AI, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
-| `inInbox` | boolean | `true` until the item is sorted. |
+| `inInbox` | boolean | `true` until the item is sorted. The app shows these as "Unsorted". |
 | `palette` | array of strings | Up to six main colours as `#RRGGBB`, the one covering the most area first. See Palettes. |
 | `source.appName` | string, optional | App it was captured from. |
 | `source.bundleID` | string, optional | That app's bundle id. |

@@ -6,14 +6,19 @@ struct LibraryView: View {
     @Bindable var model: LibraryModel
     var dropState = LibraryDropState()
     var themes = ThemeStore.shared
+    @AppStorage("SidebarHidden") private var isSidebarHidden = false
 
     var body: some View {
         HStack(spacing: LibraryMetrics.sheetInset) {
-            LibrarySidebar(model: model, dropState: dropState)
-                .frame(width: LibraryMetrics.sidebarWidth)
-                .frame(maxHeight: .infinity, alignment: .top)
+            if !isSidebarHidden {
+                LibrarySidebar(model: model, dropState: dropState) { setSidebarHidden(true) }
+                    .frame(width: LibraryMetrics.sidebarWidth)
+            }
             VStack(spacing: .zero) {
-                SearchBar(model: model)
+                SearchBar(
+                    model: model,
+                    leadingInset: isSidebarHidden ? LibraryMetrics.sheetActionsClearance - LibraryMetrics.contentPadding : .zero
+                )
                 LibraryContent(model: model)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .overlay(alignment: .bottom) {
@@ -23,15 +28,22 @@ struct LibraryView: View {
                         }
                     }
             }
+            .overlay(alignment: .topLeading) {
+                if isSidebarHidden {
+                    HiddenSidebarActions { setSidebarHidden(false) }
+                        .frame(height: LibraryMetrics.titleBarHeight)
+                        .padding(.top, LibraryMetrics.titleBarInset)
+                        .padding(.leading, LibraryMetrics.sheetActionsLeading)
+                }
+            }
             .background(NenColor.sheet)
             .clipShape(RoundedRectangle(cornerRadius: NenRadius.lg, style: .continuous))
             // The sheet is light in every theme, whatever the window around it.
             .environment(\.colorScheme, .light)
-            .padding(.top, LibraryMetrics.sheetInset)
-            // The search field sits level with the window buttons.
-            .ignoresSafeArea(edges: .top)
         }
-        .padding([.horizontal, .bottom], LibraryMetrics.sheetInset)
+        .padding(LibraryMetrics.sheetInset)
+        // Into the title bar, level with the window buttons.
+        .ignoresSafeArea(edges: .top)
         .background(themes.theme.window.color.ignoresSafeArea())
         // Keeps Tab and VoiceOver inside the open item.
         .disabled(model.openItem != nil)
@@ -54,6 +66,14 @@ struct LibraryView: View {
             Button("Move to Trash", role: .destructive) { model.trash(ids) }
             Button("Cancel", role: .cancel) {}
         }
+    }
+}
+
+private extension LibraryView {
+    func setSidebarHidden(_ isHidden: Bool) {
+        // Keeps a Space name that is being typed.
+        endTextEditing()
+        isSidebarHidden = isHidden
     }
 }
 
@@ -203,7 +223,7 @@ private struct EmptyLibraryView: View {
         }
         switch model.section {
         case .inbox:
-            return [String(localized: "All sorted"), String(localized: "Nothing left in your Inbox")]
+            return [String(localized: "All sorted"), String(localized: "Nothing left in Unsorted")]
         case .all, .space, .tag:
             return [String(localized: "Nothing here yet")]
         }

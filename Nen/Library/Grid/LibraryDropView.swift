@@ -2,19 +2,19 @@ import AppKit
 import Observation
 import SwiftUI
 
-/// Which Space row a drag is over, so the row can light up and the drop can land in it.
+/// Which sidebar row a drag is over, so the row can light up and the drop can land in it.
 @MainActor
 @Observable
 final class LibraryDropState {
-    /// The Space row under the drag, if any.
-    var targetedSpace: UUID?
+    /// The row under the drag, if any: Unsorted or a Space.
+    var targetedRow: LibrarySection?
 
-    /// Each visible Space row's frame in the window's content, top-left origin. Not observed:
+    /// Each visible row's frame in the window's content, top-left origin. Not observed:
     /// rows report it as they lay out, and nothing redraws because of it.
-    @ObservationIgnored var spaceRowFrames: [UUID: CGRect] = [:]
+    @ObservationIgnored var rowFrames: [LibrarySection: CGRect] = [:]
 
-    func space(at point: CGPoint) -> UUID? {
-        spaceRowFrames.first { $0.value.contains(point) }?.key
+    func row(at point: CGPoint) -> LibrarySection? {
+        rowFrames.first { $0.value.contains(point) }?.key
     }
 }
 
@@ -65,42 +65,42 @@ final class LibraryDropView: NSView {
     }
 
     override func draggingExited(_ sender: NSDraggingInfo?) {
-        dropState.targetedSpace = nil
+        dropState.targetedRow = nil
     }
 
     override func draggingEnded(_ sender: NSDraggingInfo) {
-        dropState.targetedSpace = nil
+        dropState.targetedRow = nil
     }
 
     override func prepareForDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let canRead = PasteboardReader.canRead(sender.draggingPasteboard)
-        if !canRead { dropState.targetedSpace = nil }
+        if !canRead { dropState.targetedRow = nil }
         return canRead
     }
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
-        let space = spaceRow(under: sender)
-        dropState.targetedSpace = nil
-        DropImporter.importContents(of: sender.draggingPasteboard, to: target(space: space), acceptsPromises: true)
+        let row = row(under: sender)
+        dropState.targetedRow = nil
+        DropImporter.importContents(of: sender.draggingPasteboard, to: target(row: row), acceptsPromises: true)
         return true
     }
 
     private func dragOperation(for sender: NSDraggingInfo) -> NSDragOperation {
         guard PasteboardReader.canRead(sender.draggingPasteboard) else {
-            dropState.targetedSpace = nil
+            dropState.targetedRow = nil
             return []
         }
-        let space = spaceRow(under: sender)
-        if dropState.targetedSpace != space {
-            dropState.targetedSpace = space
+        let row = row(under: sender)
+        if dropState.targetedRow != row {
+            dropState.targetedRow = row
         }
         return .copy
     }
 
-    private func spaceRow(under sender: NSDraggingInfo) -> UUID? {
+    private func row(under sender: NSDraggingInfo) -> LibrarySection? {
         let point = hostingView.convert(sender.draggingLocation, from: nil)
         let topLeft = hostingView.isFlipped ? point : CGPoint(x: point.x, y: hostingView.bounds.height - point.y)
-        return dropState.space(at: topLeft)
+        return dropState.row(at: topLeft)
     }
 
     // MARK: - Paste
@@ -124,20 +124,16 @@ final class LibraryDropView: NSView {
             NSSound.beep()
             return
         }
-        // Pasting while a Space is shown saves into it, so the paste appears where you are.
-        var space: UUID?
-        if case .space(let id) = model.section { space = id }
-        DropImporter.importContents(of: pasteboard, to: target(space: space), acceptsPromises: false)
+        DropImporter.importContents(of: pasteboard, to: target(row: nil), acceptsPromises: false)
     }
 
-    /// Drops on the grid follow the same rule as paste: into the Space being shown, else the Inbox.
-    private func target(space: UUID?) -> DropImporter.Target {
-        var space = space
-        if space == nil, case .space(let shown) = model.section { space = shown }
-        guard let space else {
+    /// A row takes what is dropped on it. Drops on the grid and pastes go into the Space being
+    /// shown, so they appear where you are, else to Unsorted.
+    private func target(row: LibrarySection?) -> DropImporter.Target {
+        guard case .space(let id) = row ?? model.section else {
             return DropImporter.Target(destination: .inbox, store: store)
         }
-        let name = model.spaces.first { $0.id == space }?.name
-        return DropImporter.Target(destination: .space(space), spaceName: name, store: store)
+        let name = model.spaces.first { $0.id == id }?.name
+        return DropImporter.Target(destination: .space(id), spaceName: name, store: store)
     }
 }
