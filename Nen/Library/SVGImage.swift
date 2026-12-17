@@ -8,16 +8,17 @@ enum SVGImage {
         url.pathExtension.lowercased() == "svg"
     }
 
-    /// Whether a file with no useful name holds an SVG, from how it starts.
+    /// Whether a file whose name doesn't say holds an SVG: its outermost element is `<svg>`. A web page
+    /// or a code file with a drawing somewhere inside doesn't count.
     static func looksLikeSVG(_ url: URL) -> Bool {
         guard let file = try? FileHandle(forReadingFrom: url) else { return false }
         defer { try? file.close() }
-        guard let start = try? file.read(upToCount: 4096) else { return false }
+        guard let start = try? file.read(upToCount: 16_384) else { return false }
         // Not `String(data:encoding:)`, which fails when the cut lands inside a character.
         let text = String(decoding: start, as: UTF8.self)
-            .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "\u{FEFF}")))
-        guard text.hasPrefix("<"), !text.lowercased().hasPrefix("<!doctype html"), !text.lowercased().hasPrefix("<html") else { return false }
-        return text.range(of: #"<svg[\s>]"#, options: [.regularExpression, .caseInsensitive]) != nil
+        let beforeRoot = #"^\x{FEFF}?(?:\s|<\?.*?\?>|<!--.*?-->|<!DOCTYPE\s+svg[^>\[]*(?:\[.*?\]\s*)?>)*<svg[\s>]"#
+        guard let pattern = try? NSRegularExpression(pattern: beforeRoot, options: [.caseInsensitive, .dotMatchesLineSeparators]) else { return false }
+        return pattern.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
     }
 
     /// The size the drawing asks for.

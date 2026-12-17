@@ -8,6 +8,8 @@
   const VISIBLE_FOR = 5000;
   const FADE = 200;
   const MAX_SUGGESTIONS = 5;
+  /** A note is saved this long after the last key, and again when the card closes. */
+  const NOTE_PAUSE = 1000;
   /** Where "Get Nen" goes. The button stays hidden until there is a page to send people to. */
   const DOWNLOAD_URL = null;
 
@@ -19,6 +21,7 @@
 
   const STYLE = `
     :host { all: initial !important; position: fixed !important; top: 16px !important; right: 16px !important; z-index: 2147483647 !important; }
+    .stack { display: flex; flex-direction: column; gap: 8px; }
     * { box-sizing: border-box; margin: 0; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
     .card { display: flex; flex-direction: column; gap: 12px; width: 320px; max-width: calc(100vw - 32px); padding: 12px; background: #fff;
       border-radius: 10px; box-shadow: 0 12px 32px rgb(18 35 60 / 0.18), 0 1px 3px rgb(18 35 60 / 0.12);
@@ -95,30 +98,43 @@
     return canvas;
   }
 
-  const send = (message) => chrome.runtime.sendMessage(message);
+  /** Never throws: a page outlives the extension when that is updated or removed. */
+  const send = async (message) => {
+    try {
+      return await chrome.runtime.sendMessage(message);
+    } catch {
+      return { type: "failed" };
+    }
+  };
 
-  // MARK: - The card
+  // MARK: - The stack
 
-  let current = null;
+  // One card for each save, newest at the bottom, so one never takes the place of another that is
+  // still being typed in.
+  const cards = new Map();
+  const host = document.createElement("div");
+  const root = host.attachShadow({ mode: "closed" });
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(STYLE);
+  root.adoptedStyleSheets = [sheet];
+  const stack = el("div", "stack");
+  root.append(stack);
+  // Typing here shouldn't set off the page's own shortcuts.
+  for (const type of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) {
+    host.addEventListener(type, (event) => event.stopPropagation());
+  }
+  addEventListener("pagehide", () => cards.forEach((card) => card.saveNote()));
+
+  // MARK: - A card
 
   class Card {
     constructor(data) {
-      this.data = data;
-      this.tags = data.tags ?? [];
+      this.id = data.id;
       this.note = "";
-      this.host = document.createElement("div");
-      const root = this.host.attachShadow({ mode: "closed" });
-      const sheet = new CSSStyleSheet();
-      sheet.replaceSync(STYLE);
-      root.adoptedStyleSheets = [sheet];
+      /** Edits go one at a time, so each starts from what the one before left. */
+      this.edits = Promise.resolve();
       this.card = el("div", "card hidden");
       this.card.setAttribute("role", "status");
-      root.append(this.card);
-
-      // Typing here shouldn't set off the page's own shortcuts.
-      for (const type of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) {
-        this.host.addEventListener(type, (event) => event.stopPropagation());
-      }
       this.card.addEventListener("keydown", (event) => {
         if (event.key === "Escape") this.close();
       });
@@ -135,33 +151,79 @@
         this.wait();
       });
       this.card.addEventListener("focusout", (event) => {
-        if (event.relatedTarget && root.contains(event.relatedTarget)) return;
+        if (event.relatedTarget && this.card.contains(event.relatedTarget)) return;
         this.isFocused = false;
         this.saveNote();
         this.wait();
       });
 
-      this.render();
-      document.documentElement.append(this.host);
+      cards.set(this.id, this);
+      stack.append(this.card);
+      if (!host.isConnected) document.documentElement.append(host);
+      this.update(data);
       // Laid out once while hidden, so it fades in.
       this.card.getBoundingClientRect();
       this.card.classList.remove("hidden");
+    }
+
+    update(data) {
+      this.data = data;
+      this.tags = data.tags ?? [];
+      this.render();
+      this.watch();
       this.wait();
+    }
+
+    /** While saving, notices if the extension is stopped, which would leave the card waiting for ever. */
+    watch() {
+      const isSaving = this.data.state === "saving";
+      if (!isSaving) {
+        this.connection?.disconnect();
+        this.connection = null;
+      } else if (!this.connection) {
+        try {
+          this.connection = chrome.runtime.connect();
+          this.connection.onDisconnect.addListener(() => this.update({ id: this.id, state: "failed" }));
+        } catch {
+          this.data = { id: this.id, state: "failed" };
+          this.render();
+        }
+      }
     }
 
     /** Fades away after a while, but never under the pointer, while typing or before the save is done. */
     wait() {
       clearTimeout(this.timer);
-      if (this.isHovered || this.isFocused || this.data.state === "saving") return;
+      if (this.isHovered || this.isFocused || this.hasError || this.data.state === "saving") return;
       this.timer = setTimeout(() => this.close(), VISIBLE_FOR);
     }
 
-    close() {
+    /** Stays open if the note can't be saved, with the words still there to copy or try again. */
+    async close() {
       clearTimeout(this.timer);
-      this.saveNote();
+      if (!(await this.saveNote())) return;
       this.card.classList.add("hidden");
-      setTimeout(() => this.host.remove(), FADE);
-      if (current === this) current = null;
+      if (cards.get(this.id) === this) cards.delete(this.id);
+      setTimeout(() => {
+        this.card.remove();
+        if (!cards.size) host.remove();
+      }, FADE);
+    }
+
+    /** Sends one change. Returns the answer, or `null` with a message in the card when it failed. */
+    edit(message) {
+      const reply = this.edits.then(() => send({ ...message, id: this.data.itemID }));
+      this.edits = reply;
+      return reply.then((answer) => {
+        this.hasError = answer?.type !== "edited";
+        this.error?.remove();
+        if (this.hasError) {
+          this.error = el("p", "", message.type === "note" ? "Couldn’t save the note" : "Couldn’t save the tags");
+          this.card.append(this.error);
+        }
+        this.wait();
+        return this.hasError ? null : answer;
+      });
     }
 
     render() {
@@ -197,10 +259,10 @@
       if (reason === "unsupported") return this.message("Nen can’t save this kind of image");
       if (reason === "tooLarge") return this.message("This image is over 100 MB");
       const retry = button("Try again", "button", () => {
-        send({ type: "retry", request });
+        send({ type: "retry", request, id: this.id });
         this.close();
       });
-      return this.message("Couldn’t save this image", retry);
+      return this.message("Couldn’t save this image", ...(request ? [retry] : []));
     }
 
     showExtra(...nodes) {
@@ -247,10 +309,12 @@
         drawList();
       };
       const change = async (message) => {
-        const reply = await send({ ...message, id: this.data.id });
-        if (reply?.tags) this.tags = reply.tags;
+        const reply = await this.edit(message);
+        if (reply) this.tags = reply.tags;
+        // Put back to try again, unless the next one is already being typed.
+        else if (message.type === "addTag" && !input.value) input.value = message.tag;
         draw();
-        input.focus();
+        if (this.isFocused) input.focus();
       };
       const add = (tag) => {
         input.value = "";
@@ -294,7 +358,11 @@
       const area = el("textarea");
       area.placeholder = "Note";
       area.setAttribute("aria-label", "Note");
-      area.addEventListener("input", () => (this.draft = area.value));
+      area.addEventListener("input", () => {
+        this.draft = area.value;
+        clearTimeout(this.pause);
+        this.pause = setTimeout(() => this.saveNote(), NOTE_PAUSE);
+      });
       area.addEventListener("keydown", (event) => {
         if (event.key === "Enter" && event.metaKey) this.close();
       });
@@ -302,11 +370,17 @@
       area.focus();
     }
 
-    /** Also when the card is closed another way, so nothing typed is lost. */
-    saveNote() {
-      if (this.draft === undefined || this.draft === this.note) return;
-      this.note = this.draft;
-      send({ type: "note", id: this.data.id, text: this.draft });
+    /** Whether everything typed is saved. */
+    async saveNote() {
+      clearTimeout(this.pause);
+      const text = this.draft;
+      if (text === undefined || text === this.note) {
+        await this.edits;
+        return this.draft === undefined || this.draft === this.note;
+      }
+      if (!(await this.edit({ type: "note", text }))) return false;
+      this.note = text;
+      return true;
     }
   }
 
@@ -323,7 +397,8 @@
 
   chrome.runtime.onMessage.addListener((message) => {
     if (message.type !== "card") return;
-    current?.close();
-    current = new Card(message.card);
+    const card = cards.get(message.card.id);
+    if (card) card.update(message.card);
+    else new Card(message.card);
   });
 })();

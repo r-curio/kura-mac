@@ -21,20 +21,31 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   });
 });
 
-async function save(tabId, request) {
-  const slow = setTimeout(() => show(tabId, { state: "saving" }), SAVING_DELAY);
+async function save(tabId, request, id = crypto.randomUUID()) {
+  const slow = setTimeout(() => show(tabId, { id, state: "saving" }), SAVING_DELAY);
+  const awake = stayAwake();
   let card;
   try {
     const { blob, title } = await loadImage(tabId, request);
     const { type, ...reply } = await ask({ type: "save", title: title || request.pageTitle, pageURL: request.pageURL }, blob);
-    card = { ...reply, state: type };
+    card = { ...reply, itemID: reply.id, state: type };
   } catch (error) {
     console.warn("Nen could not save", error);
     card = { state: "failed", reason: error.reason };
   }
   clearTimeout(slow);
-  await show(tabId, { ...card, request });
+  clearInterval(awake);
+  await show(tabId, { ...card, id, request });
 }
+
+/** Chrome stops an extension that has done nothing for 30 seconds, even in the middle of a download. */
+function stayAwake() {
+  return setInterval(() => chrome.runtime.getPlatformInfo(), 20_000);
+}
+
+// A card that is waiting keeps a connection open. If Chrome stops the extension it breaks, and the
+// card says the save failed instead of waiting for ever.
+chrome.runtime.onConnect.addListener(() => {});
 
 /** The card is added only when there is something to show, so Nen runs on no page until it is used. */
 async function show(tabId, card) {
@@ -52,7 +63,7 @@ const EDITS = new Set(["tags", "addTag", "removeTag", "note"]);
 
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
   if (message.type === "retry" && sender.tab?.id !== undefined) {
-    void save(sender.tab.id, message.request);
+    void save(sender.tab.id, message.request, message.id);
     return false;
   }
   if (!EDITS.has(message.type)) return false;

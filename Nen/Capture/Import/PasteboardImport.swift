@@ -102,15 +102,17 @@ enum PasteboardImport {
                 let name = file.url.lastPathComponent
                 let url = file.isPromised ? webURL : nil
                 let fileType = file.contentType ?? UTType(filenameExtension: file.url.pathExtension)
-                let fileKind = fileType.flatMap(kind)
+                let ownExtension = file.url.pathExtension
+                // macOS calls a compressed SVG an SVG too, but nothing here can open one.
+                let fileKind = ownExtension.lowercased() == "svgz" ? nil : fileType.flatMap(kind)
                 guard fileKind == .picture(.video) || file.byteCount <= maxByteCount else {
                     plan.refusals.append(.tooLarge(name: name))
                     continue
                 }
                 switch fileKind {
                 case .picture(let type):
-                    let ownExtension = file.url.pathExtension
-                    let fileExtension = ownExtension.isEmpty ? fileType?.preferredFilenameExtension ?? "" : ownExtension
+                    // An SVG can come as .xml, and is only drawn when its name says what it is.
+                    let fileExtension = ownExtension.isEmpty || fileType == .svg ? fileType?.preferredFilenameExtension ?? "" : ownExtension
                     plan.candidates.append(ImportCandidate(
                         item: item(type, url: url),
                         original: .file(file.url, fileExtension: fileExtension)

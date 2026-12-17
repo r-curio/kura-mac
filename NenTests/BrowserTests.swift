@@ -77,7 +77,10 @@ struct BrowserTests {
         #expect(size == (800, 400))
     }
 
-    @Test(arguments: ["<!DOCTYPE html><html><body><svg></svg></body></html>", "just words", ""])
+    @Test(arguments: [
+        "<!DOCTYPE html><html><body><svg></svg></body></html>", "<!-- a page --><html><svg></svg></html>",
+        "<template><svg viewBox=\"0 0 1 1\"></svg></template>", "just words", "",
+    ])
     func anythingElseIsRefused(contents: String) async throws {
         let reply = await save(Data(contents.utf8), in: session())
         #expect(reply == ["type": "failed", "reason": "unsupported"])
@@ -119,7 +122,36 @@ struct BrowserTests {
         }
     }
 
+    @Test func anSVGIsKnownByItsOutermostElement() throws {
+        let file = folder.url.appending(path: "drawing.xml")
+        let drawing = "\u{FEFF}<?xml version=\"1.0\"?>\n<!-- <html> -->\n<!DOCTYPE svg PUBLIC \"-//W3C//DTD SVG 1.1//EN\" \"svg11.dtd\">\n<svg width=\"4\" height=\"4\"/>"
+        try Data(drawing.utf8).write(to: file)
+        let contents = PasteboardReader.prepared(PasteboardContents(files: [DroppedFile(url: file)]))
+        let plan = PasteboardImport.plan(for: contents, destination: .inbox, sourceApp: nil, ownBundleID: nil)
+        // Named for what it is, or it couldn't be drawn.
+        #expect(plan.candidates.first?.original == .file(file, fileExtension: "svg"))
+
+        let packed = folder.url.appending(path: "logo.svgz")
+        try Data([0x1F, 0x8B, 8, 0]).write(to: packed)
+        let refused = PasteboardReader.prepared(PasteboardContents(files: [DroppedFile(url: packed)]))
+        #expect(PasteboardImport.plan(for: refused, destination: .inbox, sourceApp: nil, ownBundleID: nil).refusals == [.unsupported(name: "logo.svgz")])
+    }
+
     // MARK: - Tags and note
+
+    /// The browser saves from its own process, which the app's own lock can't see.
+    @Test func anEditWaitsForAnotherProcess() async throws {
+        let item = try await store.create(Item(type: .note, text: "Words"))
+        // Another opening of the folder is locked out just as another process would be.
+        let folder = open(store.rootURL.path, O_RDONLY)
+        #expect(flock(folder, LOCK_EX) == 0)
+        let store = store
+        let edit = Task.detached { try store.edit(itemID: item.id) { $0.tags = ["late"] } }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(try store.item(id: item.id).tags.isEmpty)
+        close(folder)
+        #expect(try await edit.value.tags == ["late"])
+    }
 
     @Test func tagsAndANoteCanBeAdded() async throws {
         try await store.create(Item(type: .note, text: "Older", tags: ["Lettering"]))

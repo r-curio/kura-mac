@@ -121,8 +121,9 @@ function describeImage(url) {
 async function readInPage(url) {
   try {
     const response = await fetch(url);
-    if (response.ok) {
-      const blob = await response.blob();
+    const blob = response.ok ? await response.blob() : null;
+    // Not a sign-in or error page sent in place of the picture.
+    if (blob?.size && !blob.type.startsWith("text/html")) {
       return await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(reader.result);
