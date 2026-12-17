@@ -123,7 +123,12 @@
   for (const type of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
-  addEventListener("pagehide", () => cards.forEach((card) => card.saveNote()));
+  addEventListener("pagehide", () => {
+    for (const card of cards.values()) {
+      card.saveNote();
+      card.failed.forEach((change) => card.send(change));
+    }
+  });
 
   // MARK: - A card
 
@@ -131,7 +136,7 @@
     constructor(data) {
       this.id = data.id;
       this.sentNote = "";
-      /** Every version sent. Nen leaves the note alone if it holds anything else, written in the app since. */
+      /** The last version Nen is known to hold, and those sent since. Nen leaves the note alone if it holds anything else, written in the app since. */
       this.sentNotes = [""];
       /** Changes shown in the card that Nen doesn't have yet: on their way, or failed. */
       this.unsaved = [];
@@ -209,6 +214,7 @@
     close({ isAutomatic = false } = {}) {
       clearTimeout(this.timer);
       if (!isAutomatic) this.isLeaving = true;
+      this.saveNote();
       this.closing ??= this.finish().finally(() => {
         this.closing = null;
         this.isLeaving = false;
@@ -217,7 +223,6 @@
     }
 
     async finish() {
-      this.saveNote();
       this.failed.forEach((change) => this.send(change));
       while (this.unsaved.some((change) => !change.hasFailed)) await Promise.all(this.unsaved.map((change) => change.sending));
       if (this.failed.length && !this.wasAskedToClose) {
@@ -251,6 +256,9 @@
       change.hasFailed = false;
       change.sending = send({ ...change.message, id: this.data.itemID }).then((answer) => {
         change.hasFailed = answer?.type !== "edited";
+        change.isOutdated = answer?.reason === "changed";
+        // Nen now holds these words, so nothing older is expected there.
+        if (!change.hasFailed && change.about === "note") this.sentNotes = this.sentNotes.slice(this.sentNotes.lastIndexOf(change.message.text));
         if (!change.hasFailed || change.isReplaced) this.unsaved = this.unsaved.filter((each) => each !== change);
         this.drawError();
         this.wait();
@@ -270,7 +278,8 @@
       const notes = failed.filter((change) => change.about === "note").length;
       const text = !notes ? "Couldn’t save the tags" : notes === failed.length ? "Couldn’t save the note" : "Couldn’t save your changes";
       // The page has outlived the extension, which can't be reached again from here.
-      if (!chrome.runtime?.id) this.error = this.message(`${text}, ${notes ? "copy it and reload the page" : "reload the page to add them"}`);
+      if (!chrome.runtime?.id) this.error = this.message(notes ? `${text}, copy it and reload the page` : text);
+      else if (failed.every((change) => change.isOutdated)) this.error = this.message("The note was changed in Nen");
       else this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
       this.card.append(this.error);
     }
@@ -430,7 +439,7 @@
       clearTimeout(this.pause);
       if (this.draft === undefined || this.draft === this.sentNote) return;
       this.sentNote = this.draft;
-      this.change({ type: "note", text: this.draft, known: this.sentNotes.slice(-50) });
+      this.change({ type: "note", text: this.draft, known: [this.sentNotes[0], ...this.sentNotes.slice(1).slice(-50)] });
       this.sentNotes.push(this.draft);
     }
   }

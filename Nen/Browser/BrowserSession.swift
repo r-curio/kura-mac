@@ -40,7 +40,7 @@ actor BrowserSession {
 
     /// Sent to the extension, which has the words for each.
     private enum Failure: String, Error {
-        case unsupported, tooLarge, library, invalid
+        case unsupported, tooLarge, library, invalid, changed
     }
 
     init(store: LibraryStore, browser: FrontmostApp?, maxByteCount: Int64 = PasteboardImport.maxByteCount) {
@@ -70,8 +70,8 @@ actor BrowserSession {
             case "removeTag":
                 guard let tag = fields["tag"]?.string else { throw Failure.invalid }
                 return try edit(fields) {
-                    $0.tags = Tags.removing(tag, from: $0.tags)
-                    if let usual = Tags.normalised(tag) { $0.tags = Tags.removing(usual, from: $0.tags) }
+                    let left = Tags.removing(tag, from: $0.tags)
+                    $0.tags = left == $0.tags ? Tags.removing(Tags.normalised(tag) ?? tag, from: left) : left
                 }
             case "note":
                 guard let text = fields["text"]?.string else { throw Failure.invalid }
@@ -83,7 +83,7 @@ actor BrowserSession {
                     wasChanged = known.map { [current = $0.note] in !$0.contains(current) } ?? false
                     if !wasChanged { $0.note = note }
                 }
-                guard !wasChanged else { throw Failure.library }
+                guard !wasChanged else { throw Failure.changed }
                 return reply
             default:
                 throw Failure.invalid

@@ -35,7 +35,7 @@ export async function ask(message, file, timeout) {
   } catch {
     // The port closed; `answer` says why.
   }
-  const late = timeout !== undefined && new Promise((_, reject) => setTimeout(() => reject(new SaveError("library", "No answer")), timeout));
+  const late = timeout && new Promise((_, reject) => setTimeout(() => reject(new SaveError("library", "No answer")), timeout));
   let reply;
   try {
     reply = await (late ? Promise.race([answer, late]) : answer);

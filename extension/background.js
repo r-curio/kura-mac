@@ -67,8 +67,7 @@ const EDITS = new Set(["tags", "addTag", "removeTag", "note"]);
 const edits = new Map();
 
 function edit(message) {
-  const deadline = Date.now() + EDIT_TIMEOUT;
-  const answer = (edits.get(message.id) ?? Promise.resolve()).then(() => ask({ ...message, deadline }, undefined, deadline - Date.now()));
+  const answer = (edits.get(message.id) ?? Promise.resolve()).then(() => ask({ ...message, deadline: Date.now() + EDIT_TIMEOUT }, undefined, EDIT_TIMEOUT));
   const settled = answer.then(() => {}, () => {}).then(() => {
     if (edits.get(message.id) === settled) edits.delete(message.id);
   });
