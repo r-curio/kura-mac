@@ -116,13 +116,15 @@ private struct LibraryContent: View {
                 ScrollViewReader { scroll in
                     ScrollView {
                         VStack(alignment: .leading, spacing: NenSpacing.s5) {
-                            Text(title(count: items.count))
-                                .nenText(.title)
-                                .foregroundStyle(NenColor.brand)
-                            if model.section == .trash, !model.query.isActive {
-                                Button("Empty Trash") { model.confirmEmptyTrash() }
-                                    .buttonStyle(.nen(size: .small))
-                                    .frame(maxWidth: .infinity, alignment: .trailing)
+                            HStack(spacing: NenSpacing.s4) {
+                                Text(title(count: items.count))
+                                    .nenText(.title)
+                                    .foregroundStyle(NenColor.brand)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                if model.section == .trash, !model.query.isActive {
+                                    Button("Empty Trash") { model.confirmEmptyTrash() }
+                                        .buttonStyle(.nen(size: .small))
+                                }
                             }
                             if model.showsResultList {
                                 SearchResults(model: model, items: items)

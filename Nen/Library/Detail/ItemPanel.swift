@@ -112,7 +112,7 @@ struct ItemPanel: View {
     }
 
     private var trashActions: some View {
-        HStack(spacing: NenSpacing.s2) {
+        FlowLayout(spacing: NenSpacing.s2) {
             Button { model.putBack([item.id]) } label: { Label("Put back", icon: .back2Line) }
                 .buttonStyle(.nen(.primary))
             Button("Delete") { model.confirmDelete([item.id]) }
