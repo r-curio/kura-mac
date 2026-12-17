@@ -22,11 +22,11 @@ struct SettingTests {
     }
 
     @Test func plannedSettingsAreUnavailable() {
-        for setting in [Setting.importSaves, .dailyView, .largestVideo, .appLanguage] { #expect(!setting.isAvailable) }
+        for setting in [Setting.importSaves, .dailyView, .playVideosOnHover, .cardSize, .titlesOnCards, .font, .largestVideo, .appLanguage] { #expect(!setting.isAvailable) }
         for setting in [Setting.onThisMac, .withMyOwnKey, .writeTitles, .suggestSpace, .similarSaves, .searchByMeaning, .textInScreenshots] {
             #expect(!setting.isAvailable)
         }
-        for setting in [Setting.openAtLogin, .notifyWhenSaved, .takeScreenshot, .mcpServer] { #expect(setting.isAvailable) }
+        for setting in [Setting.openAtLogin, .notifyWhenSaved, .theme, .takeScreenshot, .mcpServer] { #expect(setting.isAvailable) }
     }
 
     /// Nothing may look as if it syncs until it does (#5).
@@ -102,6 +102,18 @@ struct SettingsNavigationTests {
         #expect(settings.isOpen && !settings.isSearching)
         #expect(settings.handle(.escape, modifiers: []))
         #expect(!settings.isOpen)
+    }
+
+    @Test func aControlOnThePageGetsTheOtherKeys() {
+        settings.open()
+        var keys: [LibraryKey] = []
+        settings.pageKeys = { keys.append($0); return $0 != .up }
+        #expect(settings.handle(.right, modifiers: [.numericPad, .function]))
+        #expect(settings.handle(.space, modifiers: []))
+        #expect(!settings.handle(.up, modifiers: []))
+        #expect(!settings.handle(.left, modifiers: .command))
+        #expect(settings.handle(.escape, modifiers: []))
+        #expect(keys == [.right, .space, .up] && !settings.isOpen)
     }
 
     /// The library is covered, so its keys must not sort, trash or open anything.

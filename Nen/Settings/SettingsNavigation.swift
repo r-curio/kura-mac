@@ -19,6 +19,9 @@ final class SettingsNavigation {
     /// Goes up each time the search field should take the keyboard.
     private(set) var searchFocusRequests = 0
 
+    /// Keys for a control on the page that has the keyboard. Returns false to let them go on.
+    @ObservationIgnored var pageKeys: ((LibraryKey) -> Bool)?
+
     @ObservationIgnored let recorder = ShortcutRecorder()
 
     var page: SettingsPage { visited[position] }
@@ -95,7 +98,7 @@ final class SettingsNavigation {
         case .character("f") where modifiers == .command: searchFocusRequests += 1
         case .escape where isSearching: query = ""
         case .escape: close()
-        default: return false
+        default: return modifiers.isDisjoint(with: [.command, .shift]) && pageKeys?(key) == true
         }
         return true
     }

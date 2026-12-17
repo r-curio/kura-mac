@@ -73,7 +73,7 @@ struct NenThemeTests {
 }
 
 /// A colour as macOS would show it, for measuring contrast.
-private struct RGB {
+struct RGB {
     var r, g, b: Double
 
     init(_ token: ColorToken, over ground: RGB? = nil) {
