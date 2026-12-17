@@ -90,6 +90,8 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
+        // Without a Dock icon, macOS only offers full screen to a window that asks for it.
+        window.collectionBehavior.insert(.fullScreenPrimary)
         window.minSize = NSSize(width: LibraryMetrics.chromeWidth + NenContainer.sm, height: NenContainer.sm)
         window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState())
         window.setFrameAutosaveName("NenLibrary")
