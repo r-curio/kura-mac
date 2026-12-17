@@ -40,7 +40,7 @@ struct MCPTools {
                 let names = spaces.map { "\"\($0.name)\"" }.joined(separator: ", ")
                 throw ToolError("There is no Space called \"\(name)\". " + (names.isEmpty ? "There are no Spaces." : "The Spaces are: \(names)."))
             }
-            query.spaceIDs = Set(matches.map(\.id))
+            query.spaceIDs = SpaceTree.including(Set(matches.map(\.id)), in: spaces)
         }
 
         // Asking for words and getting everything back would mislead, so "&" finds nothing.
@@ -178,8 +178,8 @@ struct MCPTools {
                     "space": [
                         "type": "string",
                         "description": """
-                            Only items in the Space (the user's project or mood board) with this name, ignoring case. \
-                            A name that doesn't exist returns an error listing the ones that do.
+                            Only items in the Space (the user's project or mood board) with this name, ignoring case, \
+                            and in the Spaces inside it. A name that doesn't exist returns an error listing the ones that do.
                             """,
                     ],
                     "limit": ["type": "integer", "minimum": 1, "maximum": 100, "default": 20, "description": "Most items to return."],

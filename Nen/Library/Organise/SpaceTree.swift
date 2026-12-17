@@ -25,6 +25,11 @@ enum SpaceTree {
         spaces.filter { $0.parentID == parent }
     }
 
+    /// These Spaces and the ones inside them. A Space shows the saves of all of them.
+    static func including(_ ids: Set<UUID>, in spaces: [Space]) -> Set<UUID> {
+        ids.union(spaces.filter { $0.parentID.map(ids.contains) ?? false }.map(\.id))
+    }
+
     /// Whether a Space can go inside `parent`. Not if it holds others, as that would be two levels.
     static func canMove(_ id: UUID, into parent: UUID?, in spaces: [Space]) -> Bool {
         guard let parent else { return true }

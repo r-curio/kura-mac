@@ -143,8 +143,10 @@ struct LibraryStore: Sendable {
         )
     }
 
+    /// What a Space shows: its own items and those of the Spaces inside it.
     func items(inSpace spaceID: UUID) throws -> [Item] {
-        try allItems().filter { $0.spaceIDs.contains(spaceID) }
+        let shown = SpaceTree.including([spaceID], in: try allSpaces())
+        return try allItems().filter { !shown.isDisjoint(with: $0.spaceIDs) }
     }
 
     /// Saves changes to an item's sidecar. The original, thumbnail and creation
