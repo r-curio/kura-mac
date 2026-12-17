@@ -61,7 +61,7 @@ struct SpaceIcon: Identifiable, Sendable {
         SpaceIcon(.origamiBriefcase, "briefcase-fill", String(localized: "Briefcase"), String(localized: "work job business")),
         SpaceIcon(.origamiHammer, "hammer-fill", String(localized: "Hammer"), String(localized: "build tool make")),
         SpaceIcon(.origamiHome, "home-3-fill", String(localized: "Home"), String(localized: "house interior")),
-        SpaceIcon(.origamiKitchen, "fork-knife-fill", String(localized: "Rice bowl"), String(localized: "food recipe kitchen restaurant cook")),
+        SpaceIcon(.origamiKitchen, "fork-knife-fill", String(localized: "Rice bowl"), String(localized: "fork and knife food recipe kitchen restaurant cook")),
         SpaceIcon(.origamiTeacup, "teacup-fill", String(localized: "Teacup"), String(localized: "coffee drink cafe")),
         SpaceIcon(.origamiLeaf, "leaf-fill", String(localized: "Leaf"), String(localized: "plant garden nature")),
         SpaceIcon(.origamiPaw, "paw-fill", String(localized: "Paw"), String(localized: "pet animal dog cat")),

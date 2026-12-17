@@ -157,6 +157,10 @@ struct SpaceTreeTests {
         #expect(SpaceIcon.matching("zzz").isEmpty)
         #expect(Set(SpaceIcon.all.map(\.icon)).count == SpaceIcon.all.count)
         #expect(Set(SpaceIcon.all.map(\.name)).count == SpaceIcon.all.count)
+        // The names icons had before they were redrawn.
+        for old in ["palette", "fork and knife", "shopping cart", "airplane"] {
+            #expect(SpaceIcon.matching(old).count == 1, "\(old)")
+        }
         #expect(SpaceIcon.matching("ink").map(\.icon) == [.origamiCalligraphy])
         #expect(SpaceIcon.matching("hello").map(\.icon) == [.origamiWave])
     }
