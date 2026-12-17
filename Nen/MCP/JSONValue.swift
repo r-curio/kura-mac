@@ -44,6 +44,13 @@ enum JSONValue: Codable, Equatable, Sendable {
     }
 
     var string: String? { if case .string(let value) = self { value } else { nil } }
+    var number: Double? {
+        switch self {
+        case .int(let value): Double(value)
+        case .double(let value): value
+        default: nil
+        }
+    }
     var object: [String: JSONValue]? { if case .object(let value) = self { value } else { nil } }
 
     /// One line of JSON: line breaks only ever appear escaped, inside strings.

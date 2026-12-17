@@ -170,6 +170,8 @@ struct BrowserTests {
         #expect(item.tags == ["poster"])
         #expect(item.note == "Try this weight")
         #expect(item.inInbox)
+        #expect(await session.reply(to: ["type": "note", "id": id, "text": "Late", "deadline": 1000]) == ["type": "failed", "reason": "library"])
+        #expect(try store.item(id: item.id).note == "Try this weight")
         _ = await session.reply(to: ["type": "note", "id": id, "text": ""])
         #expect(try store.item(id: item.id).note == nil)
     }

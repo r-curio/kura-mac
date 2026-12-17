@@ -123,7 +123,12 @@
   for (const type of ["keydown", "keyup", "keypress", "paste", "copy", "cut"]) {
     host.addEventListener(type, (event) => event.stopPropagation());
   }
-  addEventListener("pagehide", () => cards.forEach((card) => card.saveNote()));
+  addEventListener("pagehide", () => {
+    for (const card of cards.values()) {
+      card.saveNote();
+      card.failed.forEach((change) => card.send(change));
+    }
+  });
 
   // MARK: - A card
 
@@ -202,14 +207,17 @@
       return this.unsaved.filter((change) => change.hasFailed);
     }
 
-    /** Stays open when something couldn't be saved. Closing it once more, with nothing changed since,
-     *  gives that up. */
+    /** Tries again what failed, and stays open if it still can't be saved. Closing it once more, with
+     *  nothing changed since, gives that up. */
     async close({ isAutomatic = false } = {}) {
       clearTimeout(this.timer);
-      const known = this.failed;
       this.saveNote();
+      this.failed.forEach((change) => this.send(change));
       while (this.unsaved.some((change) => !change.hasFailed)) await Promise.all(this.unsaved.map((change) => change.sending));
-      if (this.failed.some((change) => !known.includes(change))) return;
+      if (this.failed.length && !this.wasAskedToClose) {
+        this.wasAskedToClose = true;
+        return;
+      }
       // Someone came back to it while the last change was on its way.
       if (isAutomatic && (this.isHovered || this.isFocused)) return;
       this.card.classList.add("hidden");
@@ -220,11 +228,14 @@
       }, FADE);
     }
 
-    /** Makes one change in Nen. A newer change to the same tag, or to the note, replaces one that failed. */
+    /** Makes one change in Nen. It takes the place of earlier ones to the same tag, or to the note, so
+     *  those aren't tried again if they fail. */
     change(message) {
-      const isSame = (other) => other.tag === message.tag && (other.type === "note") === (message.type === "note");
-      this.unsaved = this.unsaved.filter((change) => !(change.hasFailed && isSame(change.message)));
-      const change = { message };
+      const about = message.type === "note" ? "note" : `#${fold(message.tag)}`;
+      this.unsaved = this.unsaved.filter((change) => !(change.hasFailed && change.about === about));
+      this.unsaved.forEach((change) => (change.isReplaced ||= change.about === about));
+      this.wasAskedToClose = false;
+      const change = { message, about };
       this.unsaved.push(change);
       this.send(change);
     }
@@ -233,7 +244,7 @@
       change.hasFailed = false;
       change.sending = send({ ...change.message, id: this.data.itemID }).then((answer) => {
         change.hasFailed = answer?.type !== "edited";
-        if (!change.hasFailed) this.unsaved = this.unsaved.filter((each) => each !== change);
+        if (!change.hasFailed || change.isReplaced) this.unsaved = this.unsaved.filter((each) => each !== change);
         this.drawError();
         this.wait();
       });
@@ -244,8 +255,11 @@
       this.error?.remove();
       const { failed } = this;
       if (!failed.length) return;
-      const text = failed.every((change) => change.message.type === "note") ? "Couldn’t save the note" : "Couldn’t save the tags";
-      this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
+      const notes = failed.filter((change) => change.about === "note").length;
+      const text = !notes ? "Couldn’t save the tags" : notes === failed.length ? "Couldn’t save the note" : "Couldn’t save your changes";
+      // The page has outlived the extension, which can't be reached again from here.
+      if (!chrome.runtime?.id) this.error = this.message(`${text}, reload the page to try again`);
+      else this.error = this.message(text, button("Try again", "button", () => failed.forEach((change) => this.send(change))));
       this.card.append(this.error);
     }
 
@@ -282,6 +296,7 @@
       if (reason === "unsupported") return this.message("Nen can’t save this kind of image");
       if (reason === "tooLarge") return this.message("This image is over 100 MB");
       const retry = button("Try again", "button", async () => {
+        retry.disabled = true;
         // Only fails when the extension was updated or removed since the page was opened.
         const answer = await send({ type: "retry", request, id: this.id });
         if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
@@ -343,7 +358,7 @@
       const add = (text) => {
         input.value = "";
         highlighted = -1;
-        const tag = text.trim().replace(/^[\s#]+/, "");
+        const tag = text.replace(/^[\s#]+/, "").replace(/\s+/g, " ").trim();
         // In the library's own spelling, as Nen will save it.
         if (tag) change("addTag", all.find((each) => fold(each) === fold(tag)) ?? tag);
       };

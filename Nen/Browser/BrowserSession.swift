@@ -13,6 +13,8 @@ import UniformTypeIdentifiers
 ///     tags                      every tag in the library, most used first
 ///     addTag, removeTag         id, tag: the item's tags after the change
 ///     note                      id, text: done
+///
+/// The last three can carry a `deadline` in milliseconds since 1970, after which they aren't made.
 actor BrowserSession {
     private let store: LibraryStore
     private let browser: FrontmostApp?
@@ -66,7 +68,7 @@ actor BrowserSession {
                 let known = try allTags(limit: .max).first { Tags.matches($0, tag) } ?? tag
                 return try edit(fields) { $0.tags = Tags.adding(known, to: $0.tags) }
             case "removeTag":
-                guard let tag = fields["tag"]?.string else { throw Failure.invalid }
+                guard let tag = fields["tag"]?.string.flatMap(Tags.normalised) else { throw Failure.invalid }
                 return try edit(fields) { $0.tags = Tags.removing(tag, from: $0.tags) }
             case "note":
                 guard let text = fields["text"]?.string else { throw Failure.invalid }
@@ -183,7 +185,14 @@ actor BrowserSession {
 
     private func edit(_ fields: [String: JSONValue], _ change: (inout Item) -> Void) throws -> JSONValue {
         guard let id = fields["id"]?.string.flatMap(UUID.init(uuidString:)) else { throw Failure.invalid }
-        let item = try store.edit(itemID: id, change)
+        // The card gives up waiting and says so, so a change that was held up mustn't be made after all.
+        let deadline = fields["deadline"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) } ?? .distantFuture
+        var isLate = false
+        let item = try store.edit(itemID: id) {
+            isLate = Date.now > deadline
+            if !isLate { change(&$0) }
+        }
+        guard !isLate else { throw Failure.library }
         return ["type": "edited", "tags": .strings(item.tags)]
     }
 }
