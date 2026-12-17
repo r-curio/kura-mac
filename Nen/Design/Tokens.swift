@@ -44,7 +44,7 @@ enum NenPalette {
     /// Indigo: view titles, icons on the sheet, focus and selection, in every theme.
     /// Reading text stays `text`, and solid fills take the theme's `fill`.
     static let brand = ColorToken(name: "brand", value: 0x12233C)
-    /// Text and icons on a `brand` fill (the one primary action, the selection bar).
+    /// Text and icons on `brand`, or on a theme's `fill` (the selection bar, the one primary action).
     static let onDark = ColorToken(name: "on-dark", value: 0xFFFFFF)
     /// Vermilion, the sun in the logo, means only "unread / unsorted". A small dot, never text,
     /// a large fill or an error.

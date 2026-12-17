@@ -54,6 +54,7 @@ enum CapturePanels {
 
     private static func floatingPanel(content: some View, canBecomeKey: Bool = false, onCancel: (() -> Void)? = nil) -> NSPanel {
         let hosting = NSHostingView(rootView: content
+            .environment(\.nenTheme, ThemeStore.shared.theme)
             .background(NenColor.bg)
             .clipShape(RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous)))
         hosting.layoutSubtreeIfNeeded()

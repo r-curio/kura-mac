@@ -95,6 +95,7 @@ private struct SpaceList: View {
         var target: Int
     }
 
+    @Environment(\.nenTheme) private var theme
     @State private var isCreating = false
     @State private var renaming: UUID?
     @State private var deleting: Space?
@@ -159,6 +160,12 @@ private struct SpaceList: View {
             Button("Move Down") { model.moveSpace(space.id, to: index + 1) }.disabled(index == model.spaces.count - 1)
             Button("Delete…") { deleting = space }
         }
+        // Solid while it is dragged, so the rows it passes don't show through.
+        .background {
+            if drag?.space == space.id {
+                RoundedRectangle(cornerRadius: NenRadius.sm, style: .continuous).fill(theme.window.color)
+            }
+        }
         .offset(y: offset(of: space, at: index))
         .zIndex(drag?.space == space.id ? 1 : 0)
         .animation(drag?.space == space.id ? nil : .easeOut(duration: LibraryMetrics.reorderDuration), value: drag?.target)
@@ -210,7 +217,6 @@ private struct SpaceNameField: View {
             TextField(text: $name, prompt: Text("Name").foregroundStyle(theme.onWindowMuted.color)) { Text("Space name") }
                 .textFieldStyle(.plain)
                 .nenText(.sm)
-                .tint(theme.onWindow.color)
                 .focused($isFocused)
                 .onSubmit { end(name) }
                 .onExitCommand { end(nil) }

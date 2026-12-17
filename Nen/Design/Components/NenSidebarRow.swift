@@ -44,7 +44,7 @@ struct NenSidebarRow: View {
                 HStack(spacing: NenSpacing.s2) {
                     if showsUnreadDot {
                         Circle()
-                            .fill(theme.unsorted.color)
+                            .fill((isHighlighted || isHovered ? theme.unsortedOnWash : theme.unsorted).color)
                             .frame(width: NenSpacing.s2, height: NenSpacing.s2)
                             .accessibilityLabel("Unsorted")
                     }
@@ -52,8 +52,7 @@ struct NenSidebarRow: View {
                         Text(count, format: .number)
                             .nenText(textStyle)
                             .monospacedDigit()
-                            // Muted text is too faint on the selected row in Denim and Aizome.
-                            .foregroundStyle(showsUnreadDot || isSelected ? primary : muted)
+                            .foregroundStyle(showsUnreadDot ? primary : muted)
                     }
                 }
                 .fixedSize()
@@ -77,15 +76,17 @@ struct NenSidebarRow: View {
 
     private var titleColor: Color { isQuiet ? muted : primary }
     private var primary: Color { isOnSheet ? NenColor.text : theme.onWindow.color }
-    private var muted: Color { isOnSheet ? NenColor.textMuted : theme.onWindowMuted.color }
+    /// Muted text is too faint on the highlight in Denim and Aizome, so there it is full strength.
+    private var muted: Color { isOnSheet ? NenColor.textMuted : (isHighlighted ? theme.onWindow : theme.onWindowMuted).color }
+    private var isHighlighted: Bool { isSelected || isDropTarget }
 
     private var textStyle: NenTextStyle {
         size.textStyle.weight(isSelected ? .medium : .regular)
     }
 
     private var background: Color {
-        if isOnSheet { return isSelected || isDropTarget || isHovered ? NenColor.surface : .clear }
-        if isSelected || isDropTarget { return theme.selected.color }
+        if isOnSheet { return isHighlighted || isHovered ? NenColor.surface : .clear }
+        if isHighlighted { return theme.selected.color }
         return isHovered ? theme.wash.color : .clear
     }
 

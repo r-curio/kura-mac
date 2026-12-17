@@ -13,6 +13,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
     private var watcher: LibraryWatcher?
     private var palettes: PaletteBackfill?
     private var keys: LibraryKeyMonitor?
+    private var isFollowingTheme = false
     /// The window being built. Opening it again meanwhile waits for this instead of building a second one.
     private var opening: Task<Void, Error>?
 
@@ -85,7 +86,13 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
 
         self.window = window
         self.model = model
-        wearTheme()
+        if isFollowingTheme {
+            Self.dress(window, in: ThemeStore.shared.theme)
+        } else {
+            // Once is enough: it goes on for whichever window is open.
+            isFollowingTheme = true
+            followTheme()
+        }
         self.watcher = watcher
         self.palettes = palettes
         keys = LibraryKeyMonitor(window: window) { [weak model] in model?.handle($0, modifiers: $1) ?? false }
@@ -93,15 +100,19 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         palettes.update(with: model.items)
     }
 
-    /// Colours the window for the theme, and again each time the theme changes. The window's
-    /// appearance follows, so its buttons, menus and alerts are drawn for a dark or light window.
-    private func wearTheme() {
-        guard let window else { return }
+    /// Dresses the open window in the theme, and again each time the theme changes.
+    private func followTheme() {
         let theme = withObservationTracking {
             ThemeStore.shared.theme
         } onChange: { [weak self] in
-            Task { @MainActor in self?.wearTheme() }
+            Task { @MainActor in self?.followTheme() }
         }
+        if let window { Self.dress(window, in: theme) }
+    }
+
+    /// Colours a window for a theme. Its appearance follows, so macOS draws its buttons, menus
+    /// and alerts for a dark or light window.
+    static func dress(_ window: NSWindow, in theme: NenTheme) {
         window.backgroundColor = theme.window.nsColor
         window.appearance = NSAppearance(named: theme.isDark ? .darkAqua : .aqua)
     }

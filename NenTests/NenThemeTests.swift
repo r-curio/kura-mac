@@ -30,12 +30,26 @@ struct NenThemeTests {
             #expect(RGB(theme.onWindowMuted).contrast(with: ground) >= 4.5)
         }
         #expect(RGB(theme.unsorted).contrast(with: window) >= 3)
+        for ground in [RGB(theme.wash, over: window), RGB(theme.selected, over: window)] {
+            #expect(RGB(theme.unsortedOnWash).contrast(with: ground) >= 3)
+        }
         #expect(RGB(NenPalette.onDark).contrast(with: RGB(theme.fill)) >= 4.5)
     }
 
     @Test func textOnTheSheetIsReadable() {
         for token in [NenPalette.text, NenPalette.textMuted, NenPalette.brand] {
             #expect(RGB(token).contrast(with: RGB(NenPalette.sheet)) >= 4.5, "\(token.name)")
+        }
+    }
+
+    /// The window keeps its content and takes the new colour and appearance in place.
+    @Test @MainActor func openWindowChangesTheme() {
+        let window = NSWindow(contentRect: .init(x: 0, y: 0, width: 10, height: 10), styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        for theme in NenTheme.allCases {
+            LibraryWindowController.dress(window, in: theme)
+            #expect(window.backgroundColor == theme.window.nsColor)
+            #expect(window.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == (theme == .sakura ? .aqua : .darkAqua))
         }
     }
 
