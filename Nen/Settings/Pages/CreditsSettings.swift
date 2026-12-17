@@ -27,7 +27,7 @@ struct Credit: Identifiable, Equatable {
     static let all = [
         Credit(name: NenFonts.sansFamily, summary: String(localized: "The font for text and controls"), licence: "Open Font License", file: "Inter-OFL", folder: "Fonts"),
         Credit(name: NenFonts.displayFamily, summary: String(localized: "The font for titles"), licence: "Open Font License", file: "ZenOldMincho-OFL", folder: "Fonts"),
-        Credit(name: "MingCute", summary: String(localized: "The icons"), licence: "Apache 2.0", file: "MingCute"),
+        Credit(name: "MingCute", summary: String(localized: "The icons on buttons and menus"), licence: "Apache 2.0", file: "MingCute"),
         Credit(name: "KeyboardShortcuts", summary: String(localized: "Shortcuts that work in any app"), licence: "MIT", file: "KeyboardShortcuts", package: "keyboardshortcuts"),
         Credit(name: "GRDB", summary: String(localized: "Keeps the index that makes search fast"), licence: "MIT", file: "GRDB", package: "grdb.swift"),
         Credit(name: "Active Support", summary: String(localized: "Used inside GRDB"), licence: "MIT", file: "ActiveSupport"),

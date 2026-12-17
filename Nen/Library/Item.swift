@@ -133,7 +133,7 @@ struct Space: Codable, Hashable, Identifiable, Sendable {
     var position: Double?
     /// The Space this one is inside. See `SpaceTree` for what counts as nested.
     var parentID: UUID?
-    /// The MingCute name of its icon, such as "palette-fill". `nil` is the folder. A plain string,
+    /// The saved name of its icon, such as "palette-fill" (see `SpaceIcon`). `nil` is the folder. A plain string,
     /// so an icon added by a newer Nen is kept even where it can't be drawn.
     var icon: String?
     /// The name of its colour, such as "orange". A plain string for the same reason.

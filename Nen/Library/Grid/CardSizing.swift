@@ -58,7 +58,7 @@ enum LibraryMetrics {
     static let iconColumns = 7
     static let iconCell = NenControlSize.regular.height
     static let iconPickerWidth = iconCell * CGFloat(iconColumns)
-    static let iconRows = 5
+    static let iconRows = (SpaceIcon.all.count + iconColumns - 1) / iconColumns
     /// The tag editor above the selection bar.
     static let tagPanelWidth = NenSpacing.s9 * 5
 

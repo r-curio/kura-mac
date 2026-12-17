@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A MingCute icon at an icon token size. It takes the colour of the text around it.
+/// An icon at an icon token size. It takes the colour of the text around it.
 struct NenIcon: View {
     let name: NenIconName
     var size: CGFloat = NenIconSize.regular

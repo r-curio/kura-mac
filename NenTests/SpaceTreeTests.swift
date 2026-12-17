@@ -151,21 +151,40 @@ struct SpaceTreeTests {
 
     @Test func iconsAreFoundByNameOrMeaning() {
         #expect(SpaceIcon.matching("").count == SpaceIcon.all.count)
-        #expect(SpaceIcon.matching("pal").map(\.icon) == [.paletteFill])
-        #expect(SpaceIcon.matching("  RECIPE ").map(\.icon) == [.forkKnifeFill])
-        #expect(SpaceIcon.matching("travel trip").map(\.icon) == [.airplaneFill])
+        #expect(SpaceIcon.matching("pal").map(\.icon) == [.origamiPalette])
+        #expect(SpaceIcon.matching("  RECIPE ").map(\.icon) == [.origamiKitchen])
+        #expect(SpaceIcon.matching("travel trip").map(\.icon) == [.origamiTravel])
         #expect(SpaceIcon.matching("zzz").isEmpty)
         #expect(Set(SpaceIcon.all.map(\.icon)).count == SpaceIcon.all.count)
         #expect(Set(SpaceIcon.all.map(\.name)).count == SpaceIcon.all.count)
+        #expect(SpaceIcon.matching("ink").map(\.icon) == [.origamiCalligraphy])
+        #expect(SpaceIcon.matching("hello").map(\.icon) == [.origamiWave])
+    }
+
+    /// Spaces keep these names in their files, so a name that goes missing turns its Spaces into folders.
+    @Test func savedNamesNeverChange() {
+        #expect(SpaceIcon.all.map(\.savedName) == [
+            "folder-fill", "star-fill", "heart-fill", "bookmark-fill", "tag-fill", "sparkles-2-fill",
+            "lightning-fill", "palette-fill", "brush-2-fill", "calligraphy", "pencil-fill", "font-size-fill",
+            "empty-box-fill", "pic-fill", "camera-2-fill", "quote-left-fill", "book-6-fill", "news-fill",
+            "bulb-fill", "mortarboard-fill", "briefcase-fill", "hammer-fill", "home-3-fill", "fork-knife-fill",
+            "teacup-fill", "leaf-fill", "paw-fill", "shopping-cart-1-fill", "gift-fill", "airplane-fill",
+            "map-fill", "car-fill", "film-fill", "music-2-fill", "game-2-fill", "group-fill",
+            "wave",
+        ])
+        for choice in SpaceIcon.all {
+            #expect(Space(name: "Saved", icon: choice.savedName).shownIcon == choice.icon)
+            #expect(choice.icon.isOrigami)
+        }
     }
 
     @Test func unknownLooksFallBack() {
         let plain = Space(name: "Plain")
-        #expect(plain.shownIcon == .folderFill)
+        #expect(plain.shownIcon == .origamiFolder)
         #expect(plain.shownColour == nil)
         let newer = Space(name: "Newer", icon: "from-the-future", colour: "ultraviolet")
-        #expect(newer.shownIcon == .folderFill)
+        #expect(newer.shownIcon == .origamiFolder)
         #expect(newer.shownColour == nil)
-        #expect(Space(name: "Known", icon: "palette-fill", colour: "teal").shownIcon == .paletteFill)
+        #expect(Space(name: "Known", icon: "palette-fill", colour: "teal").shownIcon == .origamiPalette)
     }
 }

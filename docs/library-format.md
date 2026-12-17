@@ -171,7 +171,7 @@ covers, and colour search uses it to rank equally close matches. The code is in
 | `name` | string | |
 | `position` | number, optional | Place among the Spaces at the same level, lowest first. |
 | `parentID` | UUID string, optional | The Space this one is inside. Missing at the top level. |
-| `icon` | string, optional | A MingCute icon name. Missing, or unknown to this version, draws a folder. |
+| `icon` | string, optional | One of the saved names in `SpaceIcon`, such as `palette-fill`. They stay the same when the drawings change. Missing, or unknown to this version, draws a folder. |
 | `colour` | string, optional | One of `orange`, `yellow`, `green`, `teal`, `blue`, `purple`, `pink`, `grey`. Each theme has its own shade. Missing, or unknown, draws the theme's plain icon colour. |
 
 An icon or colour this version doesn't know is kept when the file is rewritten.

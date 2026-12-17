@@ -124,8 +124,8 @@ extension LibraryModel {
     }
 
     /// `nil` for the folder it starts with.
-    func setIcon(_ icon: NenIconName?, ofSpace id: UUID) {
-        changeLook(of: id) { $0.icon = icon == SpaceIcon.standard ? nil : icon?.rawValue }
+    func setIcon(_ icon: SpaceIcon?, ofSpace id: UUID) {
+        changeLook(of: id) { $0.icon = icon?.icon == SpaceIcon.standard ? nil : icon?.savedName }
     }
 
     func setColour(_ colour: SpaceColour?, ofSpace id: UUID) {

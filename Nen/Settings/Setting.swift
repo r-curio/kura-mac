@@ -27,11 +27,11 @@ enum SettingsPage: String, CaseIterable, Identifiable {
 
     var icon: NenIconName {
         switch self {
-        case .general: .settings3Fill
-        case .appearance: .palette2Fill
-        case .sync: .cloudFill
-        case .ai: .sparklesFill
-        case .about, .credits: .informationFill
+        case .general: .origamiSettings
+        case .appearance: .origamiPalette
+        case .sync: .origamiCloud
+        case .ai: .origamiSparkles
+        case .about, .credits: .origamiInformation
         }
     }
 }

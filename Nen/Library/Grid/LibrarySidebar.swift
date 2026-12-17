@@ -38,13 +38,13 @@ struct LibrarySidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: LibraryMetrics.rowGap) {
                     LibrarySidebarRow(
-                        model: model, section: .inbox, icon: .inboxFill, count: model.inboxCount,
+                        model: model, section: .inbox, icon: .origamiUnsorted, count: model.inboxCount,
                         showsUnreadDot: model.inboxCount > 0, dropState: dropState
                     )
-                    LibrarySidebarRow(model: model, section: .all, icon: .gridFill, count: model.items.count)
-                    LibrarySidebarRow(model: model, section: .favorites, icon: .starFill, count: model.favoriteCount)
-                    LibrarySidebarRow(model: model, section: .tags, icon: .tagFill, count: model.tagCounts.count)
-                    LibrarySidebarRow(model: model, section: .trash, icon: .delete2Fill)
+                    LibrarySidebarRow(model: model, section: .all, icon: .origamiAllSaves, count: model.items.count)
+                    LibrarySidebarRow(model: model, section: .favorites, icon: .origamiFavorites, count: model.favoriteCount)
+                    LibrarySidebarRow(model: model, section: .tags, icon: .origamiTags, count: model.tagCounts.count)
+                    LibrarySidebarRow(model: model, section: .trash, icon: .origamiTrash)
                         .contextMenu {
                             Button("Empty Trash…") { model.confirmEmptyTrash() }.disabled(model.trashed.isEmpty)
                         }
@@ -62,7 +62,7 @@ struct LibrarySidebar: View {
                 dropState.rowsViewport = $0
             }
             Button { AppActions.shared.perform(.openSettings) } label: {
-                NenSidebarRow(title: String(localized: "Settings"), leading: .icon(.settings3Fill), keyHint: "⌘,")
+                NenSidebarRow(title: String(localized: "Settings"), leading: .icon(.origamiSettings), keyHint: "⌘,")
             }
             .buttonStyle(.plain)
         }
