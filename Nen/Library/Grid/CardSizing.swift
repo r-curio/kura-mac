@@ -101,7 +101,8 @@ enum CardContent: Equatable {
             let title = item.title.isEmpty ? (host ?? item.source.url?.absoluteString ?? "") : item.title
             let details = item.details?.summary ?? []
             // A product's shop is usually the site, said once.
-            let shown = host.map { host in details.filter { $0.caseInsensitiveCompare(host) != .orderedSame } } ?? details
+            let site = host.map(Self.siteName)
+            let shown = details.filter { site == nil || Self.siteName($0) != site }
             self = .link(title: title, host: title == host ? nil : host, aspectRatio: aspectRatio, details: shown)
         case .quote:
             self = .quote(Self.quoted(Self.words(of: item)))
@@ -124,6 +125,14 @@ enum CardContent: Equatable {
     private static func words(of item: Item) -> String {
         let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? item.title : text
+    }
+
+    /// "etsy" for "Etsy", "etsy.com" and "www.etsy.co.uk", so a shop named after its site is found.
+    private static func siteName(_ text: String) -> String {
+        var labels = text.lowercased().split(separator: ".")
+        if labels.first == "www" { labels.removeFirst() }
+        let name = labels.count > 1 ? labels.first! : labels.first ?? ""
+        return String(name.filter { $0.isLetter || $0.isNumber })
     }
 
     /// Wraps a quote in curly quotes unless it already starts with a quote mark.

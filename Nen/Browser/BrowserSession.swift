@@ -224,7 +224,11 @@ actor BrowserSession {
 
     private func finishLink(_ current: Incoming) async throws -> JSONValue {
         guard let url = current.pageURL else { throw Failure.invalid }
-        if let existing = try store.allItems().first(where: { $0.type == .link && $0.source.url.map(Self.isSame(url)) == true }) {
+        if var existing = try store.allItems().first(where: { $0.type == .link && $0.source.url.map(Self.isSame(url)) == true }) {
+            // Saved before Nen kept them, or from a link to the page.
+            if existing.details == nil, let details = current.details {
+                existing = try store.edit(itemID: existing.id) { if $0.details == nil { $0.details = details } }
+            }
             return saved(existing, as: "duplicate")
         }
         var item = Item(type: .link, title: current.title, source: source(url))

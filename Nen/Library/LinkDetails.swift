@@ -38,6 +38,8 @@ struct LinkDetails: Codable, Hashable, Sendable {
     /// From a page's JSON-LD blocks and its meta tags (names lower-cased), or `nil` for an ordinary page.
     static func read(structuredData: [String], meta: [String: String]) -> LinkDetails? {
         let things = structuredData.prefix(20).flatMap { text -> [[String: Any]] in
+            // Many sites leave line breaks and tabs inside strings, which strict JSON doesn't allow.
+            let text = text.replacing(/[\n\r\t]/, with: " ")
             guard let data = text.data(using: .utf8), let json = try? JSONSerialization.jsonObject(with: data, options: [.fragmentsAllowed]) else { return [] }
             return flattened(json)
         }
@@ -57,7 +59,9 @@ struct LinkDetails: Codable, Hashable, Sendable {
 
     private static func types(of thing: [String: Any]) -> [String] {
         let value = thing["@type"]
+        // Also written as "https://schema.org/Product" or "schema:Product".
         return ((value as? [Any]) ?? [value as Any]).compactMap { ($0 as? String)?.lowercased() }
+            .map { String($0.split(whereSeparator: { $0 == "/" || $0 == ":" }).last ?? "") }
     }
 
     private static func details(of thing: [String: Any], meta: [String: String]) -> LinkDetails? {
@@ -118,8 +122,8 @@ struct LinkDetails: Codable, Hashable, Sendable {
         guard let offer = value as? [String: Any] else { return nil }
         let currency = offer["priceCurrency"] as? String
             ?? ((offer["priceSpecification"] as? [String: Any])?["priceCurrency"] as? String)
-        let amount = offer["price"] ?? offer["lowPrice"] ?? (offer["priceSpecification"] as? [String: Any])?["price"]
-        if let shown = formatted(amount, currency: currency) { return shown }
+        let amounts = [offer["price"], offer["lowPrice"], (offer["priceSpecification"] as? [String: Any])?["price"]]
+        if let shown = amounts.lazy.compactMap({ formatted($0, currency: currency) }).first { return shown }
         return price(offer["offers"])
     }
 
@@ -132,7 +136,7 @@ struct LinkDetails: Codable, Hashable, Sendable {
         case let value as Double: value
         case let value as Int: Double(value)
         case let value as NSNumber: value.doubleValue
-        case let value as String: Double(value.replacingOccurrences(of: ",", with: "").trimmingCharacters(in: .whitespaces))
+        case let value as String: number(value)
         default: nil
         }
         guard let number, number >= 0, number < 1e12 else { return nil }
@@ -143,9 +147,22 @@ struct LinkDetails: Codable, Hashable, Sendable {
         return number.formatted(style.precision(.fractionLength(number.rounded() == number ? 0 : 2)))
     }
 
+    /// "1,234.50", "1.234,50" and "19,99" alike: the last mark is the decimal one when two digits or
+    /// fewer follow it, or when both kinds are used.
+    static func number(_ text: String) -> Double? {
+        var digits = text.trimmingCharacters(in: .whitespaces).filter { $0.isASCII && ($0.isNumber || $0 == "." || $0 == ",") }
+        guard let last = digits.lastIndex(where: { $0 == "." || $0 == "," }) else { return Double(digits) }
+        let after = digits.distance(from: last, to: digits.endIndex) - 1
+        let isDecimal = (digits.contains(".") && digits.contains(",")) || after <= 2
+        let decimals = isDecimal ? String(digits[digits.index(after: last)...]) : ""
+        if isDecimal { digits = String(digits[..<last]) }
+        digits.removeAll { $0 == "." || $0 == "," }
+        return Double(decimals.isEmpty ? digits : "\(digits).\(decimals)")
+    }
+
     /// ISO 8601 durations such as "PT1H15M".
     static func duration(_ value: Any?) -> String? {
-        guard let text = value as? String, let match = text.wholeMatch(of: /P(?:(\d+)D)?T?(?:(\d+)H)?(?:(\d+)M)?(?:\d+S)?/) else { return nil }
+        guard let text = value as? String, let match = text.wholeMatch(of: /P(?:(\d{1,4})D)?T?(?:(\d{1,4})H)?(?:(\d{1,5})M)?(?:\d+S)?/) else { return nil }
         let minutes = (Int(match.output.1 ?? "") ?? 0) * 24 * 60 + (Int(match.output.2 ?? "") ?? 0) * 60 + (Int(match.output.3 ?? "") ?? 0)
         guard minutes > 0 else { return nil }
         let hours = minutes / 60, rest = minutes % 60
