@@ -14,8 +14,8 @@ struct ItemCard: View {
             switch content {
             case .picture(let ratio):
                 PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
-            case .link(let title, let host, let ratio, let details):
-                LinkCard(item: item, title: title, host: host, details: details, icon: icon, url: picture?.url, aspectRatio: ratio, width: width)
+            case .link(let title, let host, let details):
+                LinkCard(title: title, host: host, details: details, icon: icon, width: width)
             case .quote(let text):
                 TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
             case .note(let text):
@@ -71,24 +71,16 @@ private struct PictureCard: View {
     }
 }
 
-/// A link: its picture when it has one, then its title and the site it's on.
+/// A link with no picture: its title and the site it's on. A link with a picture is shown as the picture alone.
 private struct LinkCard: View {
-    let item: Item
     let title: String
     let host: String?
     let details: [String]
     let icon: URL?
-    let url: URL?
-    let aspectRatio: CGFloat?
     let width: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
-            if let aspectRatio {
-                CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? NenColor.border, width: width)
-                    .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
-                    .clipped()
-            }
             VStack(alignment: .leading, spacing: NenSpacing.s1) {
                 Text(title)
                     .nenText(NenTextStyle.base.weight(.medium))

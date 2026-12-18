@@ -90,12 +90,12 @@ struct LinkDetailsTests {
         let plain = CardSizing.height(of: CardContent(item: item, aspectRatio: nil), width: 240)
         item.details = LinkDetails(kind: .product, price: "£48", shop: "Field and Co")
         let content = CardContent(item: item, aspectRatio: nil)
-        #expect(content == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48", "Field and Co"]))
+        #expect(content == .link(title: "Linen apron", host: "shop.example.com", details: ["£48", "Field and Co"]))
         #expect(CardSizing.height(of: content, width: 240) == plain + NenSpacing.s1 + NenTextStyle.sm.height(lines: 1))
         // A shop named after its site is said once.
         item.details = LinkDetails(kind: .product, price: "£48", shop: "Example")
-        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48"]))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", details: ["£48"]))
         item.details = LinkDetails(kind: .product, price: "£48", shop: "Shop")
-        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48", "Shop"]))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", details: ["£48", "Shop"]))
     }
 }
