@@ -120,14 +120,21 @@ async function useTool(tool, tab) {
 /** Each image is its own item. One card says how it went. */
 async function saveImages(tabId, request, urls) {
   const id = crypto.randomUUID();
-  const slow = setTimeout(() => show(tabId, { id, state: "saving" }), SAVING_DELAY);
-  const awake = stayAwake();
+  const count = urls.length;
   let saved = 0;
+  let isShown = false;
+  const slow = setTimeout(() => {
+    isShown = true;
+    void show(tabId, { id, state: "saving", count, saved });
+  }, SAVING_DELAY);
+  const awake = stayAwake();
   for (const url of urls) {
     try {
       const prepared = await prepare(tabId, { ...request, what: "image", url });
       await ask(prepared.message, prepared.files);
       saved += 1;
+      // The card counts them as they go.
+      if (isShown) await show(tabId, { id, state: "saving", count, saved });
     } catch (error) {
       console.warn("Nen could not save", url.slice(0, 200), error);
     }
