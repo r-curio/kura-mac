@@ -12,6 +12,18 @@ enum ItemType: String, Codable, CaseIterable, Sendable {
     case note
     /// A swatch. Its hex code, such as "#A4502B", is its text and its palette.
     case colour
+    /// A post from a social site: its author is the title and its words the text, with its photos or
+    /// video as the original and the extra files.
+    case post
+}
+
+/// Who posted a post, where and when.
+struct PostDetails: Codable, Hashable, Sendable {
+    /// The site, such as "Bluesky".
+    var site: String
+    /// Such as "@jane.bsky.social".
+    var handle: String?
+    var postedAt: Date?
 }
 
 /// Where an item was captured from.
@@ -76,6 +88,11 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     var source: ItemSource
     /// What a link's page says it is: a product, book, film or recipe. `nil` for everything else.
     var details: LinkDetails?
+    /// For a post.
+    var post: PostDetails?
+    /// Files after the original, such as a post's other photos: `extra-1.jpg`, `extra-2.png` and so on,
+    /// in order. Written once with the item, like the original. `nil` when there are none.
+    var extraFilenames: [String]?
     /// File name of the original inside the item's folder, e.g. `original.png`.
     /// Set by `LibraryStore` when the item is created and never changed after.
     var originalFilename: String?

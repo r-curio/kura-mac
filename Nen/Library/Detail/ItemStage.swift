@@ -42,6 +42,9 @@ struct ItemStage: View {
             StageText(text: item.text ?? item.title, isQuote: item.type == .quote)
         case .colour:
             StageSwatch(hex: item.text ?? "")
+        case .post:
+            StagePost(item: item, files: model.store?.fileURLs(for: item) ?? [], preview: model.picture(for: item)?.url)
+                .id(item.id)
         }
     }
 
@@ -176,6 +179,60 @@ private struct StageWebVideo: NSViewRepresentable {
 
     static func dismantleNSView(_ view: WKWebView, coordinator: ()) {
         view.pauseAllMediaPlayback()
+    }
+}
+
+/// A post's photos or video, one at a time, above its words.
+private struct StagePost: View {
+    let item: Item
+    let files: [URL]
+    let preview: URL?
+
+    @State private var index = 0
+
+    var body: some View {
+        VStack(spacing: NenSpacing.s5) {
+            if let file = files.indices.contains(index) ? files[index] : files.first {
+                Group {
+                    if StageWebVideo.isNeeded(for: file) {
+                        StageWebVideo(url: file)
+                    } else if UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true {
+                        StageVideo(url: file).clipShape(cardShape)
+                    } else {
+                        StagePicture(original: file, preview: index == 0 ? preview : nil)
+                    }
+                }
+                .id(file)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if files.count > 1 {
+                    HStack(spacing: NenSpacing.s3) {
+                        NenIconButton(String(localized: "Previous"), icon: .leftLine) { index -= 1 }
+                            .disabled(index == 0)
+                        Text("\(index + 1) of \(files.count)")
+                            .nenText(.sm)
+                            .foregroundStyle(NenColor.textMuted)
+                            .monospacedDigit()
+                        NenIconButton(String(localized: "Next"), icon: .rightLine) { index += 1 }
+                            .disabled(index == files.count - 1)
+                    }
+                }
+            }
+            if let text = item.text, !text.isEmpty {
+                if files.isEmpty {
+                    StageText(text: text)
+                } else {
+                    ScrollView {
+                        Text(text)
+                            .nenText(.base)
+                            .foregroundStyle(NenColor.text)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxWidth: NenContainer.sm, maxHeight: NenSpacing.s9 * 3)
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
     }
 }
 

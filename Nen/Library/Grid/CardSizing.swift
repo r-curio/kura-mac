@@ -39,6 +39,7 @@ enum LibraryMetrics {
 
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
+    static let postLineLimit = 8
     static let resizeDuration = 0.2
 
     // The toolbar.
@@ -77,7 +78,7 @@ extension ItemType {
     var isVisual: Bool {
         switch self {
         case .image, .screenshot, .gif, .video, .pdf: true
-        case .link, .quote, .note, .colour: false
+        case .link, .quote, .note, .colour, .post: false
         }
     }
 }
@@ -91,6 +92,8 @@ enum CardContent: Equatable {
     case note(String)
     /// A hex code, such as "#A4502B".
     case colour(String)
+    /// Its first photo when it has one, its words, then who posted it and where. `photos` counts them all.
+    case post(text: String, author: String, site: String?, aspectRatio: CGFloat?, photos: Int)
 
     init(item: Item, aspectRatio: CGFloat?) {
         switch item.type {
@@ -110,6 +113,10 @@ enum CardContent: Equatable {
             self = .note(Self.words(of: item))
         case .colour:
             self = .colour(item.text ?? item.palette.first ?? "")
+        case .post:
+            let author = item.title.isEmpty ? (item.post?.handle ?? item.source.site ?? "") : item.title
+            let files = (item.originalFilename == nil ? 0 : 1) + (item.extraFilenames?.count ?? 0)
+            self = .post(text: Self.words(of: item, orTitle: false), author: author, site: item.post?.site, aspectRatio: aspectRatio, photos: files)
         }
     }
 
@@ -119,12 +126,13 @@ enum CardContent: Equatable {
         case .picture: nil
         case .link(let title, let host, _, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
         case .quote(let text), .note(let text), .colour(let text): text
+        case .post(let text, let author, let site, _, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
         }
     }
 
-    private static func words(of item: Item) -> String {
+    private static func words(of item: Item, orTitle: Bool = true) -> String {
         let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return text.isEmpty ? item.title : text
+        return text.isEmpty && orTitle ? item.title : text
     }
 
     /// "etsy" for "Etsy", "etsy.com", "uk.etsy.com" and "etsy.co.uk", so a shop named after its site
@@ -172,6 +180,11 @@ enum CardSizing {
             return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .colour:
             return pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width)
+        case .post(let text, _, _, let ratio, _):
+            var height = padding * 2 + NenTextStyle.sm.height(lines: 1)
+            if !text.isEmpty { height += textHeight(text, style: .base, width: textWidth, lineLimit: LibraryMetrics.postLineLimit) + NenSpacing.s2 }
+            if let ratio { height += pictureHeight(aspectRatio: ratio, width: width) }
+            return height
         }
     }
 

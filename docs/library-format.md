@@ -21,6 +21,7 @@ Library/
 │   ├── 6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B/
 │   │   ├── original.png      the saved file, written once
 │   │   ├── thumbnail.jpg     made from the original
+│   │   ├── extra-1.jpg       a post's second photo, then extra-2 and so on
 │   │   ├── icon.png          a link's site icon, when it has no picture
 │   │   └── item.json         the sidecar
 │   └── 0B9E…/
@@ -39,6 +40,9 @@ Library/
 - **`thumbnail.jpg`** is made for images (SVGs are drawn at thumbnail size), screenshots, GIFs (first frame) and videos
   (first frame), and PDFs (first page). Its longest side is at most 800 px. Transparent pixels are drawn
   onto white. If a thumbnail can't be made, the item is still saved without one.
+- **`extra-<n>.<ext>`** are the files after the original, numbered from 1 in order, as for a post with
+  several photos. They are listed in `extraFilenames`, written once with the item and never changed.
+  Only the original has a thumbnail.
 - **`icon.png`** is a link's site icon, at most 64 px, kept only when the link has
   no picture. It is written once, like the original.
 - **`item.json`** holds everything else about the item. It is the only file in the
@@ -115,7 +119,7 @@ Every file has a top-level `schemaVersion`.
 | --- | --- | --- |
 | `schemaVersion` | integer | Version of this file's shape. See Migrations. |
 | `id` | UUID string | Same as the folder name. |
-| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`, `colour`. |
+| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`, `colour`, `post`. |
 | `title` | string | Written by AI, editable by hand. Can be empty. |
 | `text` | string, optional | The words of a quote or note. For a `colour`, its hex code, such as `#A4502B`, which is also its only palette colour. |
 | `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
@@ -129,6 +133,8 @@ Every file has a top-level `schemaVersion`.
 | `source.bundleID` | string, optional | That app's bundle id. |
 | `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. For a `quote` saved in Chrome, the page with a `#:~:text=` fragment that leads back to the words. |
 | `details` | object, optional | For a `link` whose page says it is a product, book, film or recipe: `kind` (`product`, `book`, `film` or `recipe`), and whichever of `price` (ready to show, such as `£48`), `shop`, `author` (a film's director), `year`, `time` (a recipe's total time) and `yield` it states. Read from the page's JSON-LD or meta tags when the link is saved. |
+| `post` | object, optional | For a `post`: `site` (such as `Bluesky`), and `handle` (such as `@jane.bsky.social`) and `postedAt` (ISO 8601) when known. The author's name is the item's `title` and the post's words its `text`. Its first photo or video is the original. |
+| `extraFilenames` | array of strings, optional | Files after the original, in order: `extra-1.jpg` and so on. Absent when there are none. |
 | `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |

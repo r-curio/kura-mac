@@ -46,7 +46,7 @@ struct LibrarySnapshot: Equatable, Sendable {
         let spaces = try store.allSpaces()
         var pictures: [UUID: CardPicture] = [:]
         var icons: [UUID: URL] = [:]
-        for item in items + trashed where item.type.isVisual || item.type == .link {
+        for item in items + trashed where item.type.isVisual || item.type == .link || item.type == .post {
             if let picture = known[item.id] {
                 pictures[item.id] = picture
             } else if let picture = store.cardPicture(for: item) {

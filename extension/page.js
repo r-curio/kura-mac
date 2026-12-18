@@ -1,6 +1,7 @@
 import { SaveError } from "./nen.js";
 import { download, loadImage, openFile, run } from "./image.js";
 import { captureBlob } from "./shots.js";
+import { readPost } from "./posts.js";
 
 /**
  * What Nen is sent for each kind of save: the request, and the files after it. A `request` holds only
@@ -63,6 +64,9 @@ async function prepareVideo(tabId, request) {
 
 async function prepareLink(tabId, request) {
   if (isPDF(request.url)) return preparePDF(request.url, "", request.url);
+  // A post on a site that can be asked without opening it.
+  const post = await readPost(request.url);
+  if (post) return preparePost(post, request.url);
   const text = await run({ tabId, frameIds: [request.frameId] }, linkText, [request.url]);
   // Nen reads the page itself, since it isn't open here.
   return { what: "link", message: save("link", text, request.url), files: [] };
@@ -86,6 +90,9 @@ async function preparePage(tabId, request) {
   if (request.useSelection && found?.selection) return prepareQuote(tabId, { ...request, frameId: 0, selectionText: found.selection });
   if (found?.isPDF || (!found && isPDF(request.pageURL))) return preparePDF(request.pageURL, found?.title ?? request.pageTitle, request.pageURL);
 
+  const post = await readPost(request.pageURL, tabId);
+  if (post) return preparePost(post, request.pageURL);
+
   const embed = await oEmbed(request.pageURL);
   const title = embed?.title || found?.title || request.pageTitle;
   let picture;
@@ -106,6 +113,30 @@ async function preparePage(tabId, request) {
   // What Nen needs to tell a product, book, film or recipe from an ordinary page.
   const facts = found ? { structuredData: found.structuredData, meta: found.meta } : {};
   return { what: "page", message: { ...save("link", title, request.pageURL), ...facts }, files };
+}
+
+/** The first photo or video is the original. Other photos follow it, and a video's poster is its cover. */
+async function preparePost(post, pageURL) {
+  const files = [];
+  for (const each of post.media) {
+    const role = files.length ? "extra" : "original";
+    if (each.isVideo) {
+      // Only the first can be a video, as Nen shows a post's video and keeps its other photos.
+      if (role !== "original") continue;
+      const opened = await openFile(each.url, pageURL);
+      if (!opened) continue;
+      files.push({ role, stream: opened.response.body, finish: opened.finish });
+      const poster = each.poster && (await download(each.poster, pageURL));
+      if (poster) files.push({ role: "cover", blob: poster });
+    } else {
+      const blob = await download(each.url, pageURL);
+      if (blob) files.push({ role, blob });
+    }
+  }
+  // The cover goes last, so the original and extras stay in order.
+  files.sort((a, b) => (a.role === "cover") - (b.role === "cover"));
+  const details = { site: post.site, ...(post.handle ? { handle: post.handle } : {}), ...(post.postedAt ? { postedAt: post.postedAt } : {}) };
+  return { what: "post", message: { ...save("post", post.author, pageURL, post.text), post: details }, files };
 }
 
 async function preparePDF(url, title, pageURL) {
