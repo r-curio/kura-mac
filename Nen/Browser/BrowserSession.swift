@@ -220,9 +220,9 @@ actor BrowserSession {
         }
         let item = Item(type: .link, title: current.title, source: source(url))
         // A picture that can't be read is only a link without one.
-        let picture = current.files[.original].flatMap { picture(in: $0) }
-        let icon = current.files[.icon].flatMap { picture == nil ? self.picture(in: $0) : nil }
-        let created = try await store.create(item, original: picture, icon: icon)
+        let lead = current.files[.original].flatMap { self.picture(in: $0) }
+        let icon = current.files[.icon].flatMap { lead == nil ? self.picture(in: $0) : nil }
+        let created = try await store.create(item, original: lead, icon: icon)
         // A link to a page that wasn't open, so the extension knew nothing about it. Nen reads it now,
         // since Chrome ends this process soon after the answer.
         guard current.files.isEmpty, !SaveNotifier.isRunningTests else { return saved(created, as: "saved") }
