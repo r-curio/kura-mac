@@ -14,9 +14,12 @@ struct ItemStage: View {
         switch item.type {
         case .pdf where original != nil:
             StagePDF(url: original!, page: item.source.url.flatMap(ItemDetailText.pageNumber))
+                // A new view for each item, so the last one's document never stays.
+                .id(item.id)
                 .clipShape(cardShape)
         case .video where original.map(StageWebVideo.isNeeded) == true:
             StageWebVideo(url: original!)
+                .id(item.id)
                 .clipShape(cardShape)
                 .aspectRatio(model.picture(for: item)?.aspectRatio, contentMode: .fit)
         case .video where original != nil:
