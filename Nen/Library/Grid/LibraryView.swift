@@ -271,7 +271,7 @@ private struct GridCard: View {
     let width: CGFloat
 
     var body: some View {
-        ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), width: width)
+        ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), motion: motion, width: width)
             .modifier(SelectionMarks(
                 isSelected: model.selection.contains(item.id),
                 showsCheck: model.selection.count > 1,
@@ -281,6 +281,12 @@ private struct GridCard: View {
             .modifier(ItemMenu(model: model, item: item))
             .accessibilityAddTraits(.isButton)
             .accessibilityAction { model.open(item.id) }
+    }
+
+    /// A GIF or video, or a post's, which plays muted under the pointer.
+    private var motion: URL? {
+        guard [.gif, .video, .post].contains(item.type), let url = model.store?.originalURL(for: item) else { return nil }
+        return CardMotion.plays(url) ? url : nil
     }
 }
 
