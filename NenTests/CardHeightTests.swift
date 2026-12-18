@@ -14,6 +14,9 @@ struct CardHeightTests {
         "First line\n\nThird line, after an empty one\nand a fourth",
         "https://example.com/a/very/long/address/without/any/spaces/that/has/to/break/somewhere?in=the&middle=of",
         "念は、今の心と書く。思いを留めておく場所。",
+        "“Attention is the rarest and purest form of generosity.”\n— Simone Weil",
+        "\"Make the common thing easy and the rare thing possible,\" she wrote, \"and then stop.\"",
+        "「念は、今の心と書く。」",
         String(repeating: "A long note goes on and on. ", count: 200),
     ]
 
