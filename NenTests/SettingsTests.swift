@@ -227,7 +227,7 @@ struct MCPSetupTests {
         #expect(FileManager.default.isExecutableFile(atPath: MCPSetting.command))
         #expect(MCPSetting.command == Bundle.main.executableURL?.resolvingSymlinksInPath().path)
         #expect(MCPSetting.prompt == """
-            Connect Nen to this AI app. Nen keeps my saved images, links, quotes and notes on this Mac, and has a read-only MCP server.
+            Connect Nen to this AI app. Nen keeps my saved images, links, quotes, notes and colours on this Mac, and has a read-only MCP server.
 
             1. Add an MCP server named "nen" to your own settings. Keep any servers already there. It runs locally over stdio.
                Command: \(MCPSetting.command)

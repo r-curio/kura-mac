@@ -127,7 +127,11 @@ private struct ResultThumbnail: View {
     var body: some View {
         let size = LibraryMetrics.resultThumbnail
         Group {
-            if let picture {
+            if item.type == .colour {
+                Rectangle()
+                    .fill(Color(hexString: item.text) ?? NenColor.surface)
+                    .overlay(PictureEdge())
+            } else if let picture {
                 CardImage(url: picture.url, placeholder: Color(hexString: item.palette.first) ?? NenColor.surface, width: size.width)
                     .overlay(PictureEdge())
             } else {

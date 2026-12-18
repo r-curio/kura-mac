@@ -157,6 +157,10 @@ enum PasteboardImport {
         if let text = contents.text?.trimmed, !text.isEmpty {
             if !text.contains(where: \.isWhitespace), let url = URL(string: text).flatMap(webAddress) {
                 plan.candidates.append(ImportCandidate(item: item(.link, url: url), original: nil))
+            } else if let hex = hexColour(text) {
+                var swatch = item(.colour, text: hex)
+                swatch.palette = [hex]
+                plan.candidates.append(ImportCandidate(item: swatch, original: nil))
             } else {
                 plan.candidates.append(ImportCandidate(item: item(.note, text: text), original: nil))
             }
@@ -165,6 +169,13 @@ enum PasteboardImport {
 
         plan.refusals.append(.nothingToSave)
         return plan
+    }
+
+    /// "#A4502B" for a hex code such as "#a4502b" or "#A52", else `nil`. The "#" is needed, since
+    /// words like "facade" are hex too.
+    static func hexColour(_ text: String) -> String? {
+        guard text.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("#") else { return nil }
+        return HexColour.parse(text)
     }
 
     // MARK: - Types

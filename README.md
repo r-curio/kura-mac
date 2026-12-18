@@ -45,7 +45,7 @@ Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
 
 1. Build and open Nen once. At every launch it tells Chrome where it is, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.rcurio.nen.json`. The last copy of Nen opened is the one Chrome uses.
 2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
-3. Click the Nen button or press ⌘⇧S to save the page, or what is selected on it. Right-click an image, video, link or selected words and choose **Save to Nen** to save just that.
+3. Click the Nen button or press ⌘⇧S to save the page, or what is selected on it. Right-click an image, video, link or selected words and choose **Save to Nen** to save just that. A selected hex code, such as `#A4502B`, is saved as a colour. Right-click the Nen button to screenshot an area, what's on screen or the whole page, to choose from every image on the page, or to pick a colour off it.
 
 A page is saved as a link with its picture: the video's from YouTube, Vimeo, TikTok and Loom, else the one it shares, else a screenshot of what is on screen. A link to a page that isn't open is read by Nen itself. Videos are saved whole, whatever their size, unless the site streams them in pieces, when the page is saved instead. Pages Chrome keeps extensions out of, like PDFs and the Chrome Web Store, show how the save went on the Nen button.
 

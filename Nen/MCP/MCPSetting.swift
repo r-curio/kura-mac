@@ -24,7 +24,7 @@ enum MCPSetting {
     /// since it is the AI app that reads it.
     static var prompt: String {
         """
-        Connect Nen to this AI app. Nen keeps my saved images, links, quotes and notes on this Mac, and has a read-only MCP server.
+        Connect Nen to this AI app. Nen keeps my saved images, links, quotes, notes and colours on this Mac, and has a read-only MCP server.
 
         1. Add an MCP server named "nen" to your own settings. Keep any servers already there. It runs locally over stdio.
            Command: \(command)

@@ -40,6 +40,8 @@ struct ItemStage: View {
             }
         case .quote, .note:
             StageText(text: item.text ?? item.title, isQuote: item.type == .quote)
+        case .colour:
+            StageSwatch(hex: item.text ?? "")
         }
     }
 
@@ -174,6 +176,26 @@ private struct StageWebVideo: NSViewRepresentable {
 
     static func dismantleNSView(_ view: WKWebView, coordinator: ()) {
         view.pauseAllMediaPlayback()
+    }
+}
+
+private struct StageSwatch: View {
+    let hex: String
+
+    var body: some View {
+        let colour = NSColor(hexString: hex)
+        cardShape
+            .fill(colour.map { Color(nsColor: $0) } ?? NenColor.surface)
+            .overlay(alignment: .bottomLeading) {
+                Text(verbatim: hex)
+                    .nenText(.title)
+                    .foregroundStyle(colour?.isLight == false ? NenColor.bg : NenColor.text)
+                    .textSelection(.enabled)
+                    .padding(NenSpacing.s6)
+            }
+            .aspectRatio(LibraryMetrics.swatchAspectRatio, contentMode: .fit)
+            .frame(maxWidth: NenContainer.sm)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 

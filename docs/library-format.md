@@ -34,8 +34,8 @@ Library/
 - **`original.<ext>`** is a copy of what was captured. The extension is kept and
   lower-cased. It is written once and never changed. That is when the item is
   created, except for a link saved without its page's picture: Nen reads the page
-  afterwards and adds the picture then, if it has one. Notes and quotes keep their
-  words in the sidecar and have no original. A link may have none either.
+  afterwards and adds the picture then, if it has one. Notes, quotes and colours keep
+  their words in the sidecar and have no original. A link may have none either.
 - **`thumbnail.jpg`** is made for images (SVGs are drawn at thumbnail size), screenshots, GIFs (first frame) and videos
   (first frame), and PDFs (first page). Its longest side is at most 800 px. Transparent pixels are drawn
   onto white. If a thumbnail can't be made, the item is still saved without one.
@@ -115,9 +115,9 @@ Every file has a top-level `schemaVersion`.
 | --- | --- | --- |
 | `schemaVersion` | integer | Version of this file's shape. See Migrations. |
 | `id` | UUID string | Same as the folder name. |
-| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`. |
+| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`, `colour`. |
 | `title` | string | Written by AI, editable by hand. Can be empty. |
-| `text` | string, optional | The words of a quote or note. |
+| `text` | string, optional | The words of a quote or note. For a `colour`, its hex code, such as `#A4502B`, which is also its only palette colour. |
 | `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
 | `tags` | array of strings | Added by AI, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |

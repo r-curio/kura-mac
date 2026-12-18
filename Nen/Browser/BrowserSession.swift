@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// What the Chrome extension can ask for, and the answers. A file arrives in pieces, because Chrome
 /// limits how long one message can be:
 ///
-///     save   kind, title, pageURL, text     starts a save. `kind` is file, link or quote
+///     save   kind, title, pageURL, text     starts a save. `kind` is file, link, quote or colour, whose
+///                                           text is a hex code. A file with `screenshot` true is one
 ///     file   role                           starts a file: original, cover or icon
 ///     data   base64, ack                    its next piece. Answered with `more` only if `ack` is true
 ///     end                                   saved, duplicate or failed
@@ -37,6 +38,7 @@ actor BrowserSession {
         /// A page, with its lead picture as the original or its site's icon.
         case link
         case quote
+        case colour
     }
 
     private enum Role: String {
@@ -48,6 +50,7 @@ actor BrowserSession {
 
     private struct Incoming {
         var kind: Kind
+        var isScreenshot: Bool
         var title: String
         var text: String
         var pageURL: URL?
@@ -148,6 +151,7 @@ actor BrowserSession {
         let title = (fields["title"]?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         incoming = Incoming(
             kind: kind,
+            isScreenshot: fields["screenshot"] == true,
             title: String(title.prefix(Self.maxTitleLength)),
             text: String((fields["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxTextLength)),
             pageURL: fields["pageURL"]?.string.flatMap(URL.init(string:)).flatMap(PasteboardImport.webAddress),
@@ -196,6 +200,7 @@ actor BrowserSession {
         case .file: return try await finishFile(current)
         case .link: return try await finishLink(current)
         case .quote: return try await finishQuote(current)
+        case .colour: return try await finishColour(current)
         }
     }
 
@@ -209,6 +214,7 @@ actor BrowserSession {
             return saved(existing, as: "duplicate")
         }
         candidate.item.title = current.title
+        if current.isScreenshot, candidate.item.type == .image { candidate.item.type = .screenshot }
         let cover = current.files[.cover].flatMap { picture(in: $0) }
         return saved(try await DropImporter.write(candidate, cover: cover, to: store), as: "saved")
     }
@@ -254,6 +260,17 @@ actor BrowserSession {
             return saved(existing, as: "duplicate")
         }
         let item = Item(type: .quote, title: current.title, text: current.text, source: source(current.pageURL))
+        return saved(try await store.create(item), as: "saved")
+    }
+
+    private func finishColour(_ current: Incoming) async throws -> JSONValue {
+        guard let hex = PasteboardImport.hexColour(current.text) else { throw Failure.invalid }
+        if let existing = try store.allItems().first(where: { $0.type == .colour && $0.text == hex }) {
+            return saved(existing, as: "duplicate")
+        }
+        // Called by its code, not by the page it was picked from.
+        var item = Item(type: .colour, title: "", text: hex, source: source(current.pageURL))
+        item.palette = [hex]
         return saved(try await store.create(item), as: "saved")
     }
 
@@ -303,6 +320,7 @@ actor BrowserSession {
             "type": .string(type), "id": .string(item.id.uuidString), "title": .string(item.displayTitle), "tags": .strings(item.tags),
         ]
         if let thumbnail = thumbnail(for: item) { fields["thumbnail"] = .string(thumbnail) }
+        if item.type == .colour, let hex = item.text { fields["colour"] = .string(hex) }
         return .object(fields)
     }
 

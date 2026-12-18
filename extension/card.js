@@ -33,7 +33,7 @@
     .words { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
     .strong { font-weight: 500; }
     .title { color: #566377; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    canvas { width: 56px; height: 56px; flex-shrink: 0; border-radius: 6px; background: #f5f0e6; }
+    canvas { width: 56px; height: 56px; flex-shrink: 0; border-radius: 6px; background: #f5f0e6; outline: 1px solid rgb(18 35 60 / 0.1); outline-offset: -1px; }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px Inter, system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
     .button:hover { background: #f5f0e6; }
@@ -98,6 +98,15 @@
     return canvas;
   }
 
+  function drawSwatch(hex) {
+    const canvas = el("canvas");
+    canvas.width = canvas.height = 168;
+    const context = canvas.getContext("2d");
+    context.fillStyle = hex;
+    context.fillRect(0, 0, 168, 168);
+    return canvas;
+  }
+
   /** Never throws: a page outlives the extension when that is updated or removed. */
   const send = async (message) => {
     try {
@@ -112,6 +121,8 @@
   // One card for each save, newest at the bottom, so one never takes the place of another that is
   // still being typed in.
   const cards = new Map();
+  /** While a screenshot is taken. */
+  let isHidden = false;
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "closed" });
   const sheet = new CSSStyleSheet();
@@ -166,7 +177,7 @@
 
       cards.set(this.id, this);
       stack.append(this.card);
-      if (!host.isConnected) document.documentElement.append(host);
+      if (!host.isConnected && !isHidden) document.documentElement.append(host);
       this.update(data);
       // Laid out once while hidden, so it fades in.
       this.card.getBoundingClientRect();
@@ -291,6 +302,10 @@
         this.card.replaceChildren(this.summary("Saved to Nen"), this.extra);
       } else if (state === "duplicate") {
         this.card.replaceChildren(this.summary("Already in Nen"));
+      } else if (state === "batch") {
+        const { saved, failed } = this.data;
+        const text = !failed ? `Saved ${saved} to Nen` : saved ? `Saved ${saved}, couldn’t save ${failed}` : "Couldn’t save these images";
+        this.card.replaceChildren(this.message(text));
       } else if (state === "saving") {
         this.card.replaceChildren(this.message("Saving to Nen"));
       } else {
@@ -302,6 +317,7 @@
       const words = el("div", "words", el("p", "strong", text));
       if (this.data.title) words.append(el("p", "title", this.data.title));
       // Quotes, and links Nen is still reading, have no picture yet.
+      if (this.data.colour) return el("div", "row", drawSwatch(this.data.colour), words);
       if (!this.data.thumbnail) return el("div", "row message", words);
       return el("div", "row", drawThumbnail(this.data.thumbnail), words);
     }
@@ -319,6 +335,8 @@
       }
       if (reason === "unsupported") return this.message(`Nen can’t save this kind of ${what}`);
       if (reason === "tooLarge") return this.message(`This ${what} is over 100 MB`);
+      if (reason === "noPicker") return this.message("Chrome only picks colours on https pages");
+      if (reason === "moved") return this.message("The tab changed before the screenshot was done");
       if (reason === "invalid") return this.message(`Nen can’t save this ${what}`);
       const retry = button("Try again", "button", async () => {
         retry.disabled = true;
@@ -327,7 +345,7 @@
         if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
         else this.close();
       });
-      return this.message(`Couldn’t save this ${what}`, ...(request ? [retry] : []));
+      return this.message(`Couldn’t save this ${what}`, ...(request && !request.noRetry ? [retry] : []));
     }
 
     showExtra(...nodes) {
@@ -460,7 +478,15 @@
     return [...starting, ...containing].slice(0, MAX_SUGGESTIONS);
   }
 
-  chrome.runtime.onMessage.addListener((message) => {
+  chrome.runtime.onMessage.addListener((message, _, respond) => {
+    // Kept out of screenshots.
+    if (message.type === "hideCards") {
+      isHidden = message.hidden;
+      if (isHidden) host.remove();
+      else if (cards.size) document.documentElement.append(host);
+      respond(true);
+      return;
+    }
     if (message.type !== "card") return;
     const card = cards.get(message.card.id);
     if (card) card.update(message.card);

@@ -1,5 +1,6 @@
 import { SaveError } from "./nen.js";
 import { download, loadImage, openFile, run } from "./image.js";
+import { captureBlob } from "./shots.js";
 
 /**
  * What Nen is sent for each kind of save: the request, and the files after it. A `request` holds only
@@ -15,6 +16,8 @@ export async function prepare(tabId, request) {
       return prepareLink(tabId, request);
     case "quote":
       return prepareQuote(tabId, request);
+    case "colour":
+      return { what: "colour", message: save("colour", "", request.pageURL, request.hex), files: [] };
     default:
       return preparePage(tabId, request);
   }
@@ -23,6 +26,19 @@ export async function prepare(tabId, request) {
 /** Chrome's own pages, and others that aren't on the web or on this Mac. */
 export function canSave(url) {
   return /^(https?|file):/.test(url ?? "");
+}
+
+/** A screenshot taken already, since the card mustn't be in it. */
+export function screenshot(blob, request) {
+  return { what: "screenshot", message: { ...save("file", request.pageTitle, request.pageURL), screenshot: true }, files: [{ role: "original", blob }] };
+}
+
+/** "#A4502B" for a hex code such as "#a4502b" or "#A52", or `null`. The "#" is needed, since words like "facade" are hex too. */
+export function hexColour(text) {
+  const match = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(text?.trim() ?? "");
+  if (!match) return null;
+  const digits = match[1].length === 3 ? [...match[1]].map((digit) => digit + digit).join("") : match[1];
+  return `#${digits.toUpperCase()}`;
 }
 
 const save = (kind, title, pageURL, text) => ({ type: "save", kind, title: title ?? "", pageURL, ...(text ? { text } : {}) });
@@ -98,10 +114,7 @@ async function preparePDF(url, title, pageURL) {
 
 async function captureTab(tabId) {
   try {
-    const tab = await chrome.tabs.get(tabId);
-    if (!tab.active) return undefined;
-    const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 85 });
-    return await (await fetch(url)).blob();
+    return await captureBlob(tabId, { format: "jpeg", quality: 85 });
   } catch {
     return undefined;
   }
