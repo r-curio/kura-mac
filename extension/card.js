@@ -1,12 +1,19 @@
 // The card that confirms a save. Design: "Save card" boards, page "Chrome extension", in the Paper
-// file "Nen · Midnight". Everything is built with DOM calls and drawn on a canvas rather than written
-// as HTML or loaded as an image, because many sites block those.
+// file "Nen · Midnight", with "Save card, saving and fading away" for the motion and option B for
+// adding a tag or note. Everything is built with DOM calls rather than written as HTML or loaded as an
+// image, because many sites block those.
 (() => {
   if (globalThis.nenCard) return;
   globalThis.nenCard = true;
 
-  const VISIBLE_FOR = 5000;
+  /** How long the card stays once the save is done, shown by the border growing along its top. */
+  const VISIBLE_FOR = 3000;
   const FADE = 200;
+  /** From "Saving" to "Saved": the ensō gives way to the logo and the card makes room for the tag field. */
+  const SETTLE = 420;
+  const EASE_OUT = "cubic-bezier(0.2, 0.8, 0.2, 1)";
+  /** Overshoots a little, so the logo lands rather than appears. */
+  const SPRING = "cubic-bezier(0.34, 1.56, 0.64, 1)";
   const MAX_SUGGESTIONS = 5;
   /** A note is saved this long after the last key, and again when the card closes. */
   const NOTE_PAUSE = 1000;
@@ -23,27 +30,42 @@
     :host { all: initial !important; position: fixed !important; top: 16px !important; right: 16px !important; z-index: 2147483647 !important; }
     .stack { display: flex; flex-direction: column; gap: 8px; }
     * { box-sizing: border-box; margin: 0; font: 400 14px/20px Inter, system-ui, sans-serif; color: #161616; }
-    .card { display: flex; flex-direction: column; gap: 12px; width: 320px; max-width: calc(100vw - 32px); padding: 12px; background: #fff;
+    .card { position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 12px; width: 320px; max-width: calc(100vw - 32px); padding: 12px; background: #fff;
       border-radius: 10px; box-shadow: 0 12px 32px rgb(18 35 60 / 0.18), 0 1px 3px rgb(18 35 60 / 0.12);
       transition: opacity ${FADE}ms, transform ${FADE}ms; color-scheme: light; }
     .card.hidden { opacity: 0; transform: translateY(-8px); }
     @media (prefers-reduced-motion: reduce) { .card { transition: opacity ${FADE}ms; } .card.hidden { transform: none; } }
+    .timer { position: absolute; top: 0; left: 0; width: 100%; height: 3px; background: #12233c; transform: scaleX(0); transform-origin: left; pointer-events: none; }
     .row { display: flex; align-items: center; gap: 12px; }
     .message { justify-content: space-between; padding-left: 4px; min-height: 28px; }
-    .words { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+    .words { position: relative; display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
     .strong { font-weight: 500; }
-    .title { color: #566377; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    canvas { width: 56px; height: 56px; flex-shrink: 0; border-radius: 6px; background: #f5f0e6; outline: 1px solid rgb(18 35 60 / 0.1); outline-offset: -1px; }
+    .muted { color: #566377; font-variant-numeric: tabular-nums; }
+    .mark { position: relative; width: 24px; height: 24px; flex-shrink: 0; }
+    .mark > svg { position: absolute; inset: 0; }
+    .leaving { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
+    .enso .reveal { stroke-dasharray: 100; animation: enso-draw 1.6s cubic-bezier(0.45, 0.05, 0.35, 1) infinite; }
+    .enso .ink { animation: enso-fade 1.6s linear infinite; }
+    .enso.closed .reveal, .enso.closed .ink { animation: none; stroke-dashoffset: 0; opacity: 1; }
+    @keyframes enso-draw { from { stroke-dashoffset: 100; } 60%, to { stroke-dashoffset: 0; } }
+    @keyframes enso-fade { 0%, 72% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    @keyframes enso-breathe { from { opacity: 1; } to { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) {
+      .enso .reveal { animation: none; stroke-dashoffset: 0; }
+      .enso .ink { animation: enso-breathe 0.8s ease-in-out infinite alternate; }
+    }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px Inter, system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
-    .button:hover { background: #f5f0e6; }
+    .button:hover, .square:hover { background: #f5f0e6; }
     .primary { border-color: #12233c; background: #12233c; color: #f5f0e6; }
     .primary:hover { background: #12233c; opacity: 0.9; }
+    .square { display: flex; align-items: center; justify-content: center; width: 36px; height: 36px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
     button:focus-visible { outline: 2px solid #12233c; outline-offset: 2px; }
-    .actions { display: flex; gap: 8px; }
-    .actions .button { flex: 1; }
+    .quick { display: flex; flex-direction: column; gap: 4px; }
+    .line { display: flex; align-items: flex-start; gap: 8px; }
     svg { display: block; flex-shrink: 0; }
-    .field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; }
+    .field { display: flex; flex: 1; min-width: 0; min-height: 36px; flex-wrap: wrap; align-items: center; gap: 4px; padding: 3px; border: 1px solid #dadada; border-radius: 6px; cursor: text; }
+    .field > svg { margin: 0 0 0 9px; }
     .field:focus-within, textarea:focus { border-color: #161616; }
     .chip { display: flex; align-items: center; gap: 6px; max-width: 100%; height: 28px; padding: 0 8px 0 12px; border-radius: 6px; background: #f5f0e6; }
     .chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -72,40 +94,54 @@
     return node;
   }
 
+  const SVG = "http://www.w3.org/2000/svg";
+
+  function drawSVG(tag, attributes, ...children) {
+    const node = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attributes)) node.setAttribute(key, value);
+    node.append(...children);
+    return node;
+  }
+
   function drawIcon(name, size, colour = "#161616") {
-    const ns = "http://www.w3.org/2000/svg";
-    const svg = document.createElementNS(ns, "svg");
-    for (const [key, value] of Object.entries({ width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" })) {
-      svg.setAttribute(key, value);
-    }
-    const path = document.createElementNS(ns, "path");
-    path.setAttribute("fill", colour);
-    path.setAttribute("d", ICONS[name]);
-    svg.append(path);
-    return svg;
+    return drawSVG("svg", { width: size, height: size, viewBox: "0 0 24 24", "aria-hidden": "true" }, drawSVG("path", { fill: colour, d: ICONS[name] }));
   }
 
-  function drawThumbnail(dataURL) {
-    const canvas = el("canvas");
-    canvas.width = canvas.height = 168;
-    if (!dataURL) return canvas;
-    const bytes = Uint8Array.from(atob(dataURL.split(",")[1]), (letter) => letter.charCodeAt(0));
-    createImageBitmap(new Blob([bytes], { type: "image/jpeg" })).then((image) => {
-      // Fills the square, cropping what doesn't fit.
-      const side = Math.min(image.width, image.height);
-      canvas.getContext("2d").drawImage(image, (image.width - side) / 2, (image.height - side) / 2, side, side, 0, 0, 168, 168);
-    }, () => {});
-    return canvas;
+  /** The logo's four tiles, drawn as in design/logo/nen-logo.svg, without the app icon's ground. */
+  function drawLogo() {
+    return drawSVG(
+      "svg",
+      { class: "logo", width: 24, height: 24, viewBox: "54 54 132 132", "aria-hidden": "true" },
+      drawSVG("rect", { x: 54, y: 54, width: 46, height: 48, rx: 6, fill: "#4a6c94" }),
+      drawSVG("rect", { x: 54, y: 108, width: 46, height: 78, rx: 6, fill: "#1d3557" }),
+      drawSVG("path", { fill: "#1d3557", d: "M106 60a6 6 0 0 1 6-6h18a56 56 0 0 1 56 56v16a6 6 0 0 1-6 6h-34a6 6 0 0 1-6-6v-12a16 16 0 0 0-16-16h-12a6 6 0 0 1-6-6z" }),
+      drawSVG("circle", { cx: 163, cy: 162, r: 24, fill: "#d8402a" }),
+    );
   }
 
-  function drawSwatch(hex) {
-    const canvas = el("canvas");
-    canvas.width = canvas.height = 168;
-    const context = canvas.getContext("2d");
-    context.fillStyle = hex;
-    context.fillRect(0, 0, 168, 168);
-    return canvas;
+  let ensoCount = 0;
+
+  /** A brushed circle that draws itself while Nen saves: thick where the brush lands, thinning to a dry
+   *  tail, with a gap left open. A circle traced around it uncovers the stroke, then the ink fades. */
+  function drawEnso() {
+    const id = `nen-enso-${(ensoCount += 1)}`;
+    const reveal = drawSVG("circle", { class: "reveal", cx: 14, cy: 14, r: 9.6, fill: "none", stroke: "#fff", "stroke-width": 8, pathLength: 100, transform: "rotate(-128 14 14)" });
+    return drawSVG(
+      "svg",
+      { class: "enso", width: 24, height: 24, viewBox: "0 0 28 28", "aria-hidden": "true" },
+      drawSVG("mask", { id }, reveal),
+      drawSVG(
+        "g",
+        { class: "ink", fill: "#12233c", mask: `url(#${id})` },
+        drawSVG("circle", { cx: 9.94, cy: 5.3, r: 1.9 }),
+        drawSVG("path", { d: ENSO }),
+      ),
+    );
   }
+
+  const ENSO = "M9.14 3.58L10.54 3.04L12.01 2.69L13.5 2.54L15 2.59L16.48 2.83L17.91 3.27L19.26 3.89L20.52 4.68L21.67 5.63L22.67 6.72L23.52 7.93L24.2 9.24L24.71 10.62L25.02 12.06L25.15 13.51L25.08 14.97L24.82 16.4L24.37 17.78L23.76 19.08L22.97 20.28L22.04 21.37L20.98 22.32L19.81 23.12L18.55 23.76L17.22 24.23L15.85 24.51L14.46 24.61L13.08 24.53L11.72 24.26L10.42 23.83L9.2 23.23L8.07 22.47L7.05 21.58L6.17 20.57L5.42 19.46L4.84 18.27L4.42 17.02L4.17 15.73L4.09 14.43L4.19 13.14L4.69 13.19L4.72 14.4L4.92 15.6L5.27 16.75L5.76 17.84L6.38 18.85L7.13 19.77L7.98 20.57L8.92 21.25L9.94 21.8L11.01 22.21L12.12 22.48L13.25 22.6L14.37 22.57L15.48 22.4L16.55 22.09L17.56 21.64L18.5 21.07L19.36 20.38L20.11 19.6L20.75 18.73L21.27 17.79L21.67 16.79L21.93 15.76L22.05 14.7L22.04 13.65L21.89 12.61L21.6 11.6L21.2 10.64L20.67 9.75L20.04 8.94L19.3 8.21L18.49 7.59L17.6 7.08L16.66 6.69L15.68 6.42L14.67 6.29L13.66 6.28L12.66 6.4L11.68 6.65L10.75 7.02Z";
+
+  const prefersLessMotion = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   /** Never throws: a page outlives the extension when that is updated or removed. */
   const send = async (message) => {
@@ -153,6 +189,8 @@
       this.unsaved = [];
       this.card = el("div", "card hidden");
       this.card.setAttribute("role", "status");
+      /** Grows along the top while the card counts down to going. */
+      this.countdown = el("div", "timer");
       this.card.addEventListener("keydown", (event) => {
         if (event.key === "Escape") this.close();
       });
@@ -182,6 +220,9 @@
       // Laid out once while hidden, so it fades in.
       this.card.getBoundingClientRect();
       this.card.classList.remove("hidden");
+      // A quick save arrives already done, so its logo lands as the card does.
+      const logo = this.card.querySelector(".logo");
+      if (logo && !prefersLessMotion()) logo.animate([{ opacity: 0, transform: "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: SETTLE, delay: 80, easing: SPRING, fill: "backwards" });
     }
 
     update(data) {
@@ -209,11 +250,33 @@
       }
     }
 
-    /** Fades away after a while, but never under the pointer, while typing or before the save is done. */
+    /** Fades away after a while, but never under the pointer, while typing or before the save is done.
+     *  The border along the top shows how long is left, and slides back while the card waits. */
     wait() {
       clearTimeout(this.timer);
-      if (this.isHovered || this.isFocused || this.failed.length || this.data.state === "saving") return;
-      this.timer = setTimeout(() => this.close({ isAutomatic: true }), VISIBLE_FOR);
+      if (this.isHovered || this.isFocused || this.failed.length || this.data.state === "saving") {
+        this.rewind();
+        return;
+      }
+      // Counts from when the card has settled after "Saving".
+      const delay = Math.max(0, (this.settledAt ?? 0) - performance.now());
+      this.timer = setTimeout(() => this.close({ isAutomatic: true }), delay + VISIBLE_FOR);
+      const bar = this.countdown;
+      bar.style.transition = "none";
+      bar.style.transform = "scaleX(0)";
+      bar.getBoundingClientRect();
+      bar.style.transition = `transform ${VISIBLE_FOR}ms linear ${delay}ms`;
+      bar.style.transform = "scaleX(1)";
+    }
+
+    rewind() {
+      const bar = this.countdown;
+      const now = getComputedStyle(bar).transform;
+      bar.style.transition = "none";
+      bar.style.transform = now === "none" ? "scaleX(0)" : now;
+      bar.getBoundingClientRect();
+      bar.style.transition = `transform 240ms ${EASE_OUT}`;
+      bar.style.transform = "scaleX(0)";
     }
 
     get failed() {
@@ -297,29 +360,89 @@
 
     render() {
       const { state } = this.data;
+      const before = this.shown;
+      this.shown = state;
+      // Several images report how far they've got. The ensō carries on rather than starting again.
+      if (state === "saving" && before === "saving") {
+        this.card.querySelector(".words")?.replaceWith(this.words(...this.savingWords()));
+        return;
+      }
+      const height = before ? this.card.getBoundingClientRect().height : 0;
+      const head = this.card.querySelector(".head");
+      this.extra = null;
       if (state === "saved") {
-        this.extra = el("div", "actions", button("Add tag", "button", () => this.editTags(), "tag"), button("Add note", "button", () => this.editNote(), "note"));
-        this.card.replaceChildren(this.summary("Saved to Nen"), this.extra);
+        this.extra = this.quickAdd();
+        this.card.replaceChildren(this.head(drawLogo(), "Saved to Nen"), this.extra);
       } else if (state === "duplicate") {
-        this.card.replaceChildren(this.summary("Already in Nen"));
-      } else if (state === "batch") {
+        this.card.replaceChildren(this.head(drawLogo(), "Already in Nen"));
+      } else if (state === "batch" && this.data.saved) {
         const { saved, failed } = this.data;
-        const text = !failed ? `Saved ${saved} to Nen` : saved ? `Saved ${saved}, couldn’t save ${failed}` : "Couldn’t save these images";
-        this.card.replaceChildren(this.message(text));
+        this.card.replaceChildren(this.head(drawLogo(), !failed ? `Saved ${saved} to Nen` : `Saved ${saved}, couldn’t save ${failed}`));
+      } else if (state === "batch") {
+        this.card.replaceChildren(this.message("Couldn’t save these images"));
       } else if (state === "saving") {
-        this.card.replaceChildren(this.message("Saving to Nen"));
+        this.card.replaceChildren(this.head(drawEnso(), ...this.savingWords()));
       } else {
         this.card.replaceChildren(this.failure());
       }
+      this.card.append(this.countdown);
+      if (before) this.settle(height, head);
     }
 
-    summary(text) {
+    savingWords() {
+      const { count, saved } = this.data;
+      return count > 1 ? [`Saving ${count} images`, `${saved ?? 0} of ${count} saved`] : ["Saving to Nen"];
+    }
+
+    words(text, detail) {
       const words = el("div", "words", el("p", "strong", text));
-      if (this.data.title) words.append(el("p", "title", this.data.title));
-      // Quotes, and links Nen is still reading, have no picture yet.
-      if (this.data.colour) return el("div", "row", drawSwatch(this.data.colour), words);
-      if (!this.data.thumbnail) return el("div", "row message", words);
-      return el("div", "row", drawThumbnail(this.data.thumbnail), words);
+      if (detail) words.append(el("p", "muted", detail));
+      return words;
+    }
+
+    head(mark, text, detail) {
+      return el("div", "row head", el("div", "mark", mark), this.words(text, detail));
+    }
+
+    /** Moves from what the card showed to what it shows now: the old words rise away as the new ones
+     *  rise in, the ensō closes and spreads like ink as the logo lands, and the card grows to fit. */
+    settle(height, oldHead) {
+      const still = prefersLessMotion();
+      const fade = (node, from, to, options) => node.animate([from, to], { easing: EASE_OUT, fill: "backwards", ...options });
+      const newHead = this.card.querySelector(".head");
+      const oldMark = oldHead?.querySelector(".mark > svg");
+      const oldWords = oldHead?.querySelector(".words");
+      if (newHead && oldWords) {
+        const words = newHead.querySelector(".words");
+        oldWords.classList.add("leaving");
+        words.append(oldWords);
+        fade(oldWords, { opacity: 1, transform: "none" }, { opacity: 0, transform: still ? "none" : "translateY(-6px)" }, { duration: 150, fill: "forwards" }).finished.then(() => oldWords.remove(), () => {});
+        for (const line of words.children) {
+          if (line !== oldWords) fade(line, { opacity: 0, transform: still ? "none" : "translateY(6px)" }, { opacity: 1, transform: "none" }, { duration: 260, delay: 100 });
+        }
+      }
+      const mark = newHead?.querySelector(".mark > svg");
+      if (mark && oldMark && mark.classList.value !== oldMark.classList.value) {
+        oldMark.classList.add("closed");
+        mark.before(oldMark);
+        fade(oldMark, { opacity: 1, transform: "none" }, { opacity: 0, transform: still ? "none" : "scale(1.4)" }, { duration: 300, fill: "forwards" }).finished.then(() => oldMark.remove(), () => {});
+        mark.animate([{ opacity: 0, transform: still ? "none" : "scale(0.6)" }, { opacity: 1, transform: "none" }], { duration: SETTLE, delay: 120, easing: still ? EASE_OUT : SPRING, fill: "backwards" });
+      } else if (mark && !oldMark) {
+        fade(mark, { opacity: 0 }, { opacity: 1 }, { duration: 260 });
+      }
+      for (const node of this.card.children) {
+        if (node === newHead || node === this.countdown) continue;
+        fade(node, { opacity: 0, transform: still ? "none" : "translateY(-4px)" }, { opacity: 1, transform: "none" }, { duration: 280, delay: 120 });
+      }
+      this.resize(height, SETTLE - 100);
+      this.settledAt = performance.now() + SETTLE;
+    }
+
+    /** Eases the card from its old height to its new one. */
+    resize(height, duration = 240) {
+      const now = this.card.getBoundingClientRect().height;
+      if (!height || Math.abs(now - height) < 1 || prefersLessMotion()) return;
+      this.card.animate([{ height: `${height}px` }, { height: `${now}px` }], { duration, easing: EASE_OUT });
     }
 
     message(text, ...actions) {
@@ -349,25 +472,37 @@
     }
 
     showExtra(...nodes) {
+      const height = this.card.getBoundingClientRect().height;
       const extra = el("div", "words", ...nodes);
       extra.style.gap = "12px";
       this.extra.replaceWith(extra);
       this.extra = extra;
+      this.resize(height);
     }
 
     // MARK: - Tags
 
-    async editTags() {
+    /** A tag field ready to type in, and a button for a note. */
+    quickAdd() {
       const input = el("input");
-      input.placeholder = "Tag";
       input.setAttribute("aria-label", "Add tag");
-      const field = el("div", "field", input);
+      const field = el("div", "field", drawIcon("tag", 14, "#566377"), input);
+      const note = button("", "square", () => this.editNote());
+      note.setAttribute("aria-label", "Add note");
+      note.append(drawIcon("note", 16));
       const list = el("div");
-      let all = [];
+      list.hidden = true;
+      let all = null;
       let highlighted = -1;
 
-      const suggestions = () => suggest(input.value, all, this.tags);
+      const suggestions = () => suggest(input.value, all ?? [], this.tags);
       const drawList = () => {
+        const height = this.card.getBoundingClientRect().height;
+        if (root.activeElement !== input) {
+          list.hidden = true;
+          this.resize(height, 180);
+          return;
+        }
         list.replaceChildren(
           ...suggestions().map((tag, index) => {
             const row = button(tag, index === highlighted ? "suggestion on" : "suggestion", () => add(tag));
@@ -378,6 +513,7 @@
           }),
         );
         list.hidden = !list.childElementCount;
+        this.resize(height, 180);
       };
       const draw = () => {
         const chips = this.tags.map((tag) => {
@@ -389,6 +525,7 @@
         // The field itself stays put, or it would lose the cursor.
         field.querySelectorAll(".chip").forEach((chip) => chip.remove());
         input.before(...chips);
+        input.placeholder = this.tags.length ? "" : "Add a tag";
         drawList();
       };
       const change = (type, tag) => {
@@ -403,11 +540,20 @@
         highlighted = -1;
         const tag = text.replace(/^[\s#]+/, "").replace(/\s+/g, " ").trim();
         // In the library's own spelling, as Nen will save it.
-        if (tag) change("addTag", all.find((each) => fold(each) === fold(tag)) ?? tag);
+        if (tag) change("addTag", all?.find((each) => fold(each) === fold(tag)) ?? tag);
       };
       const addAll = (text) => text.split(",").forEach(add);
 
       field.addEventListener("click", () => input.focus());
+      // The library's tags are asked for once the field is first used.
+      input.addEventListener("focus", async () => {
+        drawList();
+        if (all) return;
+        all = [];
+        all = (await send({ type: "tags" }))?.tags ?? [];
+        drawList();
+      });
+      input.addEventListener("blur", drawList);
       input.addEventListener("input", () => {
         highlighted = -1;
         // A comma ends a tag, as in the app.
@@ -431,11 +577,8 @@
         }
       });
 
-      this.showExtra(field, list);
       draw();
-      input.focus();
-      all = (await send({ type: "tags" }))?.tags ?? [];
-      drawList();
+      return el("div", "quick", el("div", "line", field, note), list);
     }
 
     // MARK: - Note

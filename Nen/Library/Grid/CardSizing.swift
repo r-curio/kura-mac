@@ -86,8 +86,9 @@ extension ItemType {
 /// What a card shows, worked out once from the item so the view and the size estimate agree.
 enum CardContent: Equatable {
     case picture(aspectRatio: CGFloat?)
+    /// A link with no picture. One with a picture shows only the picture.
     /// `details` are a product's price and shop, a book's author and year, and so on.
-    case link(title: String, host: String?, aspectRatio: CGFloat?, details: [String] = [])
+    case link(title: String, host: String?, details: [String] = [])
     case quote(String)
     case note(String)
     /// A hex code, such as "#A4502B".
@@ -99,6 +100,8 @@ enum CardContent: Equatable {
         switch item.type {
         case .image, .screenshot, .gif, .video, .pdf:
             self = .picture(aspectRatio: aspectRatio)
+        case .link where aspectRatio != nil:
+            self = .picture(aspectRatio: aspectRatio)
         case .link:
             let host = item.source.site
             let title = item.title.isEmpty ? (host ?? item.source.url?.absoluteString ?? "") : item.title
@@ -106,7 +109,7 @@ enum CardContent: Equatable {
             // A product's shop is usually the site, said once.
             let site = host.map(Self.siteName)
             let shown = details.filter { site == nil || Self.siteName($0) != site }
-            self = .link(title: title, host: title == host ? nil : host, aspectRatio: aspectRatio, details: shown)
+            self = .link(title: title, host: title == host ? nil : host, details: shown)
         case .quote:
             self = .quote(Self.quoted(Self.words(of: item)))
         case .note:
@@ -124,7 +127,7 @@ enum CardContent: Equatable {
     var spokenText: String? {
         switch self {
         case .picture: nil
-        case .link(let title, let host, _, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
+        case .link(let title, let host, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
         case .quote(let text), .note(let text), .colour(let text): text
         case .post(let text, let author, let site, _, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
         }
@@ -168,11 +171,10 @@ enum CardSizing {
         switch content {
         case .picture(let ratio):
             return pictureHeight(aspectRatio: ratio, width: width)
-        case .link(let title, let host, let ratio, let details):
+        case .link(let title, let host, let details):
             var height = padding * 2 + textHeight(title, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.linkTitleLineLimit)
             if host != nil { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
             if !details.isEmpty { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
-            if let ratio { height += pictureHeight(aspectRatio: ratio, width: width) }
             return height
         case .quote(let text):
             return padding * 2 + textHeight(text, style: .lg, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)

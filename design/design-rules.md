@@ -26,4 +26,4 @@ Tokens live in the Paper files "Nen · Midnight" and "Nen · Design exploration"
 
 ## Logo
 
-The logo is four tiles forming a lowercase "n", with a vermilion sun as the last tile. The files are in `design/logo/`. In the app it appears as the app icon and the menu bar icon (one colour, so macOS can tint it). Don't add it anywhere else, recolour it or animate it.
+The logo is four tiles forming a lowercase "n", with a vermilion sun as the last tile. The files are in `design/logo/`. In the app it appears as the app icon and the menu bar icon (one colour, so macOS can tint it). In Chrome it marks the extension's save card once a save is done, in full colour with no background. Don't add it anywhere else, recolour it or animate it.

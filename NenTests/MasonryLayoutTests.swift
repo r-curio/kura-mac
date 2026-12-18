@@ -134,7 +134,7 @@ struct CardSizingTests {
             let content = CardContent(item: Item(type: type, title: "Title", text: "Words"), aspectRatio: 1)
             switch (type, content) {
             case (.image, .picture), (.screenshot, .picture), (.gif, .picture), (.video, .picture), (.pdf, .picture),
-                 (.link, .link), (.quote, .quote), (.note, .note), (.colour, .colour), (.post, .post):
+                 (.link, .picture), (.quote, .quote), (.note, .note), (.colour, .colour), (.post, .post):
                 break
             default:
                 Issue.record("\(type) got \(content)")
@@ -144,11 +144,16 @@ struct CardSizingTests {
 
     @Test func linkCardsShowTheSiteWithoutWWW() {
         let item = Item(type: .link, title: "Pricing", source: ItemSource(url: URL(string: "https://www.fieldnotes.app/pricing")))
-        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Pricing", host: "fieldnotes.app", aspectRatio: nil))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Pricing", host: "fieldnotes.app"))
+    }
+
+    @Test func linksWithAPictureShowOnlyThePicture() {
+        let item = Item(type: .link, title: "Pricing", source: ItemSource(url: URL(string: "https://fieldnotes.app/pricing")))
+        #expect(CardContent(item: item, aspectRatio: 1.5) == .picture(aspectRatio: 1.5))
     }
 
     @Test func untitledLinksUseTheSiteAsTheirTitleOnce() {
         let item = Item(type: .link, source: ItemSource(url: URL(string: "https://example.com/a")))
-        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "example.com", host: nil, aspectRatio: nil))
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "example.com", host: nil))
     }
 }
