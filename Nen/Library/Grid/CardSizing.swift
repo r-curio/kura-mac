@@ -85,7 +85,8 @@ extension ItemType {
 /// What a card shows, worked out once from the item so the view and the size estimate agree.
 enum CardContent: Equatable {
     case picture(aspectRatio: CGFloat?)
-    case link(title: String, host: String?, aspectRatio: CGFloat?)
+    /// `details` are a product's price and shop, a book's author and year, and so on.
+    case link(title: String, host: String?, aspectRatio: CGFloat?, details: [String] = [])
     case quote(String)
     case note(String)
     /// A hex code, such as "#A4502B".
@@ -98,7 +99,11 @@ enum CardContent: Equatable {
         case .link:
             let host = item.source.site
             let title = item.title.isEmpty ? (host ?? item.source.url?.absoluteString ?? "") : item.title
-            self = .link(title: title, host: title == host ? nil : host, aspectRatio: aspectRatio)
+            let details = item.details?.summary ?? []
+            // A product's shop is usually the site, said once.
+            let site = host.map(Self.siteName)
+            let shown = details.filter { site == nil || Self.siteName($0) != site }
+            self = .link(title: title, host: title == host ? nil : host, aspectRatio: aspectRatio, details: shown)
         case .quote:
             self = .quote(Self.quoted(Self.words(of: item)))
         case .note:
@@ -112,7 +117,7 @@ enum CardContent: Equatable {
     var spokenText: String? {
         switch self {
         case .picture: nil
-        case .link(let title, let host, _): [title, host].compactMap { $0 }.joined(separator: ", ")
+        case .link(let title, let host, _, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
         case .quote(let text), .note(let text), .colour(let text): text
         }
     }
@@ -120,6 +125,18 @@ enum CardContent: Equatable {
     private static func words(of item: Item) -> String {
         let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         return text.isEmpty ? item.title : text
+    }
+
+    /// "etsy" for "Etsy", "etsy.com", "uk.etsy.com" and "etsy.co.uk", so a shop named after its site
+    /// is found. For a host, the name just before its ending.
+    private static func siteName(_ text: String) -> String {
+        var labels = text.lowercased().split(separator: ".")
+        if labels.count > 1 { labels.removeLast() }
+        // Endings in two parts, such as ".co.uk".
+        if labels.count > 1, let second = labels.last, ["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"].contains(second) {
+            labels.removeLast()
+        }
+        return String((labels.last ?? "").filter { $0.isLetter || $0.isNumber })
     }
 
     /// Wraps a quote in curly quotes unless it already starts with a quote mark.
@@ -143,9 +160,10 @@ enum CardSizing {
         switch content {
         case .picture(let ratio):
             return pictureHeight(aspectRatio: ratio, width: width)
-        case .link(let title, let host, let ratio):
+        case .link(let title, let host, let ratio, let details):
             var height = padding * 2 + textHeight(title, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.linkTitleLineLimit)
             if host != nil { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
+            if !details.isEmpty { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
             if let ratio { height += pictureHeight(aspectRatio: ratio, width: width) }
             return height
         case .quote(let text):

@@ -231,6 +231,22 @@ struct BrowserTests {
         #expect(try store.allItems().map(\.type).sorted { $0.rawValue < $1.rawValue } == [.image, .link])
     }
 
+    @Test func aLinkKeepsWhatItsPageSaysItIs() async throws {
+        let session = session()
+        // First saved from a link to it, with nothing known.
+        _ = await session.reply(to: ["type": "save", "kind": "link", "pageURL": "https://example.com/soup"])
+        #expect(await finish(in: session)["type"] == "saved")
+        _ = await session.reply(to: [
+            "type": "save", "kind": "link", "title": "Soup", "pageURL": "https://example.com/soup",
+            "structuredData": [#"{"@type":"Recipe","totalTime":"PT30M","recipeYield":2}"#],
+            "meta": ["og:type": "article"],
+        ])
+        #expect(await finish(in: session)["type"] == "duplicate")
+        let item = try #require(try store.allItems().first)
+        #expect(item.details?.kind == .recipe)
+        #expect(item.details?.summary == [String(localized: "30 min"), String(localized: "Serves 2")])
+    }
+
     @Test func aLinkWithNoPictureShowsTheSitesIcon() async throws {
         let session = session()
         _ = await session.reply(to: ["type": "save", "kind": "link", "title": "Brushes", "pageURL": "https://example.com/"])

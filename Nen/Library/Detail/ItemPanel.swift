@@ -52,6 +52,18 @@ struct ItemPanel: View {
                             .help(page.absoluteString)
                         }
                     }
+                    if let details = item.details, !details.summary.isEmpty {
+                        PanelRow(icon: details.kind.symbol) {
+                            HStack(spacing: NenSpacing.s2) {
+                                ForEach(Array(details.summary.enumerated()), id: \.offset) { index, part in
+                                    Text(part)
+                                        .nenText(index == 0 ? NenTextStyle.sm.weight(.medium) : .sm)
+                                        .foregroundStyle(index == 0 ? NenColor.text : NenColor.textMuted)
+                                }
+                            }
+                            .frame(minHeight: NenControlSize.small.height)
+                        }
+                    }
                     if let pageNumber {
                         PanelRow(icon: .pdfLine) {
                             Text("Page \(pageNumber)")
