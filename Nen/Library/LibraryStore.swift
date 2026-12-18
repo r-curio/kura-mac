@@ -24,6 +24,17 @@ struct LibraryStore: Sendable {
     /// edit under way can't write an item back after it has gone.
     private static let editLock = NSLock()
 
+    /// Holds `editLock`, and a lock on the library folder itself: a save from the browser runs in a
+    /// process of its own, and could otherwise write over an edit made in the app at the same moment.
+    private func locked<T>(_ work: () throws -> T) rethrows -> T {
+        try Self.editLock.withLock {
+            let folder = open(rootURL.path, O_RDONLY)
+            defer { if folder >= 0 { close(folder) } }
+            if folder >= 0 { while flock(folder, LOCK_EX) != 0, errno == EINTR {} }
+            return try work()
+        }
+    }
+
     init(rootURL: URL, itemMigrator: SchemaMigrator = .items, spaceMigrator: SchemaMigrator = .spaces) {
         self.rootURL = rootURL
         self.itemMigrator = itemMigrator
@@ -166,7 +177,7 @@ struct LibraryStore: Sendable {
     /// Nothing is written when `change` leaves the item as it was.
     @discardableResult
     func edit(itemID: UUID, now: Date = .now, _ change: (inout Item) -> Void) throws -> Item {
-        try Self.editLock.withLock {
+        try locked {
             let existing = try item(id: itemID)
             var edited = existing
             change(&edited)
@@ -188,7 +199,7 @@ struct LibraryStore: Sendable {
     /// is already gone, or was put back since the window last read it.
     @discardableResult
     func deleteForGood(itemID: UUID) throws -> URL? {
-        try Self.editLock.withLock {
+        try locked {
             guard FileManager.default.fileExists(atPath: sidecarURL(for: itemID).path) else { return nil }
             guard try item(id: itemID).isTrashed else { return nil }
             var moved: NSURL?
@@ -284,7 +295,7 @@ struct LibraryStore: Sendable {
 
     /// Changes one Space, starting from what is on disk now.
     func editSpace(_ id: UUID, now: Date = .now, _ change: (inout Space) -> Void) throws {
-        try Self.editLock.withLock {
+        try locked {
             var space = try space(id: id)
             change(&space)
             try update(space, now: now)

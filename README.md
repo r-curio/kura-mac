@@ -39,9 +39,20 @@ Nen can let AI apps search the library through a read-only [MCP](https://modelco
 
 Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
 
+### Chrome extension
+
+`extension/` is plain JavaScript with nothing to build. To try it:
+
+1. Build and open Nen once. At every launch it tells Chrome where it is, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.rcurio.nen.json`. The last copy of Nen opened is the one Chrome uses.
+2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
+3. Right-click an image and choose **Save to Nen**.
+
+Chrome starts Nen itself for each save (native messaging), so Nen doesn't have to be open and there is no server. The code is in `Nen/Browser/`; `BrowserSession` lists the messages. Only the extension whose id is in `BrowserConnection` can connect. The id follows from `key` in `extension/manifest.json`, so when the Chrome Web Store gives the published extension its own key, update both.
+
 ## Repo layout
 
 - `Nen/`: the app
+- `extension/`: the Chrome extension
 - `NenTests/`: unit tests
 - `project.yml`: XcodeGen project definition
 

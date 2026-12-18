@@ -13,7 +13,7 @@ enum PasteboardReader {
         + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) }
 
     /// Picture formats, best first. TIFF is last: browsers and Preview add it alongside a better format.
-    private static let imageTypes: [UTType] = [.gif, .png, .jpeg, .heic, .webP, .tiff]
+    private static let imageTypes: [UTType] = [.gif, .svg, .png, .jpeg, .heic, .webP, .tiff]
 
     /// The bundle id of the app that wrote the pasteboard, which some apps declare.
     /// See nspasteboard.org.
@@ -102,6 +102,8 @@ enum PasteboardReader {
            let identifier = CGImageSourceGetType(source) as String?,
            let sniffed = UTType(identifier) {
             type = sniffed
+        } else if !isKnown, SVGImage.looksLikeSVG(file.url) {
+            type = .svg
         }
         file.contentType = type
         return file
@@ -282,7 +284,8 @@ enum DropImporter {
         }
     }
 
-    nonisolated private static func write(_ candidate: ImportCandidate, to store: LibraryStore) async throws -> Item {
+    /// Also used for saves from the browser.
+    nonisolated static func write(_ candidate: ImportCandidate, to store: LibraryStore) async throws -> Item {
         let fileManager = FileManager.default
         switch candidate.original {
         case nil:

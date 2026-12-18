@@ -26,6 +26,7 @@ struct PasteboardImportTests {
         ("photo.jpg", ItemType.image),
         ("drawing.PNG", .image),
         ("poster.heic", .image),
+        ("logo.svg", .image),
         ("loop.gif", .gif),
         ("clip.mov", .video),
         ("clip.mp4", .video),
@@ -159,7 +160,7 @@ struct PasteboardImportTests {
 
     // MARK: - Refusals
 
-    @Test(arguments: ["Report.pdf", "Archive.zip", "logo.svg", "Folder", "song.mp3"])
+    @Test(arguments: ["Report.pdf", "Archive.zip", "Folder", "song.mp3"])
     func unsupportedFilesAreRefused(name: String) {
         let result = plan(PasteboardContents(files: [file(name)]))
         #expect(result.candidates.isEmpty)
@@ -168,15 +169,21 @@ struct PasteboardImportTests {
     }
 
     @Test func filesOverTheCapAreRefused() {
-        let result = plan(PasteboardContents(files: [file("long.mov", bytes: 100_000_001)]))
+        let result = plan(PasteboardContents(files: [file("long.gif", bytes: 100_000_001)]))
         #expect(result.candidates.isEmpty)
-        #expect(result.refusals == [.tooLarge(name: "long.mov")])
-        #expect(ImportFeedback(plan: result) == .message("“long.mov” is over 100 MB"))
+        #expect(result.refusals == [.tooLarge(name: "long.gif")])
+        #expect(ImportFeedback(plan: result) == .message("“long.gif” is over 100 MB"))
     }
 
     @Test func filesAtTheCapAreSaved() {
-        let result = plan(PasteboardContents(files: [file("short.mov", bytes: 100_000_000)]))
+        let result = plan(PasteboardContents(files: [file("short.gif", bytes: 100_000_000)]))
         #expect(result.candidates.count == 1)
+        #expect(ImportFeedback(plan: result) == .saved)
+    }
+
+    @Test func videosHaveNoCap() {
+        let result = plan(PasteboardContents(files: [file("long.mov", bytes: 5_000_000_000)]))
+        #expect(result.candidates.map(\.item.type) == [.video])
         #expect(ImportFeedback(plan: result) == .saved)
     }
 

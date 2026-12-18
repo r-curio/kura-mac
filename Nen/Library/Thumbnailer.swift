@@ -26,7 +26,10 @@ enum Thumbnailer {
             throw ThumbnailError.unsupportedType
         }
         let image: CGImage
-        if type.conforms(to: .image) {
+        if SVGImage.isSVG(source) {
+            guard let drawing = SVGImage.image(at: source, maxPixelSize: maxPixelSize) else { throw ThumbnailError.unreadable }
+            image = drawing
+        } else if type.conforms(to: .image) {
             image = try imageThumbnail(from: source, maxPixelSize: maxPixelSize)
         } else if type.conforms(to: .movie) {
             image = try await videoThumbnail(from: source, maxPixelSize: maxPixelSize)

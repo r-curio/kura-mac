@@ -7,7 +7,7 @@ import SQLite3
 struct IndexDatabase: Sendable {
     /// Bump whenever the tables, or what is put in them, change. Older files are thrown away
     /// and rebuilt, so there are no migrations.
-    static let schemaVersion = 2
+    static let schemaVersion = 3
 
     let pool: DatabasePool
     private let url: URL

@@ -18,7 +18,7 @@ struct ItemPanel: View {
                     }
                     trashActions
                 } else {
-                    TitleField(title: item.title) { title in model.edit([item.id]) { $0.title = title } }
+                    EditableText(text: item.title, prompt: "Title", style: .title) { title in model.edit([item.id]) { $0.title = title } }
                     if page != nil || copyableText != nil { actions }
                 }
                 VStack(alignment: .leading, spacing: NenSpacing.s3) {
@@ -35,6 +35,7 @@ struct ItemPanel: View {
                             )
                         }
                     }
+                    note
                     if let page {
                         PanelRow(icon: .world2Line) {
                             Button { NSWorkspace.shared.open(page) } label: {
@@ -75,6 +76,28 @@ struct ItemPanel: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .scrollIndicators(.never)
+    }
+
+    /// The user's own words. A note item is already nothing but that, so it has no second one.
+    @ViewBuilder private var note: some View {
+        if item.isTrashed {
+            if let note = item.note {
+                PanelRow(icon: .documentLine) {
+                    Text(note)
+                        .nenText(.sm)
+                        .foregroundStyle(NenColor.text)
+                        .textSelection(.enabled)
+                        .padding(.vertical, NenSpacing.s1)
+                }
+            }
+        } else if item.type != .note {
+            PanelRow(icon: .documentLine) {
+                EditableText(text: item.note ?? "", prompt: "Note", style: .sm) { note in
+                    model.edit([item.id]) { $0.note = note.isEmpty ? nil : note }
+                }
+                .padding(.vertical, NenSpacing.s1)
+            }
+        }
     }
 
     /// Each colour finds everything else that has it.
@@ -215,41 +238,45 @@ private struct PanelRow<Content: View>: View {
     }
 }
 
-/// The title, edited in place. Saved on Return or when the field loses focus.
-private struct TitleField: View {
-    let title: String
+/// The title or note, edited in place. Saved on Return or when the field loses focus.
+private struct EditableText: View {
+    let saved: String
+    let prompt: LocalizedStringKey
+    let style: NenTextStyle
     let save: (String) -> Void
 
     @State private var text: String
-    /// The title the field started from. Only a difference from this is an edit.
+    /// The words the field started from. Only a difference from this is an edit.
     @State private var original: String
     @FocusState private var isFocused: Bool
 
-    init(title: String, save: @escaping (String) -> Void) {
-        self.title = title
+    init(text: String, prompt: LocalizedStringKey, style: NenTextStyle, save: @escaping (String) -> Void) {
+        saved = text
+        self.prompt = prompt
+        self.style = style
         self.save = save
-        _text = State(initialValue: title)
-        _original = State(initialValue: title)
+        _text = State(initialValue: text)
+        _original = State(initialValue: text)
     }
 
     var body: some View {
-        TextField(text: $text, prompt: Text("Title").foregroundStyle(NenColor.textSubtle), axis: .vertical) { Text("Title") }
+        TextField(text: $text, prompt: Text(prompt).foregroundStyle(style == .title ? NenColor.textSubtle : NenColor.textMuted), axis: .vertical) { Text(prompt) }
             .textFieldStyle(.plain)
-            .nenText(.title)
+            .nenText(style)
             .foregroundStyle(NenColor.text)
             .focused($isFocused)
             .onSubmit { isFocused = false }
             .onExitCommand {
-                text = title
-                original = title
+                text = saved
+                original = saved
                 isFocused = false
             }
             .onChange(of: isFocused) { if !isFocused { commit() } }
-            // Changed elsewhere, such as on another Mac. A title being typed is left alone.
-            .onChange(of: title) {
+            // Changed elsewhere, such as on another Mac. Words being typed are left alone.
+            .onChange(of: saved) {
                 guard text == original else { return }
-                text = title
-                original = title
+                text = saved
+                original = saved
             }
             // Closing the view or moving on doesn't always take focus away first.
             .onDisappear(perform: commit)

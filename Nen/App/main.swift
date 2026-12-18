@@ -4,6 +4,9 @@ import Darwin
 // SwiftUI starts, so it never shows an icon or takes over the app's shortcuts.
 if CommandLine.arguments.dropFirst().first == "mcp" {
     exit(MCPServer.run())
+} else if BrowserConnection.isLaunch(CommandLine.arguments) {
+    // Chrome starts Nen this way when its extension saves something.
+    exit(BrowserHost.run(arguments: CommandLine.arguments))
 } else {
     NenApp.main()
 }

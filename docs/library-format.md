@@ -34,7 +34,7 @@ Library/
   lower-cased. It is written once when the item is created and never changed.
   Notes and quotes keep their words in the sidecar and have no original. A link
   may have none either.
-- **`thumbnail.jpg`** is made for images, screenshots, GIFs (first frame) and videos
+- **`thumbnail.jpg`** is made for images (SVGs are drawn at thumbnail size), screenshots, GIFs (first frame) and videos
   (first frame). Its longest side is at most 800 px. Transparent pixels are drawn
   onto white. If a thumbnail can't be made, the item is still saved without one.
 - **`item.json`** holds everything else about the item. It is the only file in the
@@ -76,7 +76,7 @@ Library/
 Sidecars are UTF-8 JSON with sorted keys. Dates are ISO 8601 in UTC, to the second.
 Every file has a top-level `schemaVersion`.
 
-### `Items/<uuid>/item.json` (schema version 2)
+### `Items/<uuid>/item.json` (schema version 3)
 
 ```json
 {
@@ -91,9 +91,10 @@ Every file has a top-level `schemaVersion`.
   "inInbox" : true,
   "isFavorite" : false,
   "modifiedAt" : "2025-12-06T05:46:40Z",
+  "note" : "For the summer cover",
   "originalFilename" : "original.png",
   "palette" : ["#F2A03D", "#1E1E1E"],
-  "schemaVersion" : 2,
+  "schemaVersion" : 3,
   "source" : {
     "appName" : "Safari",
     "bundleID" : "com.apple.Safari",
@@ -113,6 +114,7 @@ Every file has a top-level `schemaVersion`.
 | `type` | string | One of `image`, `screenshot`, `gif`, `video`, `link`, `quote`, `note`. |
 | `title` | string | Written by AI, editable by hand. Can be empty. |
 | `text` | string, optional | The words of a quote or note. |
+| `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
 | `tags` | array of strings | Added by AI, editable by hand. |
 | `spaceIDs` | array of UUID strings | The Spaces the item is in. Ids with no Space file are ignored. |
 | `inInbox` | boolean | `true` until the item is sorted. The app shows these as "Unsorted". |
@@ -133,6 +135,9 @@ Every file has a top-level `schemaVersion`.
 Version 1 files have no `isFavorite` and no `deletedAt`. They read as neither a favorite nor
 deleted, and stay at version 1 on disk until the item is next edited. A version of Nen from before
 version 2 skips files at version 2, so it doesn't show those items, and doesn't change them.
+
+Version 2 files have no `note`. The version was raised so that an older Nen, which would drop the
+note when rewriting a file, leaves files at version 3 alone.
 
 Optional fields are left out when they have no value. Search embeddings are not stored here:
 they belong to the search index (#4), which can be rebuilt from the library.
@@ -199,7 +204,7 @@ Spaces are collapsed in the sidebar is a setting of each Mac and isn't in the li
 
 `Nen/Library/Index/` keeps a SQLite index next to, not inside, the library:
 `~/Library/Application Support/Nen/Index/<hash of the library's path>.sqlite`. It holds
-full-text search over each item's title, tags, text, source, OCR text and image labels, and
+full-text search over each item's title, tags, text, note, source, OCR text and image labels, and
 the pixel size of each original.
 
 - **The item folders are the only source of truth.** The index is never synced and can be

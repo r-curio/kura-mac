@@ -81,6 +81,7 @@ enum ImageMetrics {
 
     /// The size the image is displayed at, read the same way.
     static func pixelSize(of url: URL) -> PixelSize? {
+        if SVGImage.isSVG(url) { return SVGImage.pixelSize(of: url) }
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],

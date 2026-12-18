@@ -19,6 +19,10 @@ extension LibraryStore {
         return try defaultRootURL()
     }
 
+    static func isShowingDefault(defaults: UserDefaults = .standard) -> Bool {
+        (try? currentRootURL(defaults: defaults) == defaultRootURL()) == true
+    }
+
     #if DEBUG
     /// How many made-up items to show, or `nil` when not using any.
     static func fixtureCount(defaults: UserDefaults = .standard) -> Int? {
