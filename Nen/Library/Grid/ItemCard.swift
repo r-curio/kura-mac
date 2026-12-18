@@ -16,8 +16,10 @@ struct ItemCard: View {
                 PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
             case .link(let title, let host, let details):
                 LinkCard(title: title, host: host, details: details, icon: icon, width: width)
-            case .quote(let text):
-                TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
+            case .highlight(let text, let source):
+                HighlightCard(text: text, source: source, width: width)
+            case .quote(let text, let speaker):
+                QuoteCard(text: text, speaker: speaker, width: width)
             case .note(let text):
                 TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false, width: width)
             case .colour(let hex):
@@ -126,7 +128,7 @@ private struct LinkCard: View {
     }
 }
 
-/// Quotes (white with a faint ring) and notes (surface fill). The words keep their own punctuation.
+/// Notes, on the surface fill. The words keep their own punctuation.
 private struct TextCard: View {
     let text: String
     let style: NenTextStyle
@@ -145,13 +147,104 @@ private struct TextCard: View {
             .padding(LibraryMetrics.cardPadding)
             .background(cardShape.fill(fill))
             .overlay {
-                if outlined {
-                    // Just outside the card, as around the white controls in the toolbar.
-                    RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
-                        .strokeBorder(NenColor.ring, lineWidth: NenStroke.hairline)
-                        .padding(-NenStroke.hairline)
-                }
+                if outlined { CardRing() }
             }
+    }
+}
+
+/// Just outside a white card, as around the white controls in the toolbar.
+struct CardRing: View {
+    var body: some View {
+        RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
+            .strokeBorder(NenColor.ring, lineWidth: NenStroke.hairline)
+            .padding(-NenStroke.hairline)
+    }
+}
+
+/// Words marked on a page: each line on a highlighter band, and the page they came from.
+private struct HighlightCard: View {
+    let text: String
+    let source: String?
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: NenSpacing.s3) {
+            MarkedText(text: text, style: .lg, width: CardSizing.textWidth(inCard: width), lineLimit: LibraryMetrics.textCardLineLimit)
+            if let source {
+                Text(source)
+                    .nenText(.sm)
+                    .foregroundStyle(NenColor.textMuted)
+                    .lineLimit(1)
+                    .frame(height: NenTextStyle.sm.height(lines: 1))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(LibraryMetrics.cardPadding)
+        .background(cardShape.fill(NenColor.bg))
+        .overlay { CardRing() }
+    }
+}
+
+/// Words someone said: a quotation mark hanging above them in indigo, then who said them.
+private struct QuoteCard: View {
+    let text: String
+    let speaker: String?
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            QuoteMark(size: LibraryMetrics.quoteMarkSize, height: LibraryMetrics.quoteMarkHeight)
+            Text(text)
+                .nenText(.quote)
+                .foregroundStyle(NenColor.text)
+                .lineLimit(LibraryMetrics.textCardLineLimit)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
+            if let speaker {
+                Text(speaker)
+                    .nenText(.sm)
+                    .foregroundStyle(NenColor.textMuted)
+                    .lineLimit(1)
+                    .frame(height: NenTextStyle.sm.height(lines: 1))
+                    .padding(.top, NenSpacing.s4)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(LibraryMetrics.cardPadding)
+        .background(cardShape.fill(NenColor.bg))
+        .overlay { CardRing() }
+    }
+}
+
+/// The opening quotation mark, in Zen Old Mincho, in a box `height` tall. Zen Old Mincho sets the mark
+/// well below the top of its line, so it is moved by its own measurements until its ink touches the
+/// box's top and left edges, level with the words below.
+struct QuoteMark: View {
+    let size: CGFloat
+    let height: CGFloat
+
+    var body: some View {
+        let ink = Self.ink(size: size)
+        Text(verbatim: Self.mark)
+            .font(NenFonts.display(size: size))
+            .foregroundStyle(NenColor.brand)
+            .fixedSize()
+            .offset(x: -ink.minX, y: -ink.top)
+            .frame(width: ink.width, height: height, alignment: .topLeading)
+            .accessibilityHidden(true)
+    }
+
+    private static let mark = "“"
+
+    /// Where the mark's ink starts, measured from the top left of its line, and how wide it is.
+    private static func ink(size: CGFloat) -> (minX: CGFloat, top: CGFloat, width: CGFloat) {
+        let font = NenFonts.nsDisplay(size: size)
+        var character = UniChar(mark.utf16.first!)
+        var glyph = CGGlyph(0)
+        guard CTFontGetGlyphsForCharacters(font, &character, &glyph, 1) else { return (0, 0, size) }
+        let box = font.boundingRect(forCGGlyph: glyph)
+        // SwiftUI rounds the ascender when it lays out the line (see `nenLineHeight`).
+        return (box.minX, font.ascender.rounded() - box.maxY, box.width)
     }
 }
 
@@ -232,11 +325,7 @@ private struct PostCard: View {
         }
         .background(NenColor.bg)
         .clipShape(cardShape)
-        .overlay {
-            RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
-                .strokeBorder(NenColor.ring, lineWidth: NenStroke.hairline)
-                .padding(-NenStroke.hairline)
-        }
+        .overlay { CardRing() }
     }
 }
 

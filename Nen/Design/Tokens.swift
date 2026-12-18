@@ -56,10 +56,12 @@ enum NenPalette {
     /// The slider's track, and its filled part while it is off.
     static let track = ColorToken(name: "track", value: 0xCDD3DC)
     static let trackOff = ColorToken(name: "track-off", value: 0xE8E6E0)
+    /// Highlighter yellow behind the lines of a saved highlight. Only there, so a highlight reads as one.
+    static let marker = ColorToken(name: "marker", value: 0xF8E7A4)
 
     static let all: [ColorToken] = [
         bg, sheet, surface, border, ring, iconOff, borderStrong, text, textMuted, textSubtle, brand, onDark, accent,
-        track, trackOff,
+        track, trackOff, marker,
     ]
 }
 
@@ -79,6 +81,7 @@ enum NenColor {
     static let accent = NenPalette.accent.color
     static let track = NenPalette.track.color
     static let trackOff = NenPalette.trackOff.color
+    static let marker = NenPalette.marker.color
 }
 
 // MARK: - Spacing, radius, size
@@ -157,6 +160,8 @@ enum NenTextSize {
     /// The heading above a group of settings.
     static let heading: CGFloat = 16
     static let lg: CGFloat = 17
+    /// The words of a saved quote, in the display font.
+    static let quote: CGFloat = 19
     static let title: CGFloat = 22
     static let display: CGFloat = 56
     /// The 念 at the foot of the sidebar.
@@ -168,6 +173,7 @@ enum NenLeading {
     static let base: CGFloat = 24
     static let heading: CGFloat = 24
     static let lg: CGFloat = 26
+    static let quote: CGFloat = 28
     static let title: CGFloat = 32
     static let display: CGFloat = 66
 }
@@ -220,6 +226,10 @@ struct NenTextStyle: Sendable, Equatable {
     static let display = NenTextStyle(family: .display, size: NenTextSize.display, leading: NenLeading.display, tracking: NenTracking.tight, weight: .regular)
     /// View titles.
     static let title = NenTextStyle(family: .display, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.normal, weight: .regular)
+    /// A saved quote on its card: Zen Old Mincho, so quotes read apart from highlights and notes.
+    static let quote = NenTextStyle(family: .display, size: NenTextSize.quote, leading: NenLeading.quote, tracking: NenTracking.normal, weight: .regular)
+    /// A saved highlight in the detail view.
+    static let titleSans = NenTextStyle(family: .sans, size: NenTextSize.title, leading: NenLeading.title, tracking: NenTracking.normal, weight: .regular)
     static let lg = NenTextStyle(family: .sans, size: NenTextSize.lg, leading: NenLeading.lg, tracking: NenTracking.normal, weight: .regular)
     static let heading = NenTextStyle(family: .sans, size: NenTextSize.heading, leading: NenLeading.heading, tracking: NenTracking.normal, weight: .semibold)
     static let base = NenTextStyle(family: .sans, size: NenTextSize.base, leading: NenLeading.base, tracking: NenTracking.normal, weight: .regular)

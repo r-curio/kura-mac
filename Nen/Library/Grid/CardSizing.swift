@@ -38,6 +38,13 @@ enum LibraryMetrics {
     static let swatchAspectRatio: CGFloat = 5 / 4
 
     static let textCardLineLimit = 12
+    /// The quotation mark hanging above a quote: its size, and the room it takes above the words.
+    static let quoteMarkSize = NenSpacing.s7
+    static let quoteMarkHeight = NenSpacing.s5
+    static let stageQuoteMarkSize = NenSpacing.s9
+    static let stageQuoteMarkHeight = NenSpacing.s6 + NenSpacing.s2
+    /// How far the marker reaches past the words on either side.
+    static let markerOverhang: CGFloat = 3
     static let linkTitleLineLimit = 3
     static let postLineLimit = 8
     static let resizeDuration = 0.2
@@ -89,7 +96,10 @@ enum CardContent: Equatable {
     /// A link with no picture. One with a picture shows only the picture.
     /// `details` are a product's price and shop, a book's author and year, and so on.
     case link(title: String, host: String?, details: [String] = [])
-    case quote(String)
+    /// Words saved from a page without quotation marks, with the page they came from.
+    case highlight(String, source: String?)
+    /// Words saved in quotation marks, with who said them when the selection says.
+    case quote(String, speaker: String?)
     case note(String)
     /// A hex code, such as "#A4502B".
     case colour(String)
@@ -111,7 +121,15 @@ enum CardContent: Equatable {
             let shown = details.filter { site == nil || Self.siteName($0) != site }
             self = .link(title: title, host: title == host ? nil : host, details: shown)
         case .quote:
-            self = .quote(Self.quoted(Self.words(of: item)))
+            let text = item.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            switch SavedWords(text.isEmpty ? item.title : text) {
+            case .highlight(let words):
+                // A quote's title is the page it came from, unless it had to stand in for the words.
+                let page = text.isEmpty || item.title.isEmpty ? item.source.site : item.title
+                self = .highlight(words, source: page)
+            case .quote(let words, let speaker):
+                self = .quote(words, speaker: speaker)
+            }
         case .note:
             self = .note(Self.words(of: item))
         case .colour:
@@ -128,7 +146,8 @@ enum CardContent: Equatable {
         switch self {
         case .picture: nil
         case .link(let title, let host, let details): ([title] + details + [host].compactMap { $0 }).joined(separator: ", ")
-        case .quote(let text), .note(let text), .colour(let text): text
+        case .highlight(let text, _), .note(let text), .colour(let text): text
+        case .quote(let text, let speaker): ([text] + [speaker].compactMap { $0 }).joined(separator: ", ")
         case .post(let text, let author, let site, _, _): ([author] + [site].compactMap { $0 } + [text]).joined(separator: ", ")
         }
     }
@@ -148,12 +167,6 @@ enum CardContent: Equatable {
             labels.removeLast()
         }
         return String((labels.last ?? "").filter { $0.isLetter || $0.isNumber })
-    }
-
-    /// Wraps a quote in curly quotes unless it already starts with a quote mark.
-    static func quoted(_ text: String) -> String {
-        guard let first = text.first else { return text }
-        return "“\"'‘«「".contains(first) ? text : "“\(text)”"
     }
 }
 
@@ -176,8 +189,14 @@ enum CardSizing {
             if host != nil { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
             if !details.isEmpty { height += NenSpacing.s1 + NenTextStyle.sm.height(lines: 1) }
             return height
-        case .quote(let text):
-            return padding * 2 + textHeight(text, style: .lg, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+        case .highlight(let text, let source):
+            var height = padding * 2 + textHeight(text, style: .lg, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            if source != nil { height += NenSpacing.s3 + NenTextStyle.sm.height(lines: 1) }
+            return height
+        case .quote(let text, let speaker):
+            var height = padding * 2 + LibraryMetrics.quoteMarkHeight + textHeight(text, style: .quote, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+            if speaker != nil { height += NenSpacing.s4 + NenTextStyle.sm.height(lines: 1) }
+            return height
         case .note(let text):
             return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .colour:
@@ -198,6 +217,8 @@ enum CardSizing {
 
     private struct Words: Hashable {
         let text: String
+        let family: NenTextStyle.Family
+        let weight: NenFontWeight
         let size: CGFloat
         let lineLimit: Int
     }
@@ -229,10 +250,10 @@ enum CardSizing {
     @MainActor private static var typeset: [Words: Typeset] = [:]
     private static let maxTypeset = 20_000
     /// More characters than fit on a line of the widest card, so a long note isn't typeset in full.
-    private static let maxLineLength = 250
+    static let maxLineLength = 250
 
     @MainActor static func textHeight(_ text: String, style: NenTextStyle, width: CGFloat, lineLimit: Int) -> CGFloat {
-        let words = Words(text: String(text.prefix(lineLimit * maxLineLength)), size: style.size, lineLimit: lineLimit)
+        let words = Words(text: String(text.prefix(lineLimit * maxLineLength)), family: style.family, weight: style.weight, size: style.size, lineLimit: lineLimit)
         let known = typeset[words] ?? {
             if typeset.count >= maxTypeset { typeset = [:] }
             let new = Typeset(words, font: style.nsFont)

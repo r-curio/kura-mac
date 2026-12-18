@@ -123,18 +123,12 @@ struct CardSizingTests {
         #expect(huge == LibraryMetrics.cardPadding * 2 + NenTextStyle.base.height(lines: LibraryMetrics.textCardLineLimit))
     }
 
-    @Test func quotesGetCurlyQuotesOnlyWhenTheyHaveNone() {
-        #expect(CardContent.quoted("Constraints are a gift.") == "“Constraints are a gift.”")
-        #expect(CardContent.quoted("“Already quoted”") == "“Already quoted”")
-        #expect(CardContent.quoted("") == "")
-    }
-
     @Test func everyItemTypeHasACard() {
         for type in ItemType.allCases {
             let content = CardContent(item: Item(type: type, title: "Title", text: "Words"), aspectRatio: 1)
             switch (type, content) {
             case (.image, .picture), (.screenshot, .picture), (.gif, .picture), (.video, .picture), (.pdf, .picture),
-                 (.link, .picture), (.quote, .quote), (.note, .note), (.colour, .colour), (.post, .post):
+                 (.link, .picture), (.quote, .highlight), (.note, .note), (.colour, .colour), (.post, .post):
                 break
             default:
                 Issue.record("\(type) got \(content)")

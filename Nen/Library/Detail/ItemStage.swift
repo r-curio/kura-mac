@@ -38,8 +38,10 @@ struct ItemStage: View {
             } else {
                 StageText(text: item.title.isEmpty ? (item.source.url?.absoluteString ?? "") : item.title)
             }
-        case .quote, .note:
-            StageText(text: item.text ?? item.title, isQuote: item.type == .quote)
+        case .quote:
+            StageSavedWords(content: CardContent(item: item, aspectRatio: nil))
+        case .note:
+            StageText(text: item.text ?? item.title)
         case .colour:
             StageSwatch(hex: item.text ?? "")
         case .post:
@@ -260,7 +262,6 @@ private struct StageSwatch: View {
 
 private struct StageText: View {
     let text: String
-    var isQuote = false
 
     var body: some View {
         ViewThatFits(in: .vertical) {
@@ -272,10 +273,62 @@ private struct StageText: View {
     }
 
     private var words: some View {
-        Text(isQuote ? CardContent.quoted(text) : text)
-            .nenText(isQuote ? .title : .lg)
+        Text(text)
+            .nenText(.lg)
             .foregroundStyle(NenColor.text)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A highlight or a quote, as its card in the grid shows it, only larger.
+struct StageSavedWords: View {
+    let content: CardContent
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = min(proxy.size.width, NenContainer.sm)
+            ScrollView {
+                card(width: width)
+                    .frame(maxWidth: .infinity, minHeight: proxy.size.height)
+            }
+            .scrollIndicators(.automatic)
+        }
+    }
+
+    private func card(width: CGFloat) -> some View {
+        let padding = NenSpacing.s6
+        return VStack(alignment: .leading, spacing: .zero) {
+            switch content {
+            case .highlight(let text, let source):
+                MarkedText(text: text, style: .titleSans, width: width - padding * 2)
+                    .textSelection(.enabled)
+                if let source {
+                    Text(source)
+                        .nenText(.sm)
+                        .foregroundStyle(NenColor.textMuted)
+                        .padding(.top, NenSpacing.s5)
+                }
+            case .quote(let text, let speaker):
+                QuoteMark(size: LibraryMetrics.stageQuoteMarkSize, height: LibraryMetrics.stageQuoteMarkHeight)
+                Text(text)
+                    .nenText(.title)
+                    .foregroundStyle(NenColor.text)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let speaker {
+                    Text(speaker)
+                        .nenText(.sm)
+                        .foregroundStyle(NenColor.textMuted)
+                        .padding(.top, NenSpacing.s5)
+                }
+            default:
+                EmptyView()
+            }
+        }
+        .frame(width: width - padding * 2, alignment: .leading)
+        .padding(padding)
+        .background(cardShape.fill(NenColor.bg))
+        .overlay { CardRing() }
     }
 }
