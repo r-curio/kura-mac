@@ -75,6 +75,12 @@ struct LibraryStore: Sendable {
         item.originalFilename.map { folderURL(for: item.id).appending(path: $0, directoryHint: .notDirectory) }
     }
 
+    /// The original, then the extra files, in order.
+    func fileURLs(for item: Item) -> [URL] {
+        ([item.originalFilename].compactMap { $0 } + (item.extraFilenames ?? []))
+            .map { folderURL(for: item.id).appending(path: $0, directoryHint: .notDirectory) }
+    }
+
     func spaceURL(for spaceID: UUID) -> URL {
         spacesURL.appending(path: "\(spaceID.uuidString).json", directoryHint: .notDirectory)
     }
@@ -89,7 +95,7 @@ struct LibraryStore: Sendable {
     /// The sidecar is written last, so a folder without `item.json` is an unfinished
     /// save (or one still syncing) and is ignored by readers.
     @discardableResult
-    func create(_ item: Item, original: URL? = nil, cover: URL? = nil, icon: URL? = nil) async throws -> Item {
+    func create(_ item: Item, original: URL? = nil, cover: URL? = nil, icon: URL? = nil, extras: [URL] = []) async throws -> Item {
         let fileManager = FileManager.default
         let folder = folderURL(for: item.id)
         guard !fileManager.fileExists(atPath: folder.path) else {
@@ -122,6 +128,13 @@ struct LibraryStore: Sendable {
                 }
             } else if let icon {
                 try? Thumbnailer.makeIcon(from: icon, to: iconURL(for: item.id))
+            }
+            item.extraFilenames = nil
+            for (index, extra) in extras.enumerated() {
+                let ext = extra.pathExtension.lowercased()
+                let filename = "extra-\(index + 1)" + (ext.isEmpty ? "" : ".\(ext)")
+                try fileManager.copyItem(at: extra, to: folder.appending(path: filename, directoryHint: .notDirectory))
+                item.extraFilenames = (item.extraFilenames ?? []) + [filename]
             }
             return try write(item)
         } catch {

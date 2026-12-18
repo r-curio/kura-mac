@@ -311,6 +311,41 @@ struct BrowserTests {
         #expect(item.source.url?.absoluteString == "https://example.com/brush")
     }
 
+    @Test func aPostKeepsAllItsPhotos() async throws {
+        let session = session()
+        let page = "https://bsky.app/profile/jane.bsky.social/post/3abc"
+        _ = await session.reply(to: [
+            "type": "save", "kind": "post", "title": "Jane", "text": "Three studies in ochre", "pageURL": .string(page),
+            "post": ["site": "Bluesky", "handle": "@jane.bsky.social", "postedAt": "2026-12-01T09:30:00.000Z"],
+        ])
+        let photos = try [picture(.jpeg, width: 40), picture(width: 50), picture(width: 60)]
+        let reply = await finish([("original", photos[0]), ("extra", photos[1]), ("extra", Data("<html>".utf8)), ("extra", photos[2])], in: session)
+        #expect(reply["type"] == "saved")
+        #expect(reply["thumbnail"] != nil)
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .post)
+        #expect(item.title == "Jane")
+        #expect(item.text == "Three studies in ochre")
+        #expect(item.post == PostDetails(site: "Bluesky", handle: "@jane.bsky.social", postedAt: try Date("2026-12-01T09:30:00Z", strategy: .iso8601)))
+        // What isn't a picture is left out.
+        #expect(item.originalFilename == "original.jpeg")
+        #expect(item.extraFilenames == ["extra-1.png", "extra-2.png"])
+        #expect(try store.fileURLs(for: item).map { try Data(contentsOf: $0) } == photos)
+        #expect(CardContent(item: item, aspectRatio: 1) == .post(text: "Three studies in ochre", author: "Jane", site: "Bluesky", aspectRatio: 1, photos: 3))
+
+        _ = await session.reply(to: ["type": "save", "kind": "post", "text": "x", "pageURL": .string(page + "#reply"), "post": ["site": "Bluesky"]])
+        #expect(await finish(in: session)["type"] == "duplicate")
+    }
+
+    @Test func onlyPostsHaveExtraFiles() async throws {
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "file", "pageURL": "https://example.com"])
+        #expect(await session.reply(to: ["type": "file", "role": "extra"]) == ["type": "failed", "reason": "invalid"])
+        // A post needs words or a picture.
+        _ = await session.reply(to: ["type": "save", "kind": "post", "pageURL": "https://example.com/p", "post": ["site": "X"]])
+        #expect(await finish(in: session) == ["type": "failed", "reason": "invalid"])
+    }
+
     // MARK: - Tags and note
 
     /// The browser saves from its own process, which the app's own lock can't see.

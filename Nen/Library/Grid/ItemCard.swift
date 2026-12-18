@@ -22,6 +22,8 @@ struct ItemCard: View {
                 TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false, width: width)
             case .colour(let hex):
                 SwatchCard(hex: hex, width: width)
+            case .post(let text, let author, let site, let ratio, let photos):
+                PostCard(item: item, text: text, author: author, site: site, url: picture?.url, aspectRatio: ratio, photos: photos, width: width)
             }
         }
         .frame(width: width)
@@ -179,6 +181,70 @@ private struct SwatchCard: View {
             }
             .clipShape(cardShape)
             .overlay(PictureEdge())
+    }
+}
+
+/// A post: its first photo, its words, then who posted it and where.
+private struct PostCard: View {
+    let item: Item
+    let text: String
+    let author: String
+    let site: String?
+    let url: URL?
+    let aspectRatio: CGFloat?
+    let photos: Int
+    let width: CGFloat
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: .zero) {
+            if let aspectRatio {
+                CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? NenColor.border, width: width)
+                    .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
+                    .clipped()
+                    .overlay(alignment: .topLeading) {
+                        // There are more to see in the detail view.
+                        if photos > 1 {
+                            Text(verbatim: "\(photos)")
+                                .nenText(NenTextStyle.xs.weight(.medium))
+                                .foregroundStyle(NenColor.text)
+                                .frame(minWidth: NenSpacing.s5, minHeight: NenSpacing.s5)
+                                .background(Capsule().fill(NenColor.bg))
+                                .padding(NenSpacing.s3)
+                        }
+                    }
+            }
+            VStack(alignment: .leading, spacing: NenSpacing.s2) {
+                if !text.isEmpty {
+                    Text(text)
+                        .nenText(.base)
+                        .foregroundStyle(NenColor.text)
+                        .lineLimit(LibraryMetrics.postLineLimit)
+                        .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
+                }
+                HStack(spacing: NenSpacing.s2) {
+                    Text(author)
+                        .nenText(NenTextStyle.sm.weight(.medium))
+                        .foregroundStyle(NenColor.text)
+                        .layoutPriority(1)
+                    if let site {
+                        Text(site)
+                            .nenText(.sm)
+                            .foregroundStyle(NenColor.textMuted)
+                    }
+                }
+                .lineLimit(1)
+                .frame(height: NenTextStyle.sm.height(lines: 1))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(LibraryMetrics.cardPadding)
+        }
+        .background(NenColor.bg)
+        .clipShape(cardShape)
+        .overlay {
+            RoundedRectangle(cornerRadius: NenRadius.md + NenStroke.hairline, style: .continuous)
+                .strokeBorder(NenColor.ring, lineWidth: NenStroke.hairline)
+                .padding(-NenStroke.hairline)
+        }
     }
 }
 

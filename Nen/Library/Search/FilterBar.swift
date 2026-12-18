@@ -149,6 +149,7 @@ extension ItemType {
         case .quote: String(localized: "Quote")
         case .note: String(localized: "Note")
         case .colour: String(localized: "Colour")
+        case .post: String(localized: "Post")
         }
     }
 
@@ -163,6 +164,7 @@ extension ItemType {
         case .quote: .quoteLeftLine
         case .note: .documentLine
         case .colour: .palette2Line
+        case .post: .chat3Line
         }
     }
 }

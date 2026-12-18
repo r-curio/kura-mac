@@ -10,7 +10,8 @@ import UniformTypeIdentifiers
 ///     save   kind, title, pageURL, text     starts a save. A link can have `structuredData`, the page's
 ///                                           JSON-LD blocks, and `meta`, its meta tags by name. `kind` is file, link, quote or colour, whose
 ///                                           text is a hex code. A file with `screenshot` true is one
-///     file   role                           starts a file: original, cover or icon
+///     file   role                           starts a file: original, cover, icon, or extra, which a post
+///                                           can send several of, for its other photos
 ///     data   base64, ack                    its next piece. Answered with `more` only if `ack` is true
 ///     end                                   saved, duplicate or failed
 ///     tags                                  every tag in the library, most used first
@@ -40,6 +41,8 @@ actor BrowserSession {
         case link
         case quote
         case colour
+        /// From a social site. `post` holds its site, handle and when it was posted.
+        case post
     }
 
     private enum Role: String {
@@ -47,7 +50,17 @@ actor BrowserSession {
         /// A picture for a video that macOS can't read.
         case cover
         case icon
+        /// A post's other photos, in order. The only role that can come more than once.
+        case extra
     }
+
+    private enum Slot: Equatable {
+        case role(Role)
+        case extra(Int)
+    }
+
+    /// A post's photos, the original included.
+    private static let maxPostFiles = 20
 
     private struct Incoming {
         var kind: Kind
@@ -58,7 +71,23 @@ actor BrowserSession {
         var pageURL: URL?
         var folder: URL
         var files: [Role: IncomingFile] = [:]
-        var current: Role?
+        var extras: [IncomingFile] = []
+        var current: Slot?
+        var post: PostDetails?
+
+        func file(at slot: Slot) -> IncomingFile? {
+            switch slot {
+            case .role(let role): files[role]
+            case .extra(let index): extras.indices.contains(index) ? extras[index] : nil
+            }
+        }
+
+        mutating func setFile(_ file: IncomingFile, at slot: Slot) {
+            switch slot {
+            case .role(let role): files[role] = file
+            case .extra(let index): if extras.indices.contains(index) { extras[index] = file }
+            }
+        }
     }
 
     private struct IncomingFile {
@@ -133,7 +162,7 @@ actor BrowserSession {
     /// Throws away a file that never finished arriving.
     func close() {
         guard let incoming else { return }
-        incoming.files.values.forEach { try? $0.handle.close() }
+        (Array(incoming.files.values) + incoming.extras).forEach { try? $0.handle.close() }
         try? FileManager.default.removeItem(at: incoming.folder)
         self.incoming = nil
     }
@@ -158,30 +187,43 @@ actor BrowserSession {
             title: String(title.prefix(Self.maxTitleLength)),
             text: String((fields["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxTextLength)),
             pageURL: fields["pageURL"]?.string.flatMap(URL.init(string:)).flatMap(PasteboardImport.webAddress),
-            folder: folder
+            folder: folder,
+            post: Self.post(fields["post"])
         )
     }
 
     private func startFile(_ fields: [String: JSONValue]) throws {
-        guard var current = incoming, let role = fields["role"]?.string.flatMap(Role.init), current.files[role] == nil else { throw Failure.invalid }
+        guard var current = incoming, let role = fields["role"]?.string.flatMap(Role.init) else { throw Failure.invalid }
+        if role == .extra {
+            guard current.kind == .post, current.extras.count < Self.maxPostFiles - 1 else { throw Failure.invalid }
+        } else if current.files[role] != nil {
+            throw Failure.invalid
+        }
         // No extension: what it is comes from its contents, never from what the web page says.
-        let url = current.folder.appending(path: role.rawValue, directoryHint: .notDirectory)
+        let name = role == .extra ? "extra-\(current.extras.count + 1)" : role.rawValue
+        let url = current.folder.appending(path: name, directoryHint: .notDirectory)
         try Data().write(to: url)
-        current.files[role] = IncomingFile(url: url, handle: try FileHandle(forWritingTo: url))
-        current.current = role
+        let file = IncomingFile(url: url, handle: try FileHandle(forWritingTo: url))
+        if role == .extra {
+            current.extras.append(file)
+            current.current = .extra(current.extras.count - 1)
+        } else {
+            current.files[role] = file
+            current.current = .role(role)
+        }
         incoming = current
     }
 
     /// Problems are kept for `finish()`, since the extension isn't listening until then.
     private func receive(_ fields: [String: JSONValue]) {
-        guard let role = incoming?.current, var file = incoming?.files[role], file.failure == nil else { return }
-        defer { incoming?.files[role] = file }
+        guard let slot = incoming?.current, var file = incoming.flatMap({ $0.file(at: slot) }), file.failure == nil else { return }
+        defer { incoming?.setFile(file, at: slot) }
         guard let data = fields["base64"]?.string.flatMap({ Data(base64Encoded: $0) }) else {
             file.failure = .invalid
             return
         }
         // Videos have no limit, and show what they are in their first bytes.
-        if file.byteCount == 0, role == .original { file.hasNoLimit = FileSniffer.videoType(data.prefix(1024)) != nil }
+        if file.byteCount == 0, slot == .role(.original) { file.hasNoLimit = FileSniffer.videoType(data.prefix(1024)) != nil }
         file.byteCount += Int64(data.count)
         guard file.hasNoLimit || file.byteCount <= maxByteCount else {
             file.failure = .tooLarge
@@ -198,12 +240,13 @@ actor BrowserSession {
     private func finish() async throws -> JSONValue {
         guard let current = incoming else { throw Failure.invalid }
         defer { close() }
-        try current.files.values.forEach { try $0.handle.close() }
+        try (Array(current.files.values) + current.extras).forEach { try $0.handle.close() }
         switch current.kind {
         case .file: return try await finishFile(current)
         case .link: return try await finishLink(current)
         case .quote: return try await finishQuote(current)
         case .colour: return try await finishColour(current)
+        case .post: return try await finishPost(current)
         }
     }
 
@@ -280,6 +323,47 @@ actor BrowserSession {
         }
         guard !blocks.isEmpty || !meta.isEmpty else { return nil }
         return LinkDetails.read(structuredData: blocks, meta: meta)
+    }
+
+    /// Its photos or video are kept whatever they are, as long as Nen can show them. A post that can't
+    /// be read is saved by the extension as a link instead.
+    private func finishPost(_ current: Incoming) async throws -> JSONValue {
+        guard let url = current.pageURL, let post = current.post else { throw Failure.invalid }
+        if let existing = try store.allItems().first(where: { $0.type == .post && $0.source.url.map(Self.isSame(url)) == true }) {
+            return saved(existing, as: "duplicate")
+        }
+        var media: [URL] = []
+        for file in [current.files[.original]].compactMap({ $0 }) + current.extras {
+            if let failure = file.failure, failure != .tooLarge { throw failure }
+            guard file.failure == nil, file.byteCount > 0,
+                  let candidate = plan(for: file.url, pageURL: nil), [.image, .gif, .video].contains(candidate.item.type),
+                  case .file(_, let fileExtension)? = candidate.original else { continue }
+            let named = file.url.appendingPathExtension(fileExtension)
+            try FileManager.default.moveItem(at: file.url, to: named)
+            media.append(named)
+        }
+        guard !current.text.isEmpty || !media.isEmpty else { throw Failure.invalid }
+        var item = Item(type: .post, title: current.title, text: current.text.isEmpty ? nil : current.text, source: source(url))
+        item.post = post
+        let cover = current.files[.cover].flatMap { picture(in: $0) }
+        return saved(try await store.create(item, original: media.first, cover: cover, extras: Array(media.dropFirst())), as: "saved")
+    }
+
+    /// ISO 8601, with or without fractions of a second, as JavaScript writes it.
+    static func date(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: text) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)
+    }
+
+    private static func post(_ value: JSONValue?) -> PostDetails? {
+        guard let fields = value?.object, let site = fields["site"]?.string, !site.isEmpty else { return nil }
+        let handle = fields["handle"]?.string.map { String($0.prefix(maxTitleLength)) }
+        let date = fields["postedAt"]?.string.flatMap(Self.date)
+            ?? fields["postedAt"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
+        return PostDetails(site: String(site.prefix(40)), handle: handle?.isEmpty == true ? nil : handle, postedAt: date?.wholeSeconds)
     }
 
     private func finishColour(_ current: Incoming) async throws -> JSONValue {
