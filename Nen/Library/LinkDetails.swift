@@ -155,7 +155,9 @@ struct LinkDetails: Codable, Hashable, Sendable {
         guard let last = digits.lastIndex(where: { $0 == "." || $0 == "," }) else { return Double(digits) }
         let after = digits.distance(from: last, to: digits.endIndex) - 1
         let hasBoth = digits.contains(".") && digits.contains(",")
-        let isDecimal = hasBoth || digits[last] == "." || after <= 2
+        // Several of the same mark can only be separating thousands.
+        let isOnly = digits.filter { $0 == digits[last] }.count == 1
+        let isDecimal = hasBoth || (isOnly && (digits[last] == "." || after <= 2))
         let decimals = isDecimal ? String(digits[digits.index(after: last)...]) : ""
         if isDecimal { digits = String(digits[..<last]) }
         digits.removeAll { $0 == "." || $0 == "," }

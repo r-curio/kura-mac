@@ -61,7 +61,7 @@ struct LinkDetailsTests {
         #expect(LinkDetails.duration("PT0M") == nil)
     }
 
-    @Test(arguments: [("19,99", 19.99), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1,234", 1234), ("48", 48), ("$ 12.5", 12.5), ("12.500", 12.5)])
+    @Test(arguments: [("19,99", 19.99), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1,234", 1234), ("48", 48), ("$ 12.5", 12.5), ("12.500", 12.5), ("1.234.567", 1_234_567), ("1,234,567", 1_234_567)])
     func pricesReadWhicheverMarkIsTheDecimal(text: String, value: Double) {
         #expect(LinkDetails.number(text) == value)
     }
