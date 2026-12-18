@@ -3,6 +3,9 @@ import { canSave, hexColour, prepare, screenshot } from "./page.js";
 import { area, fullPage, visible } from "./shots.js";
 
 const MENU_ID = "save-to-nen";
+const YOUTUBE_PAGE = "save-youtube-page";
+const YOUTUBE_LINK = "save-youtube-link";
+const YOUTUBE_VIDEOS = ["*://*.youtube.com/watch*", "*://*.youtube.com/shorts/*", "*://*.youtube.com/live/*", "*://youtu.be/*"];
 /** Saves quicker than this go straight to "Saved", without flashing "Saving" first. */
 const SAVING_DELAY = 600;
 const EDIT_TIMEOUT = 15_000;
@@ -16,6 +19,9 @@ chrome.runtime.onInstalled.addListener(() => {
       title: "Save to Nen",
       contexts: ["page", "frame", "selection", "link", "image", "video"],
     });
+    const title = "Save YouTube video to Nen";
+    chrome.contextMenus.create({ id: YOUTUBE_PAGE, title, contexts: ["page", "video"], documentUrlPatterns: YOUTUBE_VIDEOS });
+    chrome.contextMenus.create({ id: YOUTUBE_LINK, title, contexts: ["link"], targetUrlPatterns: YOUTUBE_VIDEOS });
     // The saves that need a choice first, on the toolbar button's own menu.
     for (const [id, title] of Object.entries(ACTION_MENU)) chrome.contextMenus.create({ id, title, contexts: ["action"] });
   });
@@ -33,6 +39,15 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   if (tab?.id === undefined) return;
   if (ACTION_MENU[info.menuItemId]) {
     void useTool(info.menuItemId, tab);
+    return;
+  }
+  if (info.menuItemId === YOUTUBE_PAGE || info.menuItemId === YOUTUBE_LINK) {
+    const isLink = info.menuItemId === YOUTUBE_LINK;
+    void save(tab.id, {
+      what: "youtube",
+      pageURL: isLink ? info.linkUrl : info.pageUrl ?? tab.url,
+      pageTitle: isLink ? "" : tab.title,
+    });
     return;
   }
   if (info.menuItemId !== MENU_ID) return;

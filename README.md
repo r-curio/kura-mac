@@ -49,6 +49,8 @@ Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
 
 A page is saved as a link with its picture: the video's from YouTube, Vimeo, TikTok and Loom, else the one it shares, else a screenshot of what is on screen. A link to a page that isn't open is read by Nen itself. Videos are saved whole, whatever their size, unless the site streams them in pieces, when the page is saved instead. Pages Chrome keeps extensions out of, like PDFs and the Chrome Web Store, show how the save went on the Nen button.
 
+To keep a YouTube video for offline playback, right-click a YouTube video page or a link to a video and choose **Save YouTube video to Nen**. The first time, install the local download tools with `brew install yt-dlp ffmpeg deno`. Nen saves a finished MP4 with the YouTube source URL in Unsorted. This action takes one video at a time. The regular **Save to Nen** action saves a bookmark.
+
 Chrome starts Nen itself for each save (native messaging), so Nen doesn't have to be open and there is no server. The code is in `Nen/Browser/`; `BrowserSession` lists the messages. Only the extension whose id is in `BrowserConnection` can connect. The id follows from `key` in `extension/manifest.json`, so when the Chrome Web Store gives the published extension its own key, update both.
 
 ## Repo layout

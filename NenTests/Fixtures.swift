@@ -75,8 +75,8 @@ enum Fixtures {
     }
 
     /// A one-second H.264 movie of a flat colour.
-    static func writeMovie(width: Int = 320, height: Int = 240, to url: URL) async throws {
-        let writer = try AVAssetWriter(outputURL: url, fileType: .mov)
+    static func writeMovie(width: Int = 320, height: Int = 240, fileType: AVFileType = .mov, to url: URL) async throws {
+        let writer = try AVAssetWriter(outputURL: url, fileType: fileType)
         let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
             AVVideoCodecKey: AVVideoCodecType.h264,
             AVVideoWidthKey: width,

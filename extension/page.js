@@ -13,6 +13,8 @@ export async function prepare(tabId, request) {
       return prepareImage(tabId, request);
     case "video":
       return prepareVideo(tabId, request);
+    case "youtube":
+      return { what: "video", message: { type: "youtube", pageURL: request.pageURL, title: request.pageTitle ?? "" }, files: [] };
     case "link":
       return prepareLink(tabId, request);
     case "quote":
