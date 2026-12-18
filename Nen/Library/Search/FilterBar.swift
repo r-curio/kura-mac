@@ -144,6 +144,7 @@ extension ItemType {
         case .screenshot: String(localized: "Screenshot")
         case .gif: String(localized: "GIF")
         case .video: String(localized: "Video")
+        case .pdf: String(localized: "PDF")
         case .link: String(localized: "Link")
         case .quote: String(localized: "Quote")
         case .note: String(localized: "Note")
@@ -156,6 +157,7 @@ extension ItemType {
         case .screenshot: .screenshotLine
         case .gif: .filmLine
         case .video: .videoLine
+        case .pdf: .pdfLine
         case .link: .linkLine
         case .quote: .quoteLeftLine
         case .note: .documentLine

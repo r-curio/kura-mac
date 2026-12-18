@@ -4,7 +4,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Makes the `thumbnail.jpg` shown in the grid, from an image, a GIF (first frame) or a video (first frame).
+/// Makes the `thumbnail.jpg` shown in the grid, from an image, a GIF or video (first frame) or a PDF (first page).
 enum Thumbnailer {
     /// Longest side in pixels. Enough for a wide grid column on a Retina display.
     static let maxPixelSize = 800
@@ -18,7 +18,7 @@ enum Thumbnailer {
     /// Whether a thumbnail can be made from the file at `url`, judged by its extension.
     static func canMakeThumbnail(from url: URL) -> Bool {
         guard let type = UTType(filenameExtension: url.pathExtension) else { return false }
-        return type.conforms(to: .image) || type.conforms(to: .movie)
+        return type.conforms(to: .image) || type.conforms(to: .movie) || type.conforms(to: .pdf)
     }
 
     static func makeThumbnail(from source: URL, to destination: URL, maxPixelSize: Int = maxPixelSize) async throws {
@@ -29,6 +29,9 @@ enum Thumbnailer {
         if SVGImage.isSVG(source) {
             guard let drawing = SVGImage.image(at: source, maxPixelSize: maxPixelSize) else { throw ThumbnailError.unreadable }
             image = drawing
+        } else if type.conforms(to: .pdf) {
+            guard let page = PDFCover.image(at: source, maxPixelSize: maxPixelSize) else { throw ThumbnailError.unreadable }
+            image = page
         } else if type.conforms(to: .image) {
             image = try imageThumbnail(from: source, maxPixelSize: maxPixelSize)
         } else if type.conforms(to: .movie) {
@@ -60,6 +63,16 @@ enum Thumbnailer {
         generator.maximumSize = CGSize(width: maxPixelSize, height: maxPixelSize)
         generator.requestedTimeToleranceAfter = CMTime(seconds: 1, preferredTimescale: 600)
         return try await generator.image(at: .zero).image
+    }
+
+    /// A site's icon, small, with its transparency kept.
+    static func makeIcon(from source: URL, to destination: URL, pixelSize: Int = 64) throws {
+        guard let image = ThumbnailCache.decode(source, maxPixelSize: pixelSize) else { throw ThumbnailError.unreadable }
+        guard let file = CGImageDestinationCreateWithURL(destination as CFURL, UTType.png.identifier as CFString, 1, nil) else {
+            throw ThumbnailError.writeFailed
+        }
+        CGImageDestinationAddImage(file, image, nil)
+        guard CGImageDestinationFinalize(file) else { throw ThumbnailError.writeFailed }
     }
 
     /// JPEG has no alpha, so transparent pixels are drawn onto white, matching Nen's page.

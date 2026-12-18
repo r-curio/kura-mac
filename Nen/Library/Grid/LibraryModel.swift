@@ -34,6 +34,8 @@ struct LibrarySnapshot: Equatable, Sendable {
     var trashed: [Item] = []
     /// Each picture's size in pixels, from the index. Empty without one.
     var pixelSizes: [UUID: PixelSize] = [:]
+    /// The site's icon, for links with no picture.
+    var icons: [UUID: URL] = [:]
 
     static let empty = LibrarySnapshot(items: [], spaces: [], pictures: [:])
 
@@ -43,16 +45,19 @@ struct LibrarySnapshot: Equatable, Sendable {
         let (items, trashed) = try store.readItems()
         let spaces = try store.allSpaces()
         var pictures: [UUID: CardPicture] = [:]
+        var icons: [UUID: URL] = [:]
         for item in items + trashed where item.type.isVisual || item.type == .link {
             if let picture = known[item.id] {
                 pictures[item.id] = picture
             } else if let picture = store.cardPicture(for: item) {
                 pictures[item.id] = picture
+            } else if item.type == .link, FileManager.default.fileExists(atPath: store.iconURL(for: item.id).path) {
+                icons[item.id] = store.iconURL(for: item.id)
             }
         }
         // After reading the items, so the index is never behind what the grid shows.
         let pixelSizes = index?.syncedPixelSizes() ?? [:]
-        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes)
+        return LibrarySnapshot(items: items, spaces: spaces, pictures: pictures, trashed: trashed, pixelSizes: pixelSizes, icons: icons)
     }
 }
 
@@ -82,6 +87,7 @@ enum ImageMetrics {
     /// The size the image is displayed at, read the same way.
     static func pixelSize(of url: URL) -> PixelSize? {
         if SVGImage.isSVG(url) { return SVGImage.pixelSize(of: url) }
+        if PDFCover.isPDF(url) { return PDFCover.pixelSize(of: url) }
         guard
             let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -349,6 +355,10 @@ final class LibraryModel {
 
     func picture(for item: Item) -> CardPicture? {
         snapshot.pictures[item.id]
+    }
+
+    func icon(for item: Item) -> URL? {
+        snapshot.icons[item.id]
     }
 
     /// Falls back to All when the selected Space is deleted, and to the list of tags when the

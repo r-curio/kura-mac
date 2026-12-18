@@ -50,8 +50,11 @@ struct ItemFileActions: View {
     let item: Item
 
     var body: some View {
+        if item.type == .link, let url = item.source.url {
+            Button("Copy link") { ItemPasteboard.copy(url.absoluteString) }
+        }
         if let original = model.store?.originalURL(for: item) {
-            Button("Copy") { ItemPasteboard.copyFile(at: original) }
+            Button(item.type == .link ? "Copy picture" : "Copy") { ItemPasteboard.copyFile(at: original) }
             Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([original]) }
         }
         Divider()

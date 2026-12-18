@@ -133,7 +133,7 @@ struct CardSizingTests {
         for type in ItemType.allCases {
             let content = CardContent(item: Item(type: type, title: "Title", text: "Words"), aspectRatio: 1)
             switch (type, content) {
-            case (.image, .picture), (.screenshot, .picture), (.gif, .picture), (.video, .picture),
+            case (.image, .picture), (.screenshot, .picture), (.gif, .picture), (.video, .picture), (.pdf, .picture),
                  (.link, .link), (.quote, .quote), (.note, .note):
                 break
             default:

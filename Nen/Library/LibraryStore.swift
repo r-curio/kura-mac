@@ -6,6 +6,7 @@ import os
 ///     <root>/
 ///       Items/<item id>/original.<ext>   the saved file, written once
 ///       Items/<item id>/thumbnail.jpg    made from the original
+///       Items/<item id>/icon.png         a link's site icon, when it has no picture
 ///       Items/<item id>/item.json        the sidecar, the only file edits touch
 ///       Spaces/<space id>.json           one file per Space
 ///
@@ -18,6 +19,7 @@ struct LibraryStore: Sendable {
 
     static let sidecarFilename = "item.json"
     static let thumbnailFilename = "thumbnail.jpg"
+    static let iconFilename = "icon.png"
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Library")
     /// Held while an edit reads, changes and writes a sidecar, and while an item is removed, so an
@@ -65,6 +67,10 @@ struct LibraryStore: Sendable {
         folderURL(for: itemID).appending(path: Self.thumbnailFilename, directoryHint: .notDirectory)
     }
 
+    func iconURL(for itemID: UUID) -> URL {
+        folderURL(for: itemID).appending(path: Self.iconFilename, directoryHint: .notDirectory)
+    }
+
     func originalURL(for item: Item) -> URL? {
         item.originalFilename.map { folderURL(for: item.id).appending(path: $0, directoryHint: .notDirectory) }
     }
@@ -76,12 +82,14 @@ struct LibraryStore: Sendable {
     // MARK: - Items
 
     /// Saves a new item. If `original` is given, it is copied into the item's folder
-    /// and a thumbnail and colour palette are made from it when it is an image, GIF or video.
+    /// and a thumbnail and colour palette are made from it when it is an image, GIF, video or PDF.
+    /// `cover` is a picture to use when none can be made, as for videos macOS can't read.
+    /// `icon` is a site's icon, for a link without a picture.
     ///
     /// The sidecar is written last, so a folder without `item.json` is an unfinished
     /// save (or one still syncing) and is ignored by readers.
     @discardableResult
-    func create(_ item: Item, original: URL? = nil) async throws -> Item {
+    func create(_ item: Item, original: URL? = nil, cover: URL? = nil, icon: URL? = nil) async throws -> Item {
         let fileManager = FileManager.default
         let folder = folderURL(for: item.id)
         guard !fileManager.fileExists(atPath: folder.path) else {
@@ -105,17 +113,49 @@ struct LibraryStore: Sendable {
                     } catch {
                         // The item is still worth keeping; the grid falls back to the original.
                         Self.logger.error("Could not make a thumbnail for \(item.id): \(error)")
+                        if let cover { try? await Thumbnailer.makeThumbnail(from: cover, to: thumbnailURL(for: item.id)) }
                     }
                     // Empty when there is no thumbnail to read; `PaletteBackfill` tries again later.
                     if item.palette.isEmpty {
                         item.palette = PaletteExtractor.palette(fromImageAt: thumbnailURL(for: item.id))
                     }
                 }
+            } else if let icon {
+                try? Thumbnailer.makeIcon(from: icon, to: iconURL(for: item.id))
             }
             return try write(item)
         } catch {
             try? fileManager.removeItem(at: folder)
             throw error
+        }
+    }
+
+    /// Gives a saved link what was read from its page: a title if it has none, and its lead picture or
+    /// else the site's icon. A link is saved before its page is read, and this only ever adds to it.
+    func fillLink(itemID: UUID, title: String, picture: URL?, icon: URL?) async throws {
+        let existing = try item(id: itemID)
+        guard existing.type == .link, existing.originalFilename == nil else { return }
+        var filename: String?
+        if let picture {
+            let name = "original.\(picture.pathExtension.lowercased())"
+            let original = folderURL(for: itemID).appending(path: name, directoryHint: .notDirectory)
+            do {
+                try FileManager.default.copyItem(at: picture, to: original)
+                try await Thumbnailer.makeThumbnail(from: original, to: thumbnailURL(for: itemID))
+                filename = name
+            } catch {
+                try? FileManager.default.removeItem(at: original)
+            }
+        }
+        if filename == nil, let icon { try? Thumbnailer.makeIcon(from: icon, to: iconURL(for: itemID)) }
+        let palette = filename == nil ? [] : PaletteExtractor.palette(fromImageAt: thumbnailURL(for: itemID))
+        try locked {
+            var item = try item(id: itemID)
+            if item.title.isEmpty { item.title = title }
+            item.originalFilename = filename
+            if item.palette.isEmpty { item.palette = palette }
+            item.modifiedAt = .now
+            try write(item)
         }
     }
 

@@ -18,7 +18,7 @@ export async function loadImage(tabId, { imageURL, frameId, pageURL }) {
   return { blob, title: found?.alt };
 }
 
-async function run(target, func, args) {
+export async function run(target, func, args = []) {
   try {
     const [injection] = await chrome.scripting.executeScript({ target, func, args });
     return injection?.result ?? undefined;
@@ -31,21 +31,40 @@ async function fromDataURL(url) {
   return url ? (await fetch(url)).blob() : undefined;
 }
 
-async function download(url, pageURL) {
+/** The file at `url`, as the page would get it, or `undefined` when there is only an error or sign-in page. */
+export async function download(url, pageURL) {
   if (url.startsWith("blob:")) return undefined;
   if (url.startsWith("data:")) return fromDataURL(url);
-  const finish = await sendReferrer(url, pageURL);
+  const opened = await openFile(url, pageURL);
+  if (!opened) return undefined;
   try {
-    const response = await fetch(url, { credentials: "include" });
-    if (!response.ok) return undefined;
-    const blob = await response.blob();
-    // A sign-in or error page in place of the picture.
-    return blob.size > 0 && !blob.type.startsWith("text/html") ? blob : undefined;
+    const blob = await opened.response.blob();
+    return blob.size > 0 ? blob : undefined;
   } catch {
     return undefined;
   } finally {
-    await finish();
+    await opened.finish();
   }
+}
+
+/**
+ * Starts loading `url` without reading it, for files too long to hold in memory. Call `finish` once
+ * the body has been read.
+ */
+export async function openFile(url, pageURL) {
+  if (!/^(https?|file):/.test(url)) return undefined;
+  const finish = await sendReferrer(url, pageURL);
+  try {
+    const response = await fetch(url, { credentials: "include" });
+    // A sign-in or error page in place of the file.
+    if (response.ok && response.body && !response.headers.get("content-type")?.startsWith("text/html")) {
+      return { response, finish };
+    }
+  } catch {
+    // Not allowed, or not there.
+  }
+  await finish();
+  return undefined;
 }
 
 // MARK: - Referrer

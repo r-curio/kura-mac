@@ -67,7 +67,7 @@ struct ImportPlan: Equatable, Sendable {
 
 /// Turns what was dropped or pasted into items, following the same rules wherever it lands.
 enum PasteboardImport {
-    /// Pictures, GIFs and text files are capped at about 100 MB. Videos have no limit.
+    /// Pictures, GIFs, PDFs and text files are capped at about 100 MB. Videos have no limit.
     static let maxByteCount: Int64 = 100_000_000
 
     static func plan(
@@ -114,7 +114,8 @@ enum PasteboardImport {
                     // An SVG can come as .xml, and is only drawn when its name says what it is.
                     let fileExtension = ownExtension.isEmpty || fileType == .svg ? fileType?.preferredFilenameExtension ?? "" : ownExtension
                     plan.candidates.append(ImportCandidate(
-                        item: item(type, url: url),
+                        // Pictures are known by how they look, but a document by its name.
+                        item: item(type, title: type == .pdf ? file.url.deletingPathExtension().lastPathComponent : "", url: url),
                         original: .file(file.url, fileExtension: fileExtension)
                     ))
                 case .text:
@@ -135,7 +136,7 @@ enum PasteboardImport {
                 plan.refusals.append(.tooLarge(name: nil))
                 return plan
             }
-            guard let type = pictureType(for: image.type), type != .video else {
+            guard let type = pictureType(for: image.type), type != .video, type != .pdf else {
                 plan.refusals.append(.nothingToSave)
                 return plan
             }
@@ -179,11 +180,12 @@ enum PasteboardImport {
         return nil
     }
 
-    /// The item type for a picture or video, or `nil` when Nen can't show it. Pictures must
+    /// The item type for a picture, video or PDF, or `nil` when Nen can't show it. Pictures must
     /// be a format ImageIO reads, or an SVG, so every saved picture gets a card.
     static func pictureType(for type: UTType) -> ItemType? {
         if type.conforms(to: .gif) { return .gif }
         if type.conforms(to: .svg) { return .image }
+        if type.conforms(to: .pdf) { return .pdf }
         if type.conforms(to: .image) {
             let readable = CGImageSourceCopyTypeIdentifiers() as? [String] ?? []
             return readable.contains(type.identifier) ? .image : nil
@@ -192,7 +194,7 @@ enum PasteboardImport {
         return nil
     }
 
-    private static func webAddress(_ url: URL) -> URL? {
+    static func webAddress(_ url: URL) -> URL? {
         guard let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https", url.host() != nil else {
             return nil
         }

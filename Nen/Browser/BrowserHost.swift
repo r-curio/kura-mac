@@ -22,12 +22,13 @@ enum BrowserHost {
 
         do {
             let session = BrowserSession(store: LibraryStore(rootURL: try LibraryStore.currentRootURL()), browser: browser())
+            // Also when a message can't be read, so no half-sent file is left behind.
+            defer { wait { await session.close() } }
             while let data = readMessage(from: .standardInput) {
                 let message = try JSONDecoder().decode(JSONValue.self, from: data)
                 guard let reply = wait({ await session.reply(to: message) }) else { continue }
                 try write(reply, to: FileHandle(fileDescriptor: output))
             }
-            wait { await session.close() }
             return 0
         } catch {
             log("Nen could not answer Chrome: \(error)")

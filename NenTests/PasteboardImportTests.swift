@@ -30,6 +30,7 @@ struct PasteboardImportTests {
         ("loop.gif", .gif),
         ("clip.mov", .video),
         ("clip.mp4", .video),
+        ("Report.pdf", .pdf),
     ])
     func filesBecomeItemsOfTheirType(name: String, type: ItemType) throws {
         let result = plan(PasteboardContents(files: [file(name)]), from: finder)
@@ -41,6 +42,11 @@ struct PasteboardImportTests {
         #expect(candidate.item.spaceIDs.isEmpty)
         #expect(candidate.item.source == ItemSource(appName: "Finder", bundleID: "com.apple.finder"))
         #expect(candidate.item.createdAt == now)
+    }
+
+    @Test func pdfsAreTitledByTheirFileName() throws {
+        let result = plan(PasteboardContents(files: [file("Annual Report.pdf")]))
+        #expect(try #require(result.candidates.first).item.title == "Annual Report")
     }
 
     @Test func plainTextFilesBecomeNotes() throws {
@@ -160,7 +166,7 @@ struct PasteboardImportTests {
 
     // MARK: - Refusals
 
-    @Test(arguments: ["Report.pdf", "Archive.zip", "Folder", "song.mp3"])
+    @Test(arguments: ["Notes.pages", "Archive.zip", "Folder", "song.mp3"])
     func unsupportedFilesAreRefused(name: String) {
         let result = plan(PasteboardContents(files: [file(name)]))
         #expect(result.candidates.isEmpty)
@@ -188,19 +194,19 @@ struct PasteboardImportTests {
     }
 
     @Test func supportedFilesAreSavedAlongsideRefusedOnes() {
-        let result = plan(PasteboardContents(files: [file("a.png"), file("b.pdf"), file("c.zip")]))
+        let result = plan(PasteboardContents(files: [file("a.png"), file("b.mp3"), file("c.zip")]))
         #expect(result.candidates.map(\.item.type) == [.image])
         #expect(result.refusals.count == 2)
         #expect(ImportFeedback(plan: result) == .message("Saved 1, couldn’t save 2 files"))
     }
 
     @Test func savingSomeAndRefusingOneNamesIt() {
-        let result = plan(PasteboardContents(files: [file("a.png"), file("b.gif"), file("Report.pdf")]))
-        #expect(ImportFeedback(plan: result) == .message("Saved 2, couldn’t save “Report.pdf”"))
+        let result = plan(PasteboardContents(files: [file("a.png"), file("b.gif"), file("Archive.zip")]))
+        #expect(ImportFeedback(plan: result) == .message("Saved 2, couldn’t save “Archive.zip”"))
     }
 
     @Test func refusingEveryFileSaysSo() {
-        let result = plan(PasteboardContents(files: [file("a.pdf"), file("b.zip")]))
+        let result = plan(PasteboardContents(files: [file("a.mp3"), file("b.zip")]))
         #expect(ImportFeedback(plan: result) == .message("Nen can’t save these files"))
     }
 

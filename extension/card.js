@@ -301,6 +301,8 @@
     summary(text) {
       const words = el("div", "words", el("p", "strong", text));
       if (this.data.title) words.append(el("p", "title", this.data.title));
+      // Quotes, and links Nen is still reading, have no picture yet.
+      if (!this.data.thumbnail) return el("div", "row message", words);
       return el("div", "row", drawThumbnail(this.data.thumbnail), words);
     }
 
@@ -310,12 +312,14 @@
 
     failure() {
       const { reason, request } = this.data;
+      const what = this.data.what ?? "image";
       if (reason === "missing") {
         const get = DOWNLOAD_URL && button("Get Nen", "button primary", () => open(DOWNLOAD_URL, "_blank", "noopener"));
         return this.message("Nen isn’t on this Mac", ...(get ? [get] : []));
       }
-      if (reason === "unsupported") return this.message("Nen can’t save this kind of image");
-      if (reason === "tooLarge") return this.message("This image is over 100 MB");
+      if (reason === "unsupported") return this.message(`Nen can’t save this kind of ${what}`);
+      if (reason === "tooLarge") return this.message(`This ${what} is over 100 MB`);
+      if (reason === "invalid") return this.message(`Nen can’t save this ${what}`);
       const retry = button("Try again", "button", async () => {
         retry.disabled = true;
         // Only fails when the extension was updated or removed since the page was opened.
@@ -323,7 +327,7 @@
         if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
         else this.close();
       });
-      return this.message("Couldn’t save this image", ...(request ? [retry] : []));
+      return this.message(`Couldn’t save this ${what}`, ...(request ? [retry] : []));
     }
 
     showExtra(...nodes) {

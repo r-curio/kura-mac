@@ -1,6 +1,8 @@
 import AVKit
+import PDFKit
 import SwiftUI
 import UniformTypeIdentifiers
+import WebKit
 
 /// The item itself, as large as fits: a picture, a playing GIF or video, or the words.
 struct ItemStage: View {
@@ -10,6 +12,16 @@ struct ItemStage: View {
     var body: some View {
         let original = model.store?.originalURL(for: item)
         switch item.type {
+        case .pdf where original != nil:
+            StagePDF(url: original!, page: item.source.url.flatMap(ItemDetailText.pageNumber))
+                // A new view for each item, so the last one's document never stays.
+                .id(item.id)
+                .clipShape(cardShape)
+        case .video where original.map(StageWebVideo.isNeeded) == true:
+            StageWebVideo(url: original!)
+                .id(item.id)
+                .clipShape(cardShape)
+                .aspectRatio(model.picture(for: item)?.aspectRatio, contentMode: .fit)
         case .video where original != nil:
             StageVideo(url: original!)
                 .clipShape(cardShape)
@@ -18,11 +30,11 @@ struct ItemStage: View {
         case .gif where original != nil:
             StageGIF(url: original!)
                 .frame(maxWidth: pointSize?.width, maxHeight: pointSize?.height)
-        case .image, .screenshot, .gif, .video:
-            StagePicture(original: item.type == .video ? nil : original, preview: model.picture(for: item)?.url)
+        case .image, .screenshot, .gif, .video, .pdf:
+            StagePicture(original: [.video, .pdf].contains(item.type) ? nil : original, preview: model.picture(for: item)?.url)
         case .link:
             if let picture = model.picture(for: item) {
-                StagePicture(original: nil, preview: picture.url)
+                StagePicture(original: original, preview: picture.url)
             } else {
                 StageText(text: item.title.isEmpty ? (item.source.url?.absoluteString ?? "") : item.title)
             }
@@ -117,6 +129,51 @@ private struct StageVideo: NSViewRepresentable {
     static func dismantleNSView(_ view: AVPlayerView, coordinator: ()) {
         view.player?.pause()
         view.player = nil
+    }
+}
+
+/// Every page, opened at the one it was saved from.
+private struct StagePDF: NSViewRepresentable {
+    let url: URL
+    let page: Int?
+
+    func makeNSView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.backgroundColor = .clear
+        view.pageShadowsEnabled = false
+        view.autoScales = true
+        view.document = PDFDocument(url: url)
+        if let page, let page = view.document?.page(at: page - 1) { view.go(to: page) }
+        return view
+    }
+
+    func updateNSView(_ view: PDFView, context: Context) {}
+}
+
+/// WebM, which AVFoundation can't play but WebKit can. Only this one file can be read, and nothing
+/// in it runs.
+private struct StageWebVideo: NSViewRepresentable {
+    let url: URL
+
+    static func isNeeded(for url: URL) -> Bool {
+        ["webm", "ogv", "ogm"].contains(url.pathExtension.lowercased())
+    }
+
+    func makeNSView(context: Context) -> WKWebView {
+        let configuration = WKWebViewConfiguration()
+        configuration.defaultWebpagePreferences.allowsContentJavaScript = false
+        configuration.websiteDataStore = .nonPersistent()
+        let view = WKWebView(frame: .zero, configuration: configuration)
+        view.loadFileURL(url, allowingReadAccessTo: url)
+        return view
+    }
+
+    func updateNSView(_ view: WKWebView, context: Context) {
+        if !context.environment.isEnabled { view.pauseAllMediaPlayback() }
+    }
+
+    static func dismantleNSView(_ view: WKWebView, coordinator: ()) {
+        view.pauseAllMediaPlayback()
     }
 }
 

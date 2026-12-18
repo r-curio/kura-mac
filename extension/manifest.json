@@ -5,8 +5,41 @@
   "version": "0.1.0",
   "minimum_chrome_version": "120",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAtXUSSQxcNbFMKzXJcXW6fiLq/q/BR1dfMCLDc7T/QfWAHQImiJO0vk/ULmbmgAHc2JFhjZmcYWs6wvYWkAS2nabpVDzUNxixfE5euRbM2yPFVKzHBOMkDJvpDWwOXOHl95dAp7lYMFFDIxE2rTT6HEawBYzXH/ktSzOi7JE8dIFnTnCWDgRLOGoWLjVj9VQ450CRBy58ORPEKirGxaWNv83sMhQdG5sBOEdtA+4DctmR27Y8OOZygII/PH9hT2ciGHAs9FEJOcebn8xG/ILjYleV6hhfWsOcti4ldbuIQ1QNdiA4Z9Vgazsv5oSDFHyNBcGpu+D7F/2TC3VQ34U6bwIDAQAB",
-  "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" },
-  "background": { "service_worker": "background.js", "type": "module" },
-  "permissions": ["contextMenus", "scripting", "nativeMessaging", "declarativeNetRequestWithHostAccess"],
-  "host_permissions": ["<all_urls>"]
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "contextMenus",
+    "scripting",
+    "nativeMessaging",
+    "declarativeNetRequestWithHostAccess"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "action": {
+    "default_title": "Save to Nen",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
+  },
+  "commands": {
+    "_execute_action": {
+      "suggested_key": {
+        "default": "Ctrl+Shift+S",
+        "mac": "Command+Shift+S"
+      },
+      "description": "Save to Nen"
+    }
+  }
 }

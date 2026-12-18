@@ -1,42 +1,73 @@
 import { ask } from "./nen.js";
-import { loadImage } from "./image.js";
+import { canSave, prepare } from "./page.js";
 
 const MENU_ID = "save-to-nen";
 /** Saves quicker than this go straight to "Saved", without flashing "Saving" first. */
 const SAVING_DELAY = 600;
 const EDIT_TIMEOUT = 15_000;
+/** How long the toolbar button shows how a save went, on pages the card can't be shown on. */
+const BADGE_FOR = 4000;
 
 chrome.runtime.onInstalled.addListener(() => {
   chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: MENU_ID, title: "Save to Nen", contexts: ["image"] });
+    chrome.contextMenus.create({
+      id: MENU_ID,
+      title: "Save to Nen",
+      contexts: ["page", "frame", "selection", "link", "image", "video"],
+    });
   });
 });
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== MENU_ID || !info.srcUrl || tab?.id === undefined) return;
-  void save(tab.id, {
-    imageURL: info.srcUrl,
-    frameId: info.frameId ?? 0,
-    pageURL: info.pageUrl ?? tab.url ?? "",
-    pageTitle: tab.title ?? "",
-  });
+  if (info.menuItemId !== MENU_ID || tab?.id === undefined) return;
+  const request = { frameId: info.frameId ?? 0, pageURL: info.pageUrl ?? tab.url ?? "", pageTitle: tab.title ?? "" };
+  const selection = info.selectionText?.trim() ?? "";
+  if (info.mediaType === "image" && info.srcUrl) {
+    Object.assign(request, { what: "image", url: info.srcUrl });
+  } else if (info.mediaType === "video") {
+    Object.assign(request, { what: "video", url: info.srcUrl ?? "" });
+  } else if (selection && (!info.linkUrl || /\s/.test(selection))) {
+    // A single selected word on a link was most likely selected by the click itself.
+    Object.assign(request, { what: "quote", selectionText: selection });
+  } else if (info.linkUrl) {
+    Object.assign(request, { what: "link", url: info.linkUrl });
+  } else {
+    Object.assign(request, { what: "page", pageURL: tab.url ?? request.pageURL, frameId: 0 });
+  }
+  void save(tab.id, request);
+});
+
+// The toolbar button, and its shortcut.
+chrome.action.onClicked.addListener((tab) => {
+  if (tab.id === undefined) return;
+  if (!canSave(tab.url)) {
+    void badge(tab.id, "failed", "Nen can’t save this page");
+    return;
+  }
+  void save(tab.id, { what: "page", pageURL: tab.url, pageTitle: tab.title ?? "", frameId: 0, useSelection: true });
 });
 
 async function save(tabId, request, id = crypto.randomUUID()) {
-  const slow = setTimeout(() => show(tabId, { id, state: "saving", request }), SAVING_DELAY);
+  const slow = setTimeout(() => show(tabId, { id, state: "saving", request, what: request.what }), SAVING_DELAY);
   const awake = stayAwake();
   let card;
+  let what = request.what;
+  let files = [];
   try {
-    const { blob, title } = await loadImage(tabId, request);
-    const { type, ...reply } = await ask({ type: "save", title: title || request.pageTitle, pageURL: request.pageURL }, blob);
+    const prepared = await prepare(tabId, request);
+    what = prepared.what;
+    files = prepared.files;
+    const { type, ...reply } = await ask(prepared.message, files);
     card = { ...reply, itemID: reply.id, state: type };
   } catch (error) {
     console.warn("Nen could not save", error);
     card = { state: "failed", reason: error.reason };
+  } finally {
+    for (const file of files) await file.finish?.();
   }
   clearTimeout(slow);
   clearInterval(awake);
-  await show(tabId, { ...card, id, request });
+  await show(tabId, { ...card, id, request, what });
 }
 
 /** Chrome stops an extension that has done nothing for 30 seconds, even in the middle of a download. */
@@ -53,9 +84,31 @@ async function show(tabId, card) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ["card.js"] });
     await chrome.tabs.sendMessage(tabId, { type: "card", card }, { frameId: 0 });
-  } catch (error) {
-    // The page was closed, or is one Chrome keeps extensions out of.
-    console.warn("Nen could not show its card", error);
+  } catch {
+    // A page Chrome keeps extensions out of, such as a PDF, or one that was closed.
+    if (card.state !== "saving") await badge(tabId, card.state, null);
+  }
+}
+
+const BADGES = {
+  saved: ["✓", "Saved to Nen"],
+  duplicate: ["✓", "Already in Nen"],
+  failed: ["!", "Couldn’t save this page"],
+};
+
+async function badge(tabId, state, title) {
+  const [text, words] = BADGES[state] ?? BADGES.failed;
+  try {
+    await chrome.action.setBadgeBackgroundColor({ tabId, color: "#12233c" });
+    await chrome.action.setBadgeTextColor?.({ tabId, color: "#f5f0e6" });
+    await chrome.action.setBadgeText({ tabId, text });
+    await chrome.action.setTitle({ tabId, title: title ?? words });
+    setTimeout(() => {
+      chrome.action.setBadgeText({ tabId, text: "" }).catch(() => {});
+      chrome.action.setTitle({ tabId, title: "Save to Nen" }).catch(() => {});
+    }, BADGE_FOR);
+  } catch {
+    // The tab was closed.
   }
 }
 

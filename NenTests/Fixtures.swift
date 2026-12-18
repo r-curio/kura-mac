@@ -51,6 +51,19 @@ enum Fixtures {
         try writeImages(images, type: .gif, to: url)
     }
 
+    /// Pages of 200 by 400 points, each with a block of colour.
+    static func writePDF(pages: Int, to url: URL) throws {
+        var box = CGRect(x: 0, y: 0, width: 200, height: 400)
+        guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { throw FixtureError.couldNotCreate }
+        for _ in 0..<pages {
+            context.beginPDFPage(nil)
+            context.setFillColor(CGColor(red: 0.2, green: 0.4, blue: 0.8, alpha: 1))
+            context.fill(CGRect(x: 20, y: 200, width: 160, height: 160))
+            context.endPDFPage()
+        }
+        context.closePDF()
+    }
+
     private static func writeImages(_ images: [CGImage], type: UTType, to url: URL) throws {
         guard let destination = CGImageDestinationCreateWithURL(url as CFURL, type.identifier as CFString, images.count, nil) else {
             throw FixtureError.couldNotCreate
