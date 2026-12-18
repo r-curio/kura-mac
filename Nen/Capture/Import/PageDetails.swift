@@ -14,8 +14,7 @@ struct PageDetails: Equatable, Sendable {
         var base = address
         var found: [(url: URL, rank: Int)] = []
 
-        // Not from comments or markup the page doesn't show, but scripts are kept, as that is where it is.
-        let structuredData = html.replacing(Self.hidden, with: "").matches(of: Self.structuredData).prefix(20).map { String($0.output.1) }
+        let structuredData = Self.structuredData(in: html)
         // A page can show code or old markup that isn't its own.
         let html = html.replacing(Self.ignored, with: "")
         for match in html.matches(of: Self.tag) {
@@ -60,9 +59,18 @@ struct PageDetails: Equatable, Sendable {
     // Regular expressions aren't Sendable, so each is made when it is asked for.
     private static var ignored: Regex<Substring> { /<!--[\s\S]*?-->|<(?i:script|style|template|noscript|svg)\b[\s\S]*?<\/(?i:script|style|template|noscript|svg)\s*>/ }
     private static var tag: Regex<(Substring, Substring, Substring)> { /<((?i:meta|link|base))\b((?:[^>"']|"[^"]*"|'[^']*')*)>/ }
-    private static var hidden: Regex<Substring> { /<!--[\s\S]*?-->|<(?i:template|noscript)\b[\s\S]*?<\/(?i:template|noscript)\s*>/ }
-    private static var structuredData: Regex<(Substring, Substring)> {
-        /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/.ignoresCase()
+    /// Each script, comment and hidden part in the order they come, so a "<!--" inside a script
+    /// starts no comment and a script inside a comment is skipped.
+    private static var blocks: Regex<(Substring, Substring?, Substring?)> {
+        /<(?i:script)\b([^>]*)>([\s\S]*?)<\/(?i:script)\s*>|<!--[\s\S]*?-->|<(?i:template|noscript)\b[\s\S]*?<\/(?i:template|noscript)\s*>/
+    }
+
+    /// The page's JSON-LD, leaving out any in comments or markup it doesn't show.
+    private static func structuredData(in html: String) -> [String] {
+        html.matches(of: blocks).lazy
+            .filter { $0.output.1?.firstMatch(of: /(?i)type\s*=\s*["']?application\/ld\+json/) != nil }
+            .compactMap { $0.output.2.map(String.init) }
+            .prefix(20).map { $0 }
     }
     private static var titleTag: Regex<(Substring, Substring)> { /<(?i:title)\b[^>]*>([\s\S]*?)<\/(?i:title)\s*>/ }
     private static var attribute: Regex<(Substring, Substring, Substring?, Substring?, Substring?)> {

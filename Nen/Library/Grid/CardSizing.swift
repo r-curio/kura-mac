@@ -127,12 +127,16 @@ enum CardContent: Equatable {
         return text.isEmpty ? item.title : text
     }
 
-    /// "etsy" for "Etsy", "etsy.com" and "www.etsy.co.uk", so a shop named after its site is found.
+    /// "etsy" for "Etsy", "etsy.com", "uk.etsy.com" and "etsy.co.uk", so a shop named after its site
+    /// is found. For a host, the name just before its ending.
     private static func siteName(_ text: String) -> String {
         var labels = text.lowercased().split(separator: ".")
-        if labels.first == "www" { labels.removeFirst() }
-        let name = labels.count > 1 ? labels.first! : labels.first ?? ""
-        return String(name.filter { $0.isLetter || $0.isNumber })
+        if labels.count > 1 { labels.removeLast() }
+        // Endings in two parts, such as ".co.uk".
+        if labels.count > 1, let second = labels.last, ["co", "com", "org", "net", "ac", "gov", "edu", "ne", "or"].contains(second) {
+            labels.removeLast()
+        }
+        return String((labels.last ?? "").filter { $0.isLetter || $0.isNumber })
     }
 
     /// Wraps a quote in curly quotes unless it already starts with a quote mark.

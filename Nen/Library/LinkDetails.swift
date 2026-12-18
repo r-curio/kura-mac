@@ -147,13 +147,15 @@ struct LinkDetails: Codable, Hashable, Sendable {
         return number.formatted(style.precision(.fractionLength(number.rounded() == number ? 0 : 2)))
     }
 
-    /// "1,234.50", "1.234,50" and "19,99" alike: the last mark is the decimal one when two digits or
-    /// fewer follow it, or when both kinds are used.
+    /// "1,234.50", "1.234,50" and "19,99" alike. With both marks the last is the decimal one. A point
+    /// alone is always one, as schema.org asks, so "12.500" dinars stay 12.5. A comma alone is one
+    /// when two digits or fewer follow it.
     static func number(_ text: String) -> Double? {
         var digits = text.trimmingCharacters(in: .whitespaces).filter { $0.isASCII && ($0.isNumber || $0 == "." || $0 == ",") }
         guard let last = digits.lastIndex(where: { $0 == "." || $0 == "," }) else { return Double(digits) }
         let after = digits.distance(from: last, to: digits.endIndex) - 1
-        let isDecimal = (digits.contains(".") && digits.contains(",")) || after <= 2
+        let hasBoth = digits.contains(".") && digits.contains(",")
+        let isDecimal = hasBoth || digits[last] == "." || after <= 2
         let decimals = isDecimal ? String(digits[digits.index(after: last)...]) : ""
         if isDecimal { digits = String(digits[..<last]) }
         digits.removeAll { $0 == "." || $0 == "," }

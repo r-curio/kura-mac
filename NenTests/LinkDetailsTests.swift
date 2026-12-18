@@ -61,13 +61,14 @@ struct LinkDetailsTests {
         #expect(LinkDetails.duration("PT0M") == nil)
     }
 
-    @Test(arguments: [("19,99", 19.99), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1,234", 1234), ("48", 48), ("$ 12.5", 12.5)])
+    @Test(arguments: [("19,99", 19.99), ("1.234,56", 1234.56), ("1,234.56", 1234.56), ("1,234", 1234), ("48", 48), ("$ 12.5", 12.5), ("12.500", 12.5)])
     func pricesReadWhicheverMarkIsTheDecimal(text: String, value: Double) {
         #expect(LinkDetails.number(text) == value)
     }
 
     @Test func pagesWrittenLooselyAreStillRead() throws {
         let details = try #require(page("""
+            <script>var s = "<!--";</script>
             <!-- <script type="application/ld+json">{"@type":"Book","author":"Old"}</script> -->
             <script type="application/ld+json">{"@type":"https://schema.org/Product","description":"Two
             lines","offers":{"@type":"AggregateOffer","price":null,"lowPrice":"25","priceCurrency":"USD"}}</script>
@@ -92,7 +93,9 @@ struct LinkDetailsTests {
         #expect(content == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48", "Field and Co"]))
         #expect(CardSizing.height(of: content, width: 240) == plain + NenSpacing.s1 + NenTextStyle.sm.height(lines: 1))
         // A shop named after its site is said once.
-        item.details = LinkDetails(kind: .product, price: "£48", shop: "Shop")
+        item.details = LinkDetails(kind: .product, price: "£48", shop: "Example")
         #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48"]))
+        item.details = LinkDetails(kind: .product, price: "£48", shop: "Shop")
+        #expect(CardContent(item: item, aspectRatio: nil) == .link(title: "Linen apron", host: "shop.example.com", aspectRatio: nil, details: ["£48", "Shop"]))
     }
 }
