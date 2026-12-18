@@ -1,4 +1,6 @@
+import AVFoundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// One card in the grid. Saved content carries the colour; the card around it stays neutral.
 /// No card names its type: a quote looks like a quote, a screenshot like a screenshot.
@@ -6,6 +8,8 @@ struct ItemCard: View {
     let item: Item
     let picture: CardPicture?
     var icon: URL?
+    /// The saved file, when it moves: a GIF or a video. Plays muted while the pointer is over the card.
+    var motion: URL?
     let width: CGFloat
 
     var body: some View {
@@ -13,7 +17,7 @@ struct ItemCard: View {
         Group {
             switch content {
             case .picture(let ratio):
-                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, width: width)
             case .link(let title, let host, let details):
                 LinkCard(title: title, host: host, details: details, icon: icon, width: width)
             case .highlight(let text, let source):
@@ -24,14 +28,14 @@ struct ItemCard: View {
                 TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false, width: width)
             case .colour(let hex):
                 SwatchCard(hex: hex, width: width)
-            case .post(let text, let author, let site, let ratio, let photos):
-                PostCard(item: item, text: text, author: author, site: site, url: picture?.url, aspectRatio: ratio, photos: photos, width: width)
+            case .post(_, _, _, let ratio?, let photos):
+                // A post with a photo or video is shown as the picture alone, like a link with one.
+                PictureCard(item: item, url: picture?.url, aspectRatio: ratio, motion: motion, photos: photos, width: width)
+            case .post(let text, let author, let site, nil, _):
+                PostCard(text: text, author: author, site: site, width: width)
             }
         }
         .frame(width: width)
-        .overlay(alignment: .topTrailing) {
-            if item.isUnsorted { UnsortedDot().padding(NenSpacing.s3) }
-        }
         // Spelled out: a loaded picture has no words of its own for VoiceOver to read.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(content.spokenText ?? (item.title.isEmpty ? "\(item.type.name), \(ItemDetailText.saved(item))" : item.title))
@@ -41,26 +45,58 @@ struct ItemCard: View {
 
 let cardShape = RoundedRectangle(cornerRadius: NenRadius.md, style: .continuous)
 
-/// Images, screenshots, GIFs and videos: the picture fills the card.
+/// Images, screenshots, GIFs, videos, and links and posts with a picture: the picture fills the card.
 private struct PictureCard: View {
     let item: Item
     let url: URL?
     let aspectRatio: CGFloat?
+    var motion: URL?
+    /// A post's photos, counted when there's more than one.
+    var photos = 0
     let width: CGFloat
 
+    @State private var isHovered = false
+    /// Off while the detail view or Settings covers the grid, which can keep the pointer from ever leaving.
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var isPlaying: Bool { isHovered && isEnabled && motion != nil }
+
     var body: some View {
+        let height = CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width)
         CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? NenColor.surface, width: width)
-            .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
+            .frame(width: width, height: height)
+            .overlay {
+                // Over the still, which shows until the first frame is ready.
+                if isPlaying, let motion {
+                    CardMotion(url: motion)
+                        .aspectRatio(aspectRatio ?? LibraryMetrics.fallbackAspectRatio, contentMode: .fill)
+                        .frame(width: width, height: height)
+                        .clipped()
+                        .allowsHitTesting(false)
+                }
+            }
             .overlay(alignment: .topTrailing) {
-                if let mark {
+                if let mark, !isPlaying {
                     StatusMark(icon: mark)
                         .padding(NenSpacing.s3)
-                        // Leaves the corner to the unsorted dot.
-                        .padding(.trailing, item.isUnsorted ? NenSpacing.s4 : .zero)
+                }
+            }
+            .overlay(alignment: .topLeading) {
+                // There are more to see in the detail view.
+                if photos > 1 {
+                    Text(verbatim: "\(photos)")
+                        .nenText(NenTextStyle.xs.weight(.medium))
+                        .foregroundStyle(NenColor.text)
+                        .frame(minWidth: NenSpacing.s5, minHeight: NenSpacing.s5)
+                        .background(Capsule().fill(NenColor.bg))
+                        .padding(NenSpacing.s3)
                 }
             }
             .clipShape(cardShape)
             .overlay(PictureEdge())
+            .onHover { isHovered = $0 }
+            // Covered views may never hear that the pointer left; start again from still.
+            .onChange(of: isEnabled) { _, enabled in if !enabled { isHovered = false } }
     }
 
     /// For what a still picture doesn't show: that it plays, or has more pages.
@@ -68,8 +104,77 @@ private struct PictureCard: View {
         switch item.type {
         case .video: .playFill
         case .pdf: .pdfLine
+        case .post where motion.map(CardMotion.isVideo) == true: .playFill
         default: nil
         }
+    }
+}
+
+/// A GIF or a silent video, looping. Made when the pointer arrives and let go when it leaves,
+/// so only the card under the pointer decodes anything.
+struct CardMotion: NSViewRepresentable {
+    let url: URL
+
+    /// Whether the grid can play this file. WebM and Ogg need WebKit, which is too heavy for a card.
+    static func plays(_ url: URL) -> Bool {
+        url.pathExtension.lowercased() == "gif" || isVideo(url)
+    }
+
+    /// A film AVFoundation can open, such as MP4 or QuickTime. Not AVI or MKV, which are movies it can't play.
+    static func isVideo(_ url: URL) -> Bool {
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .movie) else { return false }
+        return playableTypes.contains(type.identifier)
+    }
+
+    private static let playableTypes = Set(AVURLAsset.audiovisualTypes().map(\.rawValue))
+
+    func makeNSView(context: Context) -> NSView {
+        if Self.isVideo(url) { return LoopingVideoView(url: url) }
+        // AppKit's image view plays GIFs by itself. Stretched to the frame, which SwiftUI keeps at the GIF's own shape.
+        let view = NSImageView()
+        view.imageScaling = .scaleAxesIndependently
+        view.animates = true
+        view.image = NSImage(contentsOf: url)
+        for axis in [NSLayoutConstraint.Orientation.horizontal, .vertical] {
+            view.setContentCompressionResistancePriority(.defaultLow, for: axis)
+            view.setContentHuggingPriority(.defaultLow, for: axis)
+        }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    static func dismantleNSView(_ view: NSView, coordinator: ()) {
+        (view as? LoopingVideoView)?.stop()
+    }
+}
+
+/// Muted, on repeat, filling its bounds.
+private final class LoopingVideoView: NSView {
+    private let player = AVQueuePlayer()
+    private var looper: AVPlayerLooper?
+
+    init(url: URL) {
+        super.init(frame: .zero)
+        let layer = AVPlayerLayer(player: player)
+        // Cropped, not stretched: a post's cover may not be the video's own shape.
+        layer.videoGravity = .resizeAspectFill
+        layer.backgroundColor = .clear
+        self.layer = layer
+        wantsLayer = true
+        player.isMuted = true
+        looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(url: url))
+        player.play()
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
+    func stop() {
+        player.pause()
+        looper?.disableLooping()
+        looper = nil
+        player.removeAllItems()
     }
 }
 
@@ -271,33 +376,13 @@ private struct SwatchCard: View {
 
 /// A post: its first photo, its words, then who posted it and where.
 private struct PostCard: View {
-    let item: Item
     let text: String
     let author: String
     let site: String?
-    let url: URL?
-    let aspectRatio: CGFloat?
-    let photos: Int
     let width: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: .zero) {
-            if let aspectRatio {
-                CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? NenColor.border, width: width)
-                    .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
-                    .clipped()
-                    .overlay(alignment: .topLeading) {
-                        // There are more to see in the detail view.
-                        if photos > 1 {
-                            Text(verbatim: "\(photos)")
-                                .nenText(NenTextStyle.xs.weight(.medium))
-                                .foregroundStyle(NenColor.text)
-                                .frame(minWidth: NenSpacing.s5, minHeight: NenSpacing.s5)
-                                .background(Capsule().fill(NenColor.bg))
-                                .padding(NenSpacing.s3)
-                        }
-                    }
-            }
             VStack(alignment: .leading, spacing: NenSpacing.s2) {
                 if !text.isEmpty {
                     Text(text)

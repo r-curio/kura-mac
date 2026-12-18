@@ -33,15 +33,3 @@ struct SelectionMarks: ViewModifier {
             .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
-
-/// The unsorted mark. The white ring keeps it clear of the picture under it.
-struct UnsortedDot: View {
-    var body: some View {
-        Circle()
-            .fill(NenColor.accent)
-            .frame(width: NenSpacing.s2, height: NenSpacing.s2)
-            .background(Circle().fill(NenColor.bg).padding(-NenStroke.ring))
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}

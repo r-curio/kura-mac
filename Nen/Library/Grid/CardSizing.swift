@@ -103,7 +103,7 @@ enum CardContent: Equatable {
     case note(String)
     /// A hex code, such as "#A4502B".
     case colour(String)
-    /// Its first photo when it has one, its words, then who posted it and where. `photos` counts them all.
+    /// Its first photo alone when it has one; otherwise its words, then who posted it and where. `photos` counts them all.
     case post(text: String, author: String, site: String?, aspectRatio: CGFloat?, photos: Int)
 
     init(item: Item, aspectRatio: CGFloat?) {
@@ -201,10 +201,11 @@ enum CardSizing {
             return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .colour:
             return pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width)
-        case .post(let text, _, _, let ratio, _):
+        case .post(_, _, _, let ratio?, _):
+            return pictureHeight(aspectRatio: ratio, width: width)
+        case .post(let text, _, _, nil, _):
             var height = padding * 2 + NenTextStyle.sm.height(lines: 1)
             if !text.isEmpty { height += textHeight(text, style: .base, width: textWidth, lineLimit: LibraryMetrics.postLineLimit) + NenSpacing.s2 }
-            if let ratio { height += pictureHeight(aspectRatio: ratio, width: width) }
             return height
         }
     }
