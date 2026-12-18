@@ -56,6 +56,10 @@ private struct PictureCard: View {
     let width: CGFloat
 
     @State private var isHovered = false
+    /// Off while the detail view or Settings covers the grid, which can keep the pointer from ever leaving.
+    @Environment(\.isEnabled) private var isEnabled
+
+    private var isPlaying: Bool { isHovered && isEnabled && motion != nil }
 
     var body: some View {
         let height = CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width)
@@ -63,7 +67,7 @@ private struct PictureCard: View {
             .frame(width: width, height: height)
             .overlay {
                 // Over the still, which shows until the first frame is ready.
-                if isHovered, let motion {
+                if isPlaying, let motion {
                     CardMotion(url: motion)
                         .aspectRatio(aspectRatio ?? LibraryMetrics.fallbackAspectRatio, contentMode: .fill)
                         .frame(width: width, height: height)
@@ -72,7 +76,7 @@ private struct PictureCard: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                if let mark, !(isHovered && motion != nil) {
+                if let mark, !isPlaying {
                     StatusMark(icon: mark)
                         .padding(NenSpacing.s3)
                 }
@@ -91,6 +95,8 @@ private struct PictureCard: View {
             .clipShape(cardShape)
             .overlay(PictureEdge())
             .onHover { isHovered = $0 }
+            // Covered views may never hear that the pointer left; start again from still.
+            .onChange(of: isEnabled) { _, enabled in if !enabled { isHovered = false } }
     }
 
     /// For what a still picture doesn't show: that it plays, or has more pages.
@@ -114,10 +120,13 @@ struct CardMotion: NSViewRepresentable {
         url.pathExtension.lowercased() == "gif" || isVideo(url)
     }
 
+    /// A film AVFoundation can open, such as MP4 or QuickTime. Not AVI or MKV, which are movies it can't play.
     static func isVideo(_ url: URL) -> Bool {
-        !["webm", "ogv", "ogm"].contains(url.pathExtension.lowercased())
-            && UTType(filenameExtension: url.pathExtension)?.conforms(to: .movie) == true
+        guard let type = UTType(filenameExtension: url.pathExtension), type.conforms(to: .movie) else { return false }
+        return playableTypes.contains(type.identifier)
     }
+
+    private static let playableTypes = Set(AVURLAsset.audiovisualTypes().map(\.rawValue))
 
     func makeNSView(context: Context) -> NSView {
         if Self.isVideo(url) { return LoopingVideoView(url: url) }
@@ -148,7 +157,8 @@ private final class LoopingVideoView: NSView {
     init(url: URL) {
         super.init(frame: .zero)
         let layer = AVPlayerLayer(player: player)
-        layer.videoGravity = .resize
+        // Cropped, not stretched: a post's cover may not be the video's own shape.
+        layer.videoGravity = .resizeAspectFill
         layer.backgroundColor = .clear
         self.layer = layer
         wantsLayer = true
