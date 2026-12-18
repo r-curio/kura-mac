@@ -1,5 +1,6 @@
 import { SaveError } from "./nen.js";
 import { download, loadImage, openFile, run } from "./image.js";
+import { captureBlob } from "./shots.js";
 
 /**
  * What Nen is sent for each kind of save: the request, and the files after it. A `request` holds only
@@ -113,10 +114,7 @@ async function preparePDF(url, title, pageURL) {
 
 async function captureTab(tabId) {
   try {
-    const tab = await chrome.tabs.get(tabId);
-    if (!tab.active) return undefined;
-    const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "jpeg", quality: 85 });
-    return await (await fetch(url)).blob();
+    return await captureBlob(tabId, { format: "jpeg", quality: 85 });
   } catch {
     return undefined;
   }

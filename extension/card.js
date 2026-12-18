@@ -121,6 +121,8 @@
   // One card for each save, newest at the bottom, so one never takes the place of another that is
   // still being typed in.
   const cards = new Map();
+  /** While a screenshot is taken. */
+  let isHidden = false;
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "closed" });
   const sheet = new CSSStyleSheet();
@@ -175,7 +177,7 @@
 
       cards.set(this.id, this);
       stack.append(this.card);
-      if (!host.isConnected) document.documentElement.append(host);
+      if (!host.isConnected && !isHidden) document.documentElement.append(host);
       this.update(data);
       // Laid out once while hidden, so it fades in.
       this.card.getBoundingClientRect();
@@ -333,6 +335,8 @@
       }
       if (reason === "unsupported") return this.message(`Nen can’t save this kind of ${what}`);
       if (reason === "tooLarge") return this.message(`This ${what} is over 100 MB`);
+      if (reason === "noPicker") return this.message("Chrome only picks colours on https pages");
+      if (reason === "moved") return this.message("The tab changed before the screenshot was done");
       if (reason === "invalid") return this.message(`Nen can’t save this ${what}`);
       const retry = button("Try again", "button", async () => {
         retry.disabled = true;
@@ -477,7 +481,8 @@
   chrome.runtime.onMessage.addListener((message, _, respond) => {
     // Kept out of screenshots.
     if (message.type === "hideCards") {
-      if (message.hidden) host.remove();
+      isHidden = message.hidden;
+      if (isHidden) host.remove();
       else if (cards.size) document.documentElement.append(host);
       respond(true);
       return;

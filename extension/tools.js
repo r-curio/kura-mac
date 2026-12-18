@@ -165,7 +165,10 @@
     for (const image of document.images) {
       const url = image.currentSrc || image.src;
       if (!url || seen.has(url)) continue;
-      if (image.naturalWidth < MIN_IMAGE_SIDE && image.naturalHeight < MIN_IMAGE_SIDE) continue;
+      // Images further down that haven't loaded yet have no size of their own, only the one they're shown at.
+      const width = image.complete ? image.naturalWidth : image.width;
+      const height = image.complete ? image.naturalHeight : image.height;
+      if (width < MIN_IMAGE_SIDE && height < MIN_IMAGE_SIDE && (image.complete || width || height)) continue;
       seen.add(url);
       images.push(url);
     }
@@ -188,6 +191,7 @@
         const image = el("img");
         image.src = url;
         image.alt = "";
+        image.loading = "lazy";
         image.decoding = "async";
         const tick = el("span", "tick", drawIcon("check", 20, "#f5f0e6"));
         const tile = button("", "tile", () => {
@@ -223,7 +227,8 @@
   // MARK: - A colour
 
   function pickColour() {
-    if (!globalThis.EyeDropper) return Promise.resolve(null);
+    // Chrome only has an eyedropper on https pages.
+    if (!globalThis.EyeDropper) return Promise.resolve({ unavailable: true });
     return overlay((finish) => {
       // Chrome only opens the eyedropper for a click, so the panel asks for one.
       const pick = button("Pick", "button primary", async () => {

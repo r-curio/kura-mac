@@ -56,12 +56,23 @@ export async function fullPage(tabId) {
 }
 
 async function capture(tabId) {
+  return createImageBitmap(await captureBlob(tabId, { format: "png" }));
+}
+
+/**
+ * What the tab shows, as a picture. Every capture goes through here, to keep to Chrome's limit. Fails
+ * when the tab is no longer the one on screen, rather than capturing another tab.
+ */
+export async function captureBlob(tabId, options) {
   const wait = lastCapture + CAPTURE_GAP - Date.now();
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
   lastCapture = Date.now();
   const tab = await chrome.tabs.get(tabId);
-  const url = await chrome.tabs.captureVisibleTab(tab.windowId, { format: "png" });
-  return createImageBitmap(await (await fetch(url)).blob());
+  if (!tab.active) throw new SaveError("moved", "The tab is no longer on screen");
+  const url = await chrome.tabs.captureVisibleTab(tab.windowId, options);
+  // Checked again: the tab can change while Chrome captures.
+  if (!(await chrome.tabs.get(tabId)).active) throw new SaveError("moved", "The tab is no longer on screen");
+  return (await fetch(url)).blob();
 }
 
 async function toBlob(bitmap) {
@@ -104,8 +115,16 @@ function hideFixed(hide) {
   }
   const hidden = [];
   for (const element of document.body?.querySelectorAll("*") ?? []) {
-    const position = getComputedStyle(element).position;
-    if (position !== "fixed" && position !== "sticky") continue;
+    const style = getComputedStyle(element);
+    if (style.position === "sticky") {
+      // Only bars stuck across the page, which would repeat on every screen. Sticky sidebars and
+      // table headers belong where they are.
+      const box = element.getBoundingClientRect();
+      const isStuck = Math.abs(box.top - (parseFloat(style.top) || 0)) < 1 || Math.abs(innerHeight - box.bottom - (parseFloat(style.bottom) || 0)) < 1;
+      if (!isStuck || box.width < innerWidth / 2) continue;
+    } else if (style.position !== "fixed") {
+      continue;
+    }
     hidden.push([element, element.style.visibility]);
     element.style.visibility = "hidden";
   }

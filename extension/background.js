@@ -80,6 +80,10 @@ async function useTool(tool, tab) {
     }
     const answer = await askPage(tabId, { type: { "shot-area": "pickArea", images: "chooseImages", colour: "pickColour" }[tool] });
     if (!answer) return;
+    if (answer.unavailable) {
+      await show(tabId, { id: crypto.randomUUID(), state: "failed", reason: "noPicker", what: "colour" });
+      return;
+    }
     if (tool === "shot-area") {
       const blob = await area(tabId, answer);
       return save(tabId, { ...request, what: "screenshot", noRetry: true }, undefined, async () => screenshot(blob, request));
@@ -92,7 +96,7 @@ async function useTool(tool, tab) {
     return saveImages(tabId, request, answer);
   } catch (error) {
     console.warn("Nen could not save", error);
-    await show(tabId, { id: crypto.randomUUID(), state: "failed", reason: error.reason, what: tool === "images" ? "image" : "screenshot" });
+    await show(tabId, { id: crypto.randomUUID(), state: "failed", reason: error.reason, what: { images: "image", colour: "colour" }[tool] ?? "screenshot" });
   }
 
   /** Asks the page, which shows the choice. */
