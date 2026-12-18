@@ -74,7 +74,7 @@ extension ItemType {
     /// Items shown as a picture filling the card.
     var isVisual: Bool {
         switch self {
-        case .image, .screenshot, .gif, .video: true
+        case .image, .screenshot, .gif, .video, .pdf: true
         case .link, .quote, .note: false
         }
     }
@@ -89,7 +89,7 @@ enum CardContent: Equatable {
 
     init(item: Item, aspectRatio: CGFloat?) {
         switch item.type {
-        case .image, .screenshot, .gif, .video:
+        case .image, .screenshot, .gif, .video, .pdf:
             self = .picture(aspectRatio: aspectRatio)
         case .link:
             let host = item.source.site

@@ -21,6 +21,7 @@ Library/
 │   ├── 6F1C2B0E-4A7D-4E55-9C1A-2D3B4E5F6A7B/
 │   │   ├── original.png      the saved file, written once
 │   │   ├── thumbnail.jpg     made from the original
+│   │   ├── icon.png          a link's site icon, when it has no picture
 │   │   └── item.json         the sidecar
 │   └── 0B9E…/
 │       └── item.json         a note, quote or link can have no original
@@ -31,12 +32,15 @@ Library/
 
 - **One folder per item**, named by the item's UUID.
 - **`original.<ext>`** is a copy of what was captured. The extension is kept and
-  lower-cased. It is written once when the item is created and never changed.
-  Notes and quotes keep their words in the sidecar and have no original. A link
-  may have none either.
+  lower-cased. It is written once and never changed. That is when the item is
+  created, except for a link saved without its page's picture: Nen reads the page
+  afterwards and adds the picture then, if it has one. Notes and quotes keep their
+  words in the sidecar and have no original. A link may have none either.
 - **`thumbnail.jpg`** is made for images (SVGs are drawn at thumbnail size), screenshots, GIFs (first frame) and videos
-  (first frame). Its longest side is at most 800 px. Transparent pixels are drawn
+  (first frame), and PDFs (first page). Its longest side is at most 800 px. Transparent pixels are drawn
   onto white. If a thumbnail can't be made, the item is still saved without one.
+- **`icon.png`** is a link's site icon, at most 64 px, kept only when the link has
+  no picture. It is written once, like the original.
 - **`item.json`** holds everything else about the item. It is the only file in the
   folder that changes after creation.
 - **`Spaces/<uuid>.json`** holds one Space's name, look, place in the sidebar and dates.
@@ -111,7 +115,7 @@ Every file has a top-level `schemaVersion`.
 | --- | --- | --- |
 | `schemaVersion` | integer | Version of this file's shape. See Migrations. |
 | `id` | UUID string | Same as the folder name. |
-| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `link`, `quote`, `note`. |
+| `type` | string | One of `image`, `screenshot`, `gif`, `video`, `pdf`, `link`, `quote`, `note`. |
 | `title` | string | Written by AI, editable by hand. Can be empty. |
 | `text` | string, optional | The words of a quote or note. |
 | `note` | string, optional | The user's own words about the item, on any type. Added in Chrome or in the detail view. |
@@ -123,7 +127,7 @@ Every file has a top-level `schemaVersion`.
 | `palette` | array of strings | Up to six main colours as `#RRGGBB`, the one covering the most area first. See Palettes. |
 | `source.appName` | string, optional | App it was captured from. |
 | `source.bundleID` | string, optional | That app's bundle id. |
-| `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. |
+| `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. For a `quote` saved in Chrome, the page with a `#:~:text=` fragment that leads back to the words. |
 | `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |

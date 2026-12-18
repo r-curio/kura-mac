@@ -149,6 +149,8 @@ private struct ResultThumbnail: View {
 extension Item {
     /// Quotes and notes usually have no title, so their words stand in for it.
     var displayTitle: String {
+        // A quote's title is the page it came from, which says less than its own words.
+        if type == .quote, let text, !text.isEmpty { return SearchMatch.singleLine(text) }
         if !title.isEmpty { return title }
         if let text, !text.isEmpty { return SearchMatch.singleLine(text) }
         return source.url.map(ItemDetailText.address) ?? type.name

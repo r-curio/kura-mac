@@ -57,6 +57,7 @@ enum NenIconName: String, CaseIterable, Sendable {
     case textLine = "text-line"
     case timeLine = "time-line"
     case videoLine = "video-line"
+    case pdfLine = "pdf-line"
     case world2Line = "world-2-line"
 
     case origamiAllSaves = "origami-all-saves"

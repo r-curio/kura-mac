@@ -271,7 +271,7 @@ private struct GridCard: View {
     let width: CGFloat
 
     var body: some View {
-        ItemCard(item: item, picture: model.picture(for: item), width: width)
+        ItemCard(item: item, picture: model.picture(for: item), icon: model.icon(for: item), width: width)
             .modifier(SelectionMarks(
                 isSelected: model.selection.contains(item.id),
                 showsCheck: model.selection.count > 1,

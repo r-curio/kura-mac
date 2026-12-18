@@ -97,14 +97,7 @@ enum PasteboardReader {
         file.byteCount = Int64(values?.fileSize ?? 0)
         var type = values?.contentType ?? UTType(filenameExtension: file.url.pathExtension)
         let isKnown = type.map { PasteboardImport.pictureType(for: $0) != nil || $0.conforms(to: .plainText) } ?? false
-        if !isKnown,
-           let source = CGImageSourceCreateWithURL(file.url as CFURL, nil),
-           let identifier = CGImageSourceGetType(source) as String?,
-           let sniffed = UTType(identifier) {
-            type = sniffed
-        } else if !isKnown, SVGImage.looksLikeSVG(file.url) {
-            type = .svg
-        }
+        if !isKnown, let sniffed = FileSniffer.type(of: file.url) { type = sniffed }
         file.contentType = type
         return file
     }
@@ -263,7 +256,9 @@ enum DropImporter {
         var saved: [Item] = []
         for candidate in plan.candidates {
             do {
-                saved.append(try await write(candidate, to: store))
+                let item = try await write(candidate, to: store)
+                saved.append(item)
+                if item.type == .link, !SaveNotifier.isRunningTests { LinkReader.fill(item, in: store) }
             } catch {
                 logger.error("Could not save a dropped item: \(error)")
             }
@@ -285,13 +280,13 @@ enum DropImporter {
     }
 
     /// Also used for saves from the browser.
-    nonisolated static func write(_ candidate: ImportCandidate, to store: LibraryStore) async throws -> Item {
+    nonisolated static func write(_ candidate: ImportCandidate, cover: URL? = nil, to store: LibraryStore) async throws -> Item {
         let fileManager = FileManager.default
         switch candidate.original {
         case nil:
             return try await store.create(candidate.item)
         case .file(let url, let fileExtension) where url.pathExtension.lowercased() == fileExtension.lowercased():
-            return try await store.create(candidate.item, original: url)
+            return try await store.create(candidate.item, original: url, cover: cover)
         case .file(let url, let fileExtension):
             // The store names the original by its extension, and thumbnails go by it too.
             let folder = fileManager.temporaryDirectory.appending(path: "Nen-\(candidate.item.id.uuidString)", directoryHint: .isDirectory)
@@ -299,7 +294,7 @@ enum DropImporter {
             defer { try? fileManager.removeItem(at: folder) }
             let named = folder.appending(path: "original.\(fileExtension)", directoryHint: .notDirectory)
             try fileManager.copyItem(at: url, to: named)
-            return try await store.create(candidate.item, original: named)
+            return try await store.create(candidate.item, original: named, cover: cover)
         case .data(let data, let fileExtension):
             let temporary = fileManager.temporaryDirectory
                 .appending(path: "Nen-\(candidate.item.id.uuidString).\(fileExtension)", directoryHint: .notDirectory)

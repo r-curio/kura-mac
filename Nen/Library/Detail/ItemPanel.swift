@@ -52,6 +52,14 @@ struct ItemPanel: View {
                             .help(page.absoluteString)
                         }
                     }
+                    if let pageNumber {
+                        PanelRow(icon: .pdfLine) {
+                            Text("Page \(pageNumber)")
+                                .nenText(.sm)
+                                .foregroundStyle(NenColor.text)
+                                .frame(minHeight: NenControlSize.small.height)
+                        }
+                    }
                     PanelRow(icon: .timeLine) {
                         Text(ItemDetailText.saved(item))
                             .nenText(.sm)
@@ -170,6 +178,10 @@ struct ItemPanel: View {
             .accessibilityLabel("More")
             NenIconButton(String(localized: "Close"), icon: .closeLine) { model.closeItem() }
         }
+    }
+
+    private var pageNumber: Int? {
+        item.type == .quote ? item.source.url.flatMap(ItemDetailText.pageNumber) : nil
     }
 
     private var actions: some View {
@@ -294,11 +306,19 @@ private struct EditableText: View {
 enum ItemDetailText {
     /// The address without the parts everyone skips: "fieldnotes.app/pricing".
     static func address(_ url: URL) -> String {
-        var text = url.absoluteString.removingPercentEncoding ?? url.absoluteString
+        // Which words to jump to, for the browser's eyes only.
+        let parts = url.absoluteString.components(separatedBy: ":~:")
+        let address = parts[0].hasSuffix("#") ? String(parts[0].dropLast()) : parts[0]
+        var text = address.removingPercentEncoding ?? address
         for prefix in ["https://", "http://", "www."] where text.lowercased().hasPrefix(prefix) {
             text.removeFirst(prefix.count)
         }
         return text.hasSuffix("/") ? String(text.dropLast()) : text
+    }
+
+    /// The page in a PDF's address, as in "report.pdf#page=4".
+    static func pageNumber(_ url: URL) -> Int? {
+        url.fragment?.split(separator: "&").first { $0.hasPrefix("page=") }.flatMap { Int($0.dropFirst(5)) }
     }
 
     static func saved(_ item: Item) -> String {

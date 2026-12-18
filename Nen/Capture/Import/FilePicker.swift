@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 enum FilePicker {
     /// The kinds of file Nen can save.
     static let contentTypes = (CGImageSourceCopyTypeIdentifiers() as? [String] ?? [])
-        .compactMap(UTType.init).filter { $0.conforms(to: .image) } + [.svg, .movie, .plainText]
+        .compactMap(UTType.init).filter { $0.conforms(to: .image) } + [.svg, .pdf, .movie, .plainText]
 
     static func addFiles(to model: LibraryModel) {
         guard let store = model.store else { return }

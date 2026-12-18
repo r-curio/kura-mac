@@ -1,6 +1,6 @@
 # Nen
 
-A calm Mac library for visual inspiration. Save images, screenshots, GIFs, links, quotes and notes with one shortcut. AI that runs on your Mac sorts them into Spaces. Pay once.
+A calm Mac library for visual inspiration. Save images, screenshots, GIFs, videos, PDFs, links, quotes and notes with one shortcut. AI that runs on your Mac sorts them into Spaces. Pay once.
 
 ## Build locally
 
@@ -45,7 +45,9 @@ Debug builds accept `-NenLibraryPath <folder>` after `mcp`, as the app does.
 
 1. Build and open Nen once. At every launch it tells Chrome where it is, in `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.rcurio.nen.json`. The last copy of Nen opened is the one Chrome uses.
 2. In Chrome, open `chrome://extensions`, turn on Developer mode, choose **Load unpacked** and pick the `extension` folder.
-3. Right-click an image and choose **Save to Nen**.
+3. Click the Nen button or press ⌘⇧S to save the page, or what is selected on it. Right-click an image, video, link or selected words and choose **Save to Nen** to save just that.
+
+A page is saved as a link with its picture: the video's from YouTube, Vimeo, TikTok and Loom, else the one it shares, else a screenshot of what is on screen. A link to a page that isn't open is read by Nen itself. Videos are saved whole, whatever their size, unless the site streams them in pieces, when the page is saved instead. Pages Chrome keeps extensions out of, like PDFs and the Chrome Web Store, show how the save went on the Nen button.
 
 Chrome starts Nen itself for each save (native messaging), so Nen doesn't have to be open and there is no server. The code is in `Nen/Browser/`; `BrowserSession` lists the messages. Only the extension whose id is in `BrowserConnection` can connect. The id follows from `key` in `extension/manifest.json`, so when the Chrome Web Store gives the published extension its own key, update both.
 

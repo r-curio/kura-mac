@@ -258,10 +258,10 @@ struct AddFilesTests {
     }
 
     @Test func thePickerOffersWhatNenCanSave() {
-        for type in [UTType.png, .jpeg, .heic, .gif, .webP, .svg, .mpeg4Movie, .quickTimeMovie, .plainText] {
+        for type in [UTType.png, .jpeg, .heic, .gif, .webP, .svg, .pdf, .mpeg4Movie, .quickTimeMovie, .plainText] {
             #expect(FilePicker.contentTypes.contains { type.conforms(to: $0) }, "\(type)")
         }
-        for type in [UTType.pdf, .zip, .folder] {
+        for type in [UTType.mp3, .zip, .folder] {
             #expect(!FilePicker.contentTypes.contains { type.conforms(to: $0) }, "\(type)")
         }
     }

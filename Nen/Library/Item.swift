@@ -6,6 +6,7 @@ enum ItemType: String, Codable, CaseIterable, Sendable {
     case screenshot
     case gif
     case video
+    case pdf
     case link
     case quote
     case note

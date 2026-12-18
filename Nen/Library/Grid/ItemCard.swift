@@ -5,6 +5,7 @@ import SwiftUI
 struct ItemCard: View {
     let item: Item
     let picture: CardPicture?
+    var icon: URL?
     let width: CGFloat
 
     var body: some View {
@@ -14,7 +15,7 @@ struct ItemCard: View {
             case .picture(let ratio):
                 PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
             case .link(let title, let host, let ratio):
-                LinkCard(item: item, title: title, host: host, url: picture?.url, aspectRatio: ratio, width: width)
+                LinkCard(item: item, title: title, host: host, icon: icon, url: picture?.url, aspectRatio: ratio, width: width)
             case .quote(let text):
                 TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
             case .note(let text):
@@ -45,8 +46,8 @@ private struct PictureCard: View {
         CardImage(url: url, placeholder: Color(hexString: item.palette.first) ?? NenColor.surface, width: width)
             .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: aspectRatio, width: width))
             .overlay(alignment: .topTrailing) {
-                if item.type == .video {
-                    StatusMark(icon: .playFill)
+                if let mark {
+                    StatusMark(icon: mark)
                         .padding(NenSpacing.s3)
                         // Leaves the corner to the unsorted dot.
                         .padding(.trailing, item.isUnsorted ? NenSpacing.s4 : .zero)
@@ -55,6 +56,15 @@ private struct PictureCard: View {
             .clipShape(cardShape)
             .overlay(PictureEdge())
     }
+
+    /// For what a still picture doesn't show: that it plays, or has more pages.
+    private var mark: NenIconName? {
+        switch item.type {
+        case .video: .playFill
+        case .pdf: .pdfLine
+        default: nil
+        }
+    }
 }
 
 /// A link: its picture when it has one, then its title and the site it's on.
@@ -62,6 +72,7 @@ private struct LinkCard: View {
     let item: Item
     let title: String
     let host: String?
+    let icon: URL?
     let url: URL?
     let aspectRatio: CGFloat?
     let width: CGFloat
@@ -80,10 +91,18 @@ private struct LinkCard: View {
                     .lineLimit(LibraryMetrics.linkTitleLineLimit)
                     .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
                 if let host {
-                    Text(host)
-                        .nenText(.sm)
-                        .foregroundStyle(NenColor.textMuted)
-                        .lineLimit(1)
+                    HStack(spacing: NenSpacing.s2) {
+                        if let icon {
+                            CardImage(url: icon, placeholder: .clear, width: NenIconSize.menuArrow)
+                                .frame(width: NenIconSize.menuArrow, height: NenIconSize.menuArrow)
+                        }
+                        Text(host)
+                            .nenText(.sm)
+                            .foregroundStyle(NenColor.textMuted)
+                            .lineLimit(1)
+                    }
+                    // The words alone set the height, which the grid has already worked out.
+                    .frame(height: NenTextStyle.sm.height(lines: 1))
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

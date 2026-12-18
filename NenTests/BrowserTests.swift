@@ -26,12 +26,23 @@ struct BrowserTests {
     private func save(
         _ data: Data, title: String = "Brush study", page: String = "https://example.com/brush", in session: BrowserSession
     ) async -> [String: JSONValue] {
-        #expect(await session.reply(to: ["type": "save", "title": .string(title), "pageURL": .string(page)]) == nil)
+        #expect(await session.reply(to: ["type": "save", "kind": "file", "title": .string(title), "pageURL": .string(page)]) == nil)
+        return await finish([("original", data)], in: session)
+    }
+
+    private func finish(_ files: [(role: String, data: Data)] = [], in session: BrowserSession) async -> [String: JSONValue] {
+        for (role, data) in files {
+            #expect(await session.reply(to: ["type": "file", "role": .string(role)]) == nil)
+            await send(data, to: session)
+        }
+        return await session.reply(to: ["type": "end"])?.object ?? [:]
+    }
+
+    private func send(_ data: Data, to session: BrowserSession) async {
         for start in stride(from: 0, to: data.count, by: 99) {
             let piece = data[start..<min(start + 99, data.count)]
             #expect(await session.reply(to: ["type": "data", "base64": .string(piece.base64EncodedString())]) == nil)
         }
-        return await session.reply(to: ["type": "end"])?.object ?? [:]
     }
 
     private func session(maxByteCount: Int64 = 100_000_000) -> BrowserSession {
@@ -145,6 +156,104 @@ struct BrowserTests {
         try Data([0x1F, 0x8B, 8, 0]).write(to: packed)
         let refused = PasteboardReader.prepared(PasteboardContents(files: [DroppedFile(url: packed)]))
         #expect(PasteboardImport.plan(for: refused, destination: .inbox, sourceApp: nil, ownBundleID: nil).refusals == [.unsupported(name: "logo.svgz")])
+    }
+
+    // MARK: - Videos and PDFs
+
+    @Test func videosHaveNoLimit() async throws {
+        let file = folder.url.appending(path: "clip.mov")
+        try await Fixtures.writeMovie(to: file)
+        let session = session(maxByteCount: 500)
+        #expect(await save(try Data(contentsOf: file), in: session)["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .video)
+        #expect(item.originalFilename == "original.mov")
+        #expect(FileManager.default.fileExists(atPath: store.thumbnailURL(for: item.id).path))
+        _ = await session.reply(to: ["type": "save", "kind": "file"])
+        _ = await session.reply(to: ["type": "file", "role": "original"])
+        #expect(await session.reply(to: ["type": "data", "base64": "AAAA", "ack": true]) == ["type": "more"])
+    }
+
+    /// macOS can't read WebM, so its picture comes from the page.
+    @Test func aWebMKeepsThePagesPicture() async throws {
+        let data = Data([0x1A, 0x45, 0xDF, 0xA3, 0x01]) + Data("....webm....".utf8) + Data(repeating: 1, count: 300)
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "file", "title": "Loop"])
+        #expect(await finish([("cover", try picture()), ("original", data)], in: session)["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .video)
+        #expect(item.originalFilename == "original.webm")
+        #expect(FileManager.default.fileExists(atPath: store.thumbnailURL(for: item.id).path))
+    }
+
+    @Test func aPDFIsSavedWholeWithItsFirstPage() async throws {
+        let file = folder.url.appending(path: "report.pdf")
+        try Fixtures.writePDF(pages: 3, to: file)
+        let data = try Data(contentsOf: file)
+        #expect(await save(data, title: "Report", in: session())["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .pdf)
+        #expect(item.originalFilename == "original.pdf")
+        #expect(try Data(contentsOf: #require(store.originalURL(for: item))) == data)
+        #expect(try #require(Fixtures.pixelSize(of: store.thumbnailURL(for: item.id))) == (400, 800))
+        #expect(PDFCover.pixelSize(of: file) == PixelSize(width: 200, height: 400))
+    }
+
+    // MARK: - Links and quotes
+
+    @Test func aLinkKeepsItsPicture() async throws {
+        let session = session()
+        let link: JSONValue = ["type": "save", "kind": "link", "title": "Brushes", "pageURL": "https://example.com/brush#top"]
+        _ = await session.reply(to: link)
+        let reply = await finish([("original", try picture(.jpeg)), ("icon", try picture())], in: session)
+        #expect(reply["type"] == "saved")
+        #expect(reply["thumbnail"] != nil)
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .link)
+        #expect(item.title == "Brushes")
+        #expect(item.originalFilename == "original.jpeg")
+        #expect(!item.palette.isEmpty)
+        #expect(!FileManager.default.fileExists(atPath: store.iconURL(for: item.id).path))
+
+        _ = await session.reply(to: ["type": "save", "kind": "link", "pageURL": "https://example.com/brush"])
+        #expect(await finish(in: session)["type"] == "duplicate")
+        _ = await session.reply(to: ["type": "save", "kind": "link", "pageURL": "https://example.com/brush#/other"])
+        #expect(await finish(in: session)["type"] == "saved")
+    }
+
+    @Test func aLinkWithNoPictureShowsTheSitesIcon() async throws {
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "link", "title": "Brushes", "pageURL": "https://example.com/"])
+        #expect(await finish([("original", Data("<html>".utf8)), ("icon", try picture())], in: session)["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        #expect(item.originalFilename == nil)
+        let snapshot = try LibrarySnapshot.load(from: store)
+        #expect(snapshot.pictures[item.id] == nil)
+        #expect(snapshot.icons[item.id] == store.iconURL(for: item.id))
+    }
+
+    @Test func onlyWebAddressesBecomeLinks() async throws {
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "link", "pageURL": "javascript:alert(1)"])
+        #expect(await finish(in: session) == ["type": "failed", "reason": "invalid"])
+    }
+
+    @Test func aQuoteLinksBackToItsPlace() async throws {
+        let session = session()
+        let page = "https://example.com/essay#:~:text=Constraints,gift"
+        let quote: JSONValue = ["type": "save", "kind": "quote", "title": "On limits", "text": " Constraints are a gift\n", "pageURL": .string(page)]
+        _ = await session.reply(to: quote)
+        let reply = await finish(in: session)
+        #expect(reply["type"] == "saved")
+        #expect(reply["title"] == "Constraints are a gift")
+        let item = try #require(try store.allItems().first)
+        #expect(item.text == "Constraints are a gift")
+        #expect(item.title == "On limits")
+        #expect(item.source.url?.absoluteString == page)
+        #expect(ItemDetailText.address(try #require(item.source.url)) == "example.com/essay")
+        _ = await session.reply(to: quote)
+        #expect(await finish(in: session)["type"] == "duplicate")
+        #expect(ItemDetailText.pageNumber(try #require(URL(string: "https://example.com/a.pdf#page=4&zoom=2"))) == 4)
     }
 
     // MARK: - Tags and note

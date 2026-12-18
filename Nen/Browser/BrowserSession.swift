@@ -7,12 +7,13 @@ import UniformTypeIdentifiers
 /// What the Chrome extension can ask for, and the answers. A file arrives in pieces, because Chrome
 /// limits how long one message can be:
 ///
-///     save   title, pageURL     starts a file
-///     data   base64             the next piece of it, not answered
-///     end                       saved, duplicate or failed
-///     tags                      every tag in the library, most used first
-///     addTag, removeTag         id, tag: the item's tags after the change
-///     note                      id, text: done, unless `known` is given and the note is none of those
+///     save   kind, title, pageURL, text     starts a save. `kind` is file, link or quote
+///     file   role                           starts a file: original, cover or icon
+///     data   base64, ack                    its next piece. Answered with `more` only if `ack` is true
+///     end                                   saved, duplicate or failed
+///     tags                                  every tag in the library, most used first
+///     addTag, removeTag                     id, tag: the item's tags after the change
+///     note                                  id, text: done, unless `known` is given and the note is none of those
 ///
 /// The edits can carry a `deadline` in milliseconds since 1970, after which they aren't made.
 actor BrowserSession {
@@ -24,17 +25,41 @@ actor BrowserSession {
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Browser")
     private static let maxTitleLength = 200
     private static let maxNoteLength = 10_000
+    private static let maxTextLength = 100_000
     /// Far more than anyone picks from, and keeps the answer well under Chrome's 1 MB limit.
     private static let maxTags = 500
     private static let thumbnailPixelSize = 168
 
+    private enum Kind: String {
+        /// A picture, GIF, video or PDF. Which one comes from its contents.
+        case file
+        /// A page, with its lead picture as the original or its site's icon.
+        case link
+        case quote
+    }
+
+    private enum Role: String {
+        case original
+        /// A picture for a video that macOS can't read.
+        case cover
+        case icon
+    }
+
     private struct Incoming {
+        var kind: Kind
         var title: String
+        var text: String
         var pageURL: URL?
         var folder: URL
-        var file: URL
+        var files: [Role: IncomingFile] = [:]
+        var current: Role?
+    }
+
+    private struct IncomingFile {
+        var url: URL
         var handle: FileHandle
         var byteCount: Int64 = 0
+        var hasNoLimit = false
         var failure: Failure?
     }
 
@@ -56,9 +81,12 @@ actor BrowserSession {
             case "save":
                 try start(fields)
                 return nil
+            case "file":
+                try startFile(fields)
+                return nil
             case "data":
                 receive(fields)
-                return nil
+                return fields["ack"] == true ? ["type": "more"] : nil
             case "end":
                 return try await finish()
             case "tags":
@@ -99,7 +127,7 @@ actor BrowserSession {
     /// Throws away a file that never finished arriving.
     func close() {
         guard let incoming else { return }
-        try? incoming.handle.close()
+        incoming.files.values.forEach { try? $0.handle.close() }
         try? FileManager.default.removeItem(at: incoming.folder)
         self.incoming = nil
     }
@@ -112,67 +140,146 @@ actor BrowserSession {
 
     private func start(_ fields: [String: JSONValue]) throws {
         close()
+        guard let kind = fields["kind"]?.string.flatMap(Kind.init) else { throw Failure.invalid }
         let folder = FileManager.default.temporaryDirectory
             .appending(path: "Nen-browser-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        // No extension: what it is comes from its contents, never from what the web page says.
-        let file = folder.appending(path: "download", directoryHint: .notDirectory)
-        try Data().write(to: file)
         let title = (fields["title"]?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
         incoming = Incoming(
+            kind: kind,
             title: String(title.prefix(Self.maxTitleLength)),
-            pageURL: fields["pageURL"]?.string.flatMap(URL.init(string:)),
-            folder: folder,
-            file: file,
-            handle: try FileHandle(forWritingTo: file)
+            text: String((fields["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxTextLength)),
+            pageURL: fields["pageURL"]?.string.flatMap(URL.init(string:)).flatMap(PasteboardImport.webAddress),
+            folder: folder
         )
+    }
+
+    private func startFile(_ fields: [String: JSONValue]) throws {
+        guard var current = incoming, let role = fields["role"]?.string.flatMap(Role.init), current.files[role] == nil else { throw Failure.invalid }
+        // No extension: what it is comes from its contents, never from what the web page says.
+        let url = current.folder.appending(path: role.rawValue, directoryHint: .notDirectory)
+        try Data().write(to: url)
+        current.files[role] = IncomingFile(url: url, handle: try FileHandle(forWritingTo: url))
+        current.current = role
+        incoming = current
     }
 
     /// Problems are kept for `finish()`, since the extension isn't listening until then.
     private func receive(_ fields: [String: JSONValue]) {
-        guard var current = incoming, current.failure == nil else { return }
-        defer { incoming = current }
+        guard let role = incoming?.current, var file = incoming?.files[role], file.failure == nil else { return }
+        defer { incoming?.files[role] = file }
         guard let data = fields["base64"]?.string.flatMap({ Data(base64Encoded: $0) }) else {
-            current.failure = .invalid
+            file.failure = .invalid
             return
         }
-        current.byteCount += Int64(data.count)
-        guard current.byteCount <= maxByteCount else {
-            current.failure = .tooLarge
+        // Videos have no limit, and show what they are in their first bytes.
+        if file.byteCount == 0, role == .original { file.hasNoLimit = FileSniffer.videoType(data.prefix(1024)) != nil }
+        file.byteCount += Int64(data.count)
+        guard file.hasNoLimit || file.byteCount <= maxByteCount else {
+            file.failure = .tooLarge
             return
         }
         do {
-            try current.handle.write(contentsOf: data)
+            try file.handle.write(contentsOf: data)
         } catch {
             Self.logger.error("Could not keep a piece of a file: \(error)")
-            current.failure = .library
+            file.failure = .library
         }
     }
 
     private func finish() async throws -> JSONValue {
         guard let current = incoming else { throw Failure.invalid }
         defer { close() }
-        if let failure = current.failure { throw failure }
-        try current.handle.close()
+        try current.files.values.forEach { try $0.handle.close() }
+        switch current.kind {
+        case .file: return try await finishFile(current)
+        case .link: return try await finishLink(current)
+        case .quote: return try await finishQuote(current)
+        }
+    }
 
-        var contents = PasteboardContents(files: [DroppedFile(url: current.file, isPromised: true)], webURL: current.pageURL)
-        contents = PasteboardReader.prepared(contents)
-        let plan = PasteboardImport.plan(
-            for: contents, destination: .inbox, sourceApp: browser, ownBundleID: Bundle.main.bundleIdentifier
-        )
-        guard var candidate = plan.candidates.first, case .file(_, let fileExtension)? = candidate.original else {
+    private func finishFile(_ current: Incoming) async throws -> JSONValue {
+        guard let file = current.files[.original] else { throw Failure.invalid }
+        if let failure = file.failure { throw failure }
+        guard var candidate = plan(for: file.url, pageURL: current.pageURL), case .file(_, let fileExtension)? = candidate.original else {
             throw Failure.unsupported
         }
-        if let existing = store.item(withOriginal: current.file, fileExtension: fileExtension) {
+        if let existing = store.item(withOriginal: file.url, fileExtension: fileExtension) {
             return saved(existing, as: "duplicate")
         }
         candidate.item.title = current.title
-        return saved(try await DropImporter.write(candidate, to: store), as: "saved")
+        let cover = current.files[.cover].flatMap { picture(in: $0) }
+        return saved(try await DropImporter.write(candidate, cover: cover, to: store), as: "saved")
+    }
+
+    private func finishLink(_ current: Incoming) async throws -> JSONValue {
+        guard let url = current.pageURL else { throw Failure.invalid }
+        if let existing = try store.allItems().first(where: { $0.type == .link && $0.source.url.map(Self.isSame(url)) == true }) {
+            return saved(existing, as: "duplicate")
+        }
+        let item = Item(type: .link, title: current.title, source: source(url))
+        // A picture that can't be read is only a link without one.
+        let picture = current.files[.original].flatMap { picture(in: $0) }
+        let icon = current.files[.icon].flatMap { picture == nil ? self.picture(in: $0) : nil }
+        let created = try await store.create(item, original: picture, icon: icon)
+        // A link from a page that wasn't open, so the extension knew nothing about it. Nen reads it.
+        if current.files.isEmpty, !SaveNotifier.isRunningTests { LinkReader.fill(created, in: store) }
+        return saved(created, as: "saved")
+    }
+
+    private func finishQuote(_ current: Incoming) async throws -> JSONValue {
+        guard !current.text.isEmpty else { throw Failure.invalid }
+        if let existing = try store.allItems().first(where: { $0.type == .quote && $0.text == current.text }) {
+            return saved(existing, as: "duplicate")
+        }
+        let item = Item(type: .quote, title: current.title, text: current.text, source: source(current.pageURL))
+        return saved(try await store.create(item), as: "saved")
+    }
+
+    /// Two addresses of the same page, whichever part of it they point to.
+    private static func isSame(_ url: URL) -> (URL) -> Bool {
+        func page(_ url: URL) -> String {
+            let address = url.absoluteString
+            // Some sites keep their pages after the "#", as in "#/settings".
+            guard let fragment = url.fragment(percentEncoded: true), !fragment.hasPrefix("/"), !fragment.hasPrefix("!") else { return address }
+            return String(address.dropLast(fragment.count + 1))
+        }
+        let wanted = page(url)
+        return { page($0) == wanted }
+    }
+
+    private func source(_ url: URL?) -> ItemSource {
+        var source = Screenshot.makeItem(source: browser, ownBundleID: Bundle.main.bundleIdentifier).source
+        source.url = url
+        return source
+    }
+
+    /// The item a file would become, by the same rules as a drop.
+    private func plan(for file: URL, pageURL: URL?) -> ImportCandidate? {
+        var contents = PasteboardContents(files: [DroppedFile(url: file, isPromised: true)], webURL: pageURL)
+        contents = PasteboardReader.prepared(contents)
+        return PasteboardImport.plan(
+            for: contents, destination: .inbox, sourceApp: browser, ownBundleID: Bundle.main.bundleIdentifier
+        ).candidates.first
+    }
+
+    /// The file under a name that says what it is, or `nil` when it isn't a picture.
+    private func picture(in file: IncomingFile) -> URL? {
+        guard file.failure == nil, file.byteCount > 0,
+              let candidate = plan(for: file.url, pageURL: nil), [.image, .gif].contains(candidate.item.type),
+              case .file(_, let fileExtension)? = candidate.original else { return nil }
+        let named = file.url.appendingPathExtension(fileExtension)
+        do {
+            try FileManager.default.moveItem(at: file.url, to: named)
+            return named
+        } catch {
+            return nil
+        }
     }
 
     private func saved(_ item: Item, as type: String) -> JSONValue {
         var fields: [String: JSONValue] = [
-            "type": .string(type), "id": .string(item.id.uuidString), "title": .string(item.title), "tags": .strings(item.tags),
+            "type": .string(type), "id": .string(item.id.uuidString), "title": .string(item.displayTitle), "tags": .strings(item.tags),
         ]
         if let thumbnail = thumbnail(for: item) { fields["thumbnail"] = .string(thumbnail) }
         return .object(fields)
