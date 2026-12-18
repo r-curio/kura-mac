@@ -128,6 +128,7 @@ Every file has a top-level `schemaVersion`.
 | `source.appName` | string, optional | App it was captured from. |
 | `source.bundleID` | string, optional | That app's bundle id. |
 | `source.url` | URL string, optional | Page or file it came from. For a `link`, the link itself. For a `quote` saved in Chrome, the page with a `#:~:text=` fragment that leads back to the words. |
+| `details` | object, optional | For a `link` whose page says it is a product, book, film or recipe: `kind` (`product`, `book`, `film` or `recipe`), and whichever of `price` (ready to show, such as `£48`), `shop`, `author` (a film's director), `year`, `time` (a recipe's total time) and `yield` it states. Read from the page's JSON-LD or meta tags when the link is saved. |
 | `originalFilename` | string, optional | File name of the original in this folder. Set once, by the store. |
 | `createdAt` | date | When it was saved. Never changes. |
 | `modifiedAt` | date | When the sidecar was last saved. |

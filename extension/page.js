@@ -103,7 +103,9 @@ async function preparePage(tabId, request) {
       break;
     }
   }
-  return { what: "page", message: save("link", title, request.pageURL), files };
+  // What Nen needs to tell a product, book, film or recipe from an ordinary page.
+  const facts = found ? { structuredData: found.structuredData, meta: found.meta } : {};
+  return { what: "page", message: { ...save("link", title, request.pageURL), ...facts }, files };
 }
 
 async function preparePDF(url, title, pageURL) {
@@ -225,6 +227,14 @@ function describePage() {
     pictures: [...new Set(pictures)],
     icons: [...new Set(icons)],
     isPDF: document.contentType === "application/pdf",
+    structuredData: [...document.querySelectorAll('script[type="application/ld+json" i]')].slice(0, 20).map((each) => each.textContent.slice(0, 200_000)),
+    meta: Object.fromEntries(
+      [...document.querySelectorAll("meta[property], meta[name]")]
+        .map((each) => [(each.getAttribute("property") || each.getAttribute("name")).toLowerCase(), each.getAttribute("content") ?? ""])
+        .filter(([name, content]) => content && /^(og:(type|site_name|price:)|product:|video:release_date)/.test(name))
+        .reverse() // The first of each wins.
+        .slice(-50),
+    ),
     selection: getSelection()?.toString().trim() ?? "",
   };
 }

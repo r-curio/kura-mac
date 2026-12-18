@@ -74,6 +74,8 @@ struct Item: Codable, Hashable, Identifiable, Sendable {
     /// Main colours as `#RRGGBB` hex strings, most dominant first.
     var palette: [String]
     var source: ItemSource
+    /// What a link's page says it is: a product, book, film or recipe. `nil` for everything else.
+    var details: LinkDetails?
     /// File name of the original inside the item's folder, e.g. `original.png`.
     /// Set by `LibraryStore` when the item is created and never changed after.
     var originalFilename: String?

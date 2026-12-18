@@ -132,7 +132,7 @@ struct LibraryStore: Sendable {
 
     /// Gives a saved link what was read from its page: a title if it has none, and its lead picture or
     /// else the site's icon. A link is saved before its page is read, and this only ever adds to it.
-    func fillLink(itemID: UUID, title: String, picture: URL?, icon: URL?) async throws {
+    func fillLink(itemID: UUID, title: String, picture: URL?, icon: URL?, details: LinkDetails? = nil) async throws {
         let existing = try item(id: itemID)
         guard existing.type == .link, existing.originalFilename == nil else { return }
         var filename: String?
@@ -152,6 +152,7 @@ struct LibraryStore: Sendable {
         try locked {
             var item = try item(id: itemID)
             if item.title.isEmpty { item.title = title }
+            if item.details == nil { item.details = details }
             item.originalFilename = filename
             if item.palette.isEmpty { item.palette = palette }
             item.modifiedAt = .now

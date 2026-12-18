@@ -7,7 +7,8 @@ import UniformTypeIdentifiers
 /// What the Chrome extension can ask for, and the answers. A file arrives in pieces, because Chrome
 /// limits how long one message can be:
 ///
-///     save   kind, title, pageURL, text     starts a save. `kind` is file, link, quote or colour, whose
+///     save   kind, title, pageURL, text     starts a save. A link can have `structuredData`, the page's
+///                                           JSON-LD blocks, and `meta`, its meta tags by name. `kind` is file, link, quote or colour, whose
 ///                                           text is a hex code. A file with `screenshot` true is one
 ///     file   role                           starts a file: original, cover or icon
 ///     data   base64, ack                    its next piece. Answered with `more` only if `ack` is true
@@ -51,6 +52,7 @@ actor BrowserSession {
     private struct Incoming {
         var kind: Kind
         var isScreenshot: Bool
+        var details: LinkDetails?
         var title: String
         var text: String
         var pageURL: URL?
@@ -152,6 +154,7 @@ actor BrowserSession {
         incoming = Incoming(
             kind: kind,
             isScreenshot: fields["screenshot"] == true,
+            details: Self.details(fields),
             title: String(title.prefix(Self.maxTitleLength)),
             text: String((fields["text"]?.string ?? "").trimmingCharacters(in: .whitespacesAndNewlines).prefix(Self.maxTextLength)),
             pageURL: fields["pageURL"]?.string.flatMap(URL.init(string:)).flatMap(PasteboardImport.webAddress),
@@ -224,7 +227,8 @@ actor BrowserSession {
         if let existing = try store.allItems().first(where: { $0.type == .link && $0.source.url.map(Self.isSame(url)) == true }) {
             return saved(existing, as: "duplicate")
         }
-        let item = Item(type: .link, title: current.title, source: source(url))
+        var item = Item(type: .link, title: current.title, source: source(url))
+        item.details = current.details
         // A picture that can't be read is only a link without one.
         let lead = current.files[.original].flatMap { self.picture(in: $0) }
         let icon = current.files[.icon].flatMap { lead == nil ? self.picture(in: $0) : nil }
@@ -261,6 +265,17 @@ actor BrowserSession {
         }
         let item = Item(type: .quote, title: current.title, text: current.text, source: source(current.pageURL))
         return saved(try await store.create(item), as: "saved")
+    }
+
+    /// What the page says it is. Kept small, since it comes from any web page.
+    private static func details(_ fields: [String: JSONValue]) -> LinkDetails? {
+        let blocks = (fields["structuredData"]?.array ?? []).prefix(20).compactMap { $0.string.map { String($0.prefix(200_000)) } }
+        var meta: [String: String] = [:]
+        for (name, value) in (fields["meta"]?.object ?? [:]).prefix(50) {
+            if let text = value.string { meta[name.lowercased()] = String(text.prefix(500)) }
+        }
+        guard !blocks.isEmpty || !meta.isEmpty else { return nil }
+        return LinkDetails.read(structuredData: blocks, meta: meta)
     }
 
     private func finishColour(_ current: Incoming) async throws -> JSONValue {

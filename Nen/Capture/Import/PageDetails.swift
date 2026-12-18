@@ -6,12 +6,15 @@ struct PageDetails: Equatable, Sendable {
     var image: URL?
     /// Best first.
     var icons: [URL] = []
+    /// For a product, book, film or recipe.
+    var details: LinkDetails?
 
     init(html: String, at address: URL) {
         var properties: [String: String] = [:]
         var base = address
         var found: [(url: URL, rank: Int)] = []
 
+        let structuredData = html.matches(of: Self.structuredData).prefix(20).map { String($0.output.1) }
         // A page can show code or old markup that isn't its own.
         let html = html.replacing(Self.ignored, with: "")
         for match in html.matches(of: Self.tag) {
@@ -41,6 +44,7 @@ struct PageDetails: Equatable, Sendable {
         image = ["og:image:secure_url", "og:image", "og:image:url", "twitter:image", "twitter:image:src", "image"].lazy
             .compactMap { properties[$0].flatMap { Self.web($0, base: base) } }.first
         icons = found.sorted { $0.rank < $1.rank }.map(\.url)
+        details = LinkDetails.read(structuredData: structuredData, meta: properties)
         if let standard = Self.web("/favicon.ico", base: address) { icons.append(standard) }
     }
 
@@ -55,6 +59,9 @@ struct PageDetails: Equatable, Sendable {
     // Regular expressions aren't Sendable, so each is made when it is asked for.
     private static var ignored: Regex<Substring> { /<!--[\s\S]*?-->|<(?i:script|style|template|noscript|svg)\b[\s\S]*?<\/(?i:script|style|template|noscript|svg)\s*>/ }
     private static var tag: Regex<(Substring, Substring, Substring)> { /<((?i:meta|link|base))\b((?:[^>"']|"[^"]*"|'[^']*')*)>/ }
+    private static var structuredData: Regex<(Substring, Substring)> {
+        /<script\b[^>]*type\s*=\s*["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script\s*>/.ignoresCase()
+    }
     private static var titleTag: Regex<(Substring, Substring)> { /<(?i:title)\b[^>]*>([\s\S]*?)<\/(?i:title)\s*>/ }
     private static var attribute: Regex<(Substring, Substring, Substring?, Substring?, Substring?)> {
         /([a-zA-Z][a-zA-Z0-9:_\-]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/

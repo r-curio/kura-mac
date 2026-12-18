@@ -14,8 +14,8 @@ struct ItemCard: View {
             switch content {
             case .picture(let ratio):
                 PictureCard(item: item, url: picture?.url, aspectRatio: ratio, width: width)
-            case .link(let title, let host, let ratio):
-                LinkCard(item: item, title: title, host: host, icon: icon, url: picture?.url, aspectRatio: ratio, width: width)
+            case .link(let title, let host, let ratio, let details):
+                LinkCard(item: item, title: title, host: host, details: details, icon: icon, url: picture?.url, aspectRatio: ratio, width: width)
             case .quote(let text):
                 TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
             case .note(let text):
@@ -74,6 +74,7 @@ private struct LinkCard: View {
     let item: Item
     let title: String
     let host: String?
+    let details: [String]
     let icon: URL?
     let url: URL?
     let aspectRatio: CGFloat?
@@ -92,6 +93,22 @@ private struct LinkCard: View {
                     .foregroundStyle(NenColor.text)
                     .lineLimit(LibraryMetrics.linkTitleLineLimit)
                     .frame(width: CardSizing.textWidth(inCard: width), alignment: .leading)
+                if let first = details.first {
+                    // Such as the price, then the shop.
+                    HStack(spacing: NenSpacing.s2) {
+                        Text(first)
+                            .nenText(NenTextStyle.sm.weight(.medium))
+                            .foregroundStyle(NenColor.text)
+                            .layoutPriority(1)
+                        if details.count > 1 {
+                            Text(details[1])
+                                .nenText(.sm)
+                                .foregroundStyle(NenColor.textMuted)
+                        }
+                    }
+                    .lineLimit(1)
+                    .frame(height: NenTextStyle.sm.height(lines: 1))
+                }
                 if let host {
                     HStack(spacing: NenSpacing.s2) {
                         if let icon {

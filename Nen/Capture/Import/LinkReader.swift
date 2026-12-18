@@ -52,7 +52,7 @@ struct LinkReader: Sendable {
         let page = PageDetails(html: Self.text(data, response: response), at: response.url ?? url)
         let picture = await picture(at: [page.image].compactMap { $0 }, named: "picture", in: folder)
         let icon = picture == nil ? await self.picture(at: page.icons, named: "icon", in: folder) : nil
-        try await store.fillLink(itemID: item.id, title: String(page.title.prefix(200)), picture: picture, icon: icon)
+        try await store.fillLink(itemID: item.id, title: String(page.title.prefix(200)), picture: picture, icon: icon, details: page.details)
     }
 
     /// The first of `urls` that is a picture Nen can read.
