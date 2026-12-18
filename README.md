@@ -12,7 +12,7 @@ xcodegen generate
 open Nen.xcodeproj
 ```
 
-Run the `Nen` scheme. Nen lives in the menu bar and has no Dock icon.
+Run the `Nen` scheme. Nen opens its library window and shows in the Dock, with an icon in the menu bar for quick saves.
 
 To build and run the tests from the command line:
 

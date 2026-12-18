@@ -56,8 +56,6 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSApplicationCategoryType: public.app-category.productivity
-        # Menu bar app: no Dock icon or app menu.
-        LSUIElement: true
         NSHumanReadableCopyright: ""
     settings:
       base:

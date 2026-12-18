@@ -58,7 +58,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         } else {
             model?.settings.close()
         }
-        // Nen is a menu bar app with no Dock icon, so it has to bring itself forward.
+        // The menu bar icon and global shortcuts open the library while another app is in front.
         NSApp.activate()
         let wasVisible = window?.isVisible ?? false
         window?.makeKeyAndOrderFront(nil)
@@ -90,7 +90,7 @@ final class LibraryWindowController: NSObject, NSWindowDelegate {
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.isReleasedWhenClosed = false
-        // Without a Dock icon, macOS only offers full screen to a window that asks for it.
+        // The library is the main window, so it can take the whole screen.
         window.collectionBehavior.insert(.fullScreenPrimary)
         window.minSize = NSSize(width: LibraryMetrics.chromeWidth + NenContainer.sm, height: NenContainer.sm)
         window.contentView = LibraryDropView(model: model, store: store, dropState: LibraryDropState())

@@ -38,7 +38,27 @@ final class NenAppDelegate: NSObject, NSApplicationDelegate {
             if !SaveNotifier.isRunningTests, LibraryStore.isShowingDefault() {
                 BrowserConnection.register()
             }
+            // Opening Nen shows the library. Starting at login stays quiet in the menu bar.
+            if !SaveNotifier.isRunningTests, !Self.launchedAsLoginItem {
+                AppActions.shared.perform(.openLibrary)
+            }
         }
+    }
+
+    /// Clicking the Dock icon with the library closed opens it again.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag {
+            MainActor.assumeIsolated { AppActions.shared.perform(.openLibrary) }
+        }
+        return true
+    }
+
+    /// Whether macOS started Nen because it's set to open at login.
+    private static var launchedAsLoginItem: Bool {
+        guard let event = NSAppleEventManager.shared().currentAppleEvent,
+              event.eventID == AEEventID(kAEOpenApplication) else { return false }
+        return event.paramDescriptor(forKeyword: AEKeyword(keyAEPropData))?.enumCodeValue
+            == OSType(keyAELaunchedAsLogInItem)
     }
 
     /// Quitting waits for edits that are shown in the library but not yet on disk.

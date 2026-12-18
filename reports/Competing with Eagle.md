@@ -30,7 +30,7 @@ Eagle is a reference library for visual creatives: designers, illustrators, game
 
 Don't try to be a smaller Eagle. Be the thing Eagle isn't: **capture in a second, everything in one place, calm to come back to.**
 
-1. **Capture is the product.** Eagle starts in a browser extension and asks you to file things as you save them. Nen lives in the menu bar: one shortcut from any app, and the item lands in the Inbox with no decisions. Win on how few seconds and how few choices a save takes.
+1. **Capture is the product.** Eagle starts in a browser extension and asks you to file things as you save them. Nen captures from anywhere: one shortcut from any app, and the item lands in the Inbox with no decisions. Win on how few seconds and how few choices a save takes.
 2. **More than images.** Store a quote, a link, a screenshot with its text read out, a note and an image side by side. Taste and research are rarely only pictures. Eagle's centre of gravity is image files.
 3. **iPhone capture.** This is Eagle's top complaint and it isn't on their roadmap. Even a share-sheet extension that saves into the same library is a clear "Eagle can't do this". It also matches the planned mobile app.
 4. **Sync that just works.** Built-in iCloud sync against Eagle's put-your-library-in-Dropbox workaround.
