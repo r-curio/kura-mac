@@ -34,6 +34,8 @@ enum LibraryMetrics {
     static let widestAspectRatio: CGFloat = 3
     /// Used for a picture whose size isn't known yet.
     static let fallbackAspectRatio: CGFloat = 4 / 3
+    /// A colour card: a little wider than tall, like a paint chip.
+    static let swatchAspectRatio: CGFloat = 5 / 4
 
     static let textCardLineLimit = 12
     static let linkTitleLineLimit = 3
@@ -75,7 +77,7 @@ extension ItemType {
     var isVisual: Bool {
         switch self {
         case .image, .screenshot, .gif, .video, .pdf: true
-        case .link, .quote, .note: false
+        case .link, .quote, .note, .colour: false
         }
     }
 }
@@ -86,6 +88,8 @@ enum CardContent: Equatable {
     case link(title: String, host: String?, aspectRatio: CGFloat?)
     case quote(String)
     case note(String)
+    /// A hex code, such as "#A4502B".
+    case colour(String)
 
     init(item: Item, aspectRatio: CGFloat?) {
         switch item.type {
@@ -99,6 +103,8 @@ enum CardContent: Equatable {
             self = .quote(Self.quoted(Self.words(of: item)))
         case .note:
             self = .note(Self.words(of: item))
+        case .colour:
+            self = .colour(item.text ?? item.palette.first ?? "")
         }
     }
 
@@ -107,7 +113,7 @@ enum CardContent: Equatable {
         switch self {
         case .picture: nil
         case .link(let title, let host, _): [title, host].compactMap { $0 }.joined(separator: ", ")
-        case .quote(let text), .note(let text): text
+        case .quote(let text), .note(let text), .colour(let text): text
         }
     }
 
@@ -146,6 +152,8 @@ enum CardSizing {
             return padding * 2 + textHeight(text, style: .lg, width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
         case .note(let text):
             return padding * 2 + textHeight(text, style: .base.weight(.medium), width: textWidth, lineLimit: LibraryMetrics.textCardLineLimit)
+        case .colour:
+            return pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width)
         }
     }
 

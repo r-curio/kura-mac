@@ -269,6 +269,32 @@ struct BrowserTests {
         #expect(ItemDetailText.pageNumber(try #require(URL(string: "https://example.com/a.pdf#page=4&zoom=2"))) == 4)
     }
 
+    @Test func aColourIsSavedAsASwatch() async throws {
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "colour", "title": "Brushes", "text": "#a4502b", "pageURL": "https://example.com/brush"])
+        let reply = await finish(in: session)
+        #expect(reply["type"] == "saved")
+        #expect(reply["colour"] == "#A4502B")
+        #expect(reply["title"] == "#A4502B")
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .colour)
+        #expect(item.palette == ["#A4502B"])
+        #expect(item.source.url?.absoluteString == "https://example.com/brush")
+        _ = await session.reply(to: ["type": "save", "kind": "colour", "text": "#A4502B"])
+        #expect(await finish(in: session)["type"] == "duplicate")
+        _ = await session.reply(to: ["type": "save", "kind": "colour", "text": "red"])
+        #expect(await finish(in: session) == ["type": "failed", "reason": "invalid"])
+    }
+
+    @Test func aScreenshotIsSavedAsOne() async throws {
+        let session = session()
+        _ = await session.reply(to: ["type": "save", "kind": "file", "screenshot": true, "title": "Brushes", "pageURL": "https://example.com/brush"])
+        #expect(await finish([("original", try picture())], in: session)["type"] == "saved")
+        let item = try #require(try store.allItems().first)
+        #expect(item.type == .screenshot)
+        #expect(item.source.url?.absoluteString == "https://example.com/brush")
+    }
+
     // MARK: - Tags and note
 
     /// The browser saves from its own process, which the app's own lock can't see.

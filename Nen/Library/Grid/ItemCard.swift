@@ -20,6 +20,8 @@ struct ItemCard: View {
                 TextCard(text: text, style: .lg, fill: NenColor.bg, outlined: true, width: width)
             case .note(let text):
                 TextCard(text: text, style: NenTextStyle.base.weight(.medium), fill: NenColor.surface, outlined: false, width: width)
+            case .colour(let hex):
+                SwatchCard(hex: hex, width: width)
             }
         }
         .frame(width: width)
@@ -142,6 +144,27 @@ private struct TextCard: View {
     }
 }
 
+/// A colour: the card is the colour, with its hex code on it.
+private struct SwatchCard: View {
+    let hex: String
+    let width: CGFloat
+
+    var body: some View {
+        let colour = NSColor(hexString: hex)
+        Rectangle()
+            .fill(colour.map { Color(nsColor: $0) } ?? NenColor.surface)
+            .frame(width: width, height: CardSizing.pictureHeight(aspectRatio: LibraryMetrics.swatchAspectRatio, width: width))
+            .overlay(alignment: .bottomLeading) {
+                Text(verbatim: hex)
+                    .nenText(.sm.weight(.medium))
+                    .foregroundStyle(colour?.isLight == false ? NenColor.bg : NenColor.text)
+                    .padding(LibraryMetrics.cardPadding)
+            }
+            .clipShape(cardShape)
+            .overlay(PictureEdge())
+    }
+}
+
 /// A small round mark on a picture, such as the play mark on a video.
 private struct StatusMark: View {
     let icon: NenIconName
@@ -206,9 +229,25 @@ extension Color {
     /// A colour from a saved item's palette (`#RRGGBB`). Content colour only; the
     /// interface itself uses the palette tokens.
     init?(hexString: String?) {
+        guard let colour = NSColor(hexString: hexString) else { return nil }
+        self.init(nsColor: colour)
+    }
+}
+
+extension NSColor {
+    convenience init?(hexString: String?) {
         guard var hex = hexString?.trimmingCharacters(in: .whitespaces) else { return nil }
         if hex.hasPrefix("#") { hex.removeFirst() }
         guard hex.count == 6, let value = UInt32(hex, radix: 16) else { return nil }
-        self.init(nsColor: NSColor(rgb: value))
+        self.init(rgb: value)
+    }
+
+    /// Whether dark words read better on it than light ones.
+    var isLight: Bool {
+        guard let rgb = usingColorSpace(.sRGB) else { return true }
+        func linear(_ c: CGFloat) -> CGFloat { c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        let luminance = 0.2126 * linear(rgb.redComponent) + 0.7152 * linear(rgb.greenComponent) + 0.0722 * linear(rgb.blueComponent)
+        // Where black and white words have the same contrast.
+        return luminance > 0.179
     }
 }

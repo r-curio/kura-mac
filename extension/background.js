@@ -1,5 +1,6 @@
 import { ask } from "./nen.js";
-import { canSave, prepare } from "./page.js";
+import { canSave, hexColour, prepare, screenshot } from "./page.js";
+import { area, fullPage, visible } from "./shots.js";
 
 const MENU_ID = "save-to-nen";
 /** Saves quicker than this go straight to "Saved", without flashing "Saving" first. */
@@ -15,17 +16,34 @@ chrome.runtime.onInstalled.addListener(() => {
       title: "Save to Nen",
       contexts: ["page", "frame", "selection", "link", "image", "video"],
     });
+    // The saves that need a choice first, on the toolbar button's own menu.
+    for (const [id, title] of Object.entries(ACTION_MENU)) chrome.contextMenus.create({ id, title, contexts: ["action"] });
   });
 });
 
+const ACTION_MENU = {
+  "shot-area": "Screenshot an area",
+  "shot-visible": "Screenshot what’s on screen",
+  "shot-full": "Screenshot the whole page",
+  images: "Every image on this page",
+  colour: "Pick a colour",
+};
+
 chrome.contextMenus.onClicked.addListener((info, tab) => {
-  if (info.menuItemId !== MENU_ID || tab?.id === undefined) return;
+  if (tab?.id === undefined) return;
+  if (ACTION_MENU[info.menuItemId]) {
+    void useTool(info.menuItemId, tab);
+    return;
+  }
+  if (info.menuItemId !== MENU_ID) return;
   const request = { frameId: info.frameId ?? 0, pageURL: info.pageUrl ?? tab.url ?? "", pageTitle: tab.title ?? "" };
   const selection = info.selectionText?.trim() ?? "";
   if (info.mediaType === "image" && info.srcUrl) {
     Object.assign(request, { what: "image", url: info.srcUrl });
   } else if (info.mediaType === "video") {
     Object.assign(request, { what: "video", url: info.srcUrl ?? "" });
+  } else if (hexColour(selection)) {
+    Object.assign(request, { what: "colour", hex: hexColour(selection) });
   } else if (selection && (!info.linkUrl || /\s/.test(selection))) {
     // A single selected word on a link was most likely selected by the click itself.
     Object.assign(request, { what: "quote", selectionText: selection });
@@ -47,14 +65,82 @@ chrome.action.onClicked.addListener((tab) => {
   void save(tab.id, { what: "page", pageURL: tab.url, pageTitle: tab.title ?? "", frameId: 0, useSelection: true });
 });
 
-async function save(tabId, request, id = crypto.randomUUID()) {
+async function useTool(tool, tab) {
+  const tabId = tab.id;
+  const request = { pageURL: tab.url ?? "", pageTitle: tab.title ?? "", frameId: 0 };
+  if (!canSave(tab.url)) {
+    void badge(tabId, "failed", "Nen can’t save this page");
+    return;
+  }
+  try {
+    if (tool === "shot-visible" || tool === "shot-full") {
+      const blob = await (tool === "shot-visible" ? visible(tabId) : fullPage(tabId));
+      // Taken again on Try again, it would show something else.
+      return save(tabId, { ...request, what: "screenshot", noRetry: true }, undefined, async () => screenshot(blob, request));
+    }
+    const answer = await askPage(tabId, { type: { "shot-area": "pickArea", images: "chooseImages", colour: "pickColour" }[tool] });
+    if (!answer) return;
+    if (tool === "shot-area") {
+      const blob = await area(tabId, answer);
+      return save(tabId, { ...request, what: "screenshot", noRetry: true }, undefined, async () => screenshot(blob, request));
+    }
+    if (tool === "colour") {
+      const hex = hexColour(answer);
+      if (hex) return save(tabId, { ...request, what: "colour", hex });
+      return;
+    }
+    return saveImages(tabId, request, answer);
+  } catch (error) {
+    console.warn("Nen could not save", error);
+    await show(tabId, { id: crypto.randomUUID(), state: "failed", reason: error.reason, what: tool === "images" ? "image" : "screenshot" });
+  }
+
+  /** Asks the page, which shows the choice. */
+  async function askPage(tabId, message) {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ["tools.js"] });
+    } catch {
+      // A page Chrome keeps extensions out of.
+      void badge(tabId, "failed", "Nen can’t do that on this page");
+      return null;
+    }
+    const awake = stayAwake();
+    try {
+      return await chrome.tabs.sendMessage(tabId, message, { frameId: 0 });
+    } finally {
+      clearInterval(awake);
+    }
+  }
+}
+
+/** Each image is its own item. One card says how it went. */
+async function saveImages(tabId, request, urls) {
+  const id = crypto.randomUUID();
+  const slow = setTimeout(() => show(tabId, { id, state: "saving" }), SAVING_DELAY);
+  const awake = stayAwake();
+  let saved = 0;
+  for (const url of urls) {
+    try {
+      const prepared = await prepare(tabId, { ...request, what: "image", url });
+      await ask(prepared.message, prepared.files);
+      saved += 1;
+    } catch (error) {
+      console.warn("Nen could not save", url.slice(0, 200), error);
+    }
+  }
+  clearTimeout(slow);
+  clearInterval(awake);
+  await show(tabId, { id, state: "batch", saved, failed: urls.length - saved });
+}
+
+async function save(tabId, request, id = crypto.randomUUID(), preparing = () => prepare(tabId, request)) {
   const slow = setTimeout(() => show(tabId, { id, state: "saving", request, what: request.what }), SAVING_DELAY);
   const awake = stayAwake();
   let card;
   let what = request.what;
   let files = [];
   try {
-    const prepared = await prepare(tabId, request);
+    const prepared = await preparing();
     what = prepared.what;
     files = prepared.files;
     const { type, ...reply } = await ask(prepared.message, files);

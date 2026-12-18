@@ -10,6 +10,8 @@ enum ItemType: String, Codable, CaseIterable, Sendable {
     case link
     case quote
     case note
+    /// A swatch. Its hex code, such as "#A4502B", is its text and its palette.
+    case colour
 }
 
 /// Where an item was captured from.

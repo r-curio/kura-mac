@@ -44,6 +44,15 @@ struct PasteboardImportTests {
         #expect(candidate.item.createdAt == now)
     }
 
+    @Test(arguments: [("#a4502b", "#A4502B"), (" #A52\n", "#AA5522"), ("facade", nil), ("#12345", nil), ("#a4502b is nice", nil)])
+    func hexCodesBecomeSwatches(text: String, hex: String?) throws {
+        #expect(PasteboardImport.hexColour(text) == hex)
+        let result = plan(PasteboardContents(text: text))
+        let item = try #require(result.candidates.first).item
+        #expect(item.type == (hex == nil ? .note : .colour))
+        if let hex { #expect(item.text == hex && item.palette == [hex]) }
+    }
+
     @Test func pdfsAreTitledByTheirFileName() throws {
         let result = plan(PasteboardContents(files: [file("Annual Report.pdf")]))
         #expect(try #require(result.candidates.first).item.title == "Annual Report")
