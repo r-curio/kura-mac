@@ -64,7 +64,7 @@ Chrome only for now. It sends saves straight to Nen on the same Mac, with no ser
 - **Every image on a page:** picked from a grid
 - **Screenshots:** an area, the visible page or the full page
 - **Video files:** no size limit
-- **YouTube, Vimeo, TikTok, Twitch and Loom:** link, title and thumbnail. The video itself isn't downloaded.
+- **YouTube, Vimeo, TikTok, Twitch and Loom:** link, title and thumbnail. On YouTube video pages and links, **Save YouTube video to Nen** downloads a single video as an MP4 for offline playback when the local download tools are installed.
 - **PDFs:** the whole file
 - **Selected text:** a quote with a link back to its place on the page, or its page number in a PDF where Chrome gives it
 - **Pages and links:** title, site and lead image, or a page screenshot when there is no image

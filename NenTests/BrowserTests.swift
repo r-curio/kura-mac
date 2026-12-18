@@ -160,6 +160,56 @@ struct BrowserTests {
 
     // MARK: - Videos and PDFs
 
+    @Test func aYouTubeDownloadKeepsTheWholeMP4AlongsideTheBookmark() async throws {
+        let fixture = folder.url.appending(path: "fixture.mp4")
+        try await Fixtures.writeMovie(fileType: .mp4, to: fixture)
+        let downloader = folder.url.appending(path: "yt-dlp")
+        let script = #"""
+        #!/bin/sh
+        for url do :; done
+        test "$url" = "https://www.youtube.com/watch?v=BaW_jenozKc" || exit 1
+        /bin/cp "${0%/*}/fixture.mp4" video.mp4 || exit 1
+        /usr/bin/printf '"A YouTube clip"\n' > title.json
+        """#
+        try Data(script.utf8).write(to: downloader)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: downloader.path)
+        for tool in ["ffmpeg", "deno"] {
+            try FileManager.default.createSymbolicLink(
+                at: folder.url.appending(path: tool), withDestinationURL: URL(fileURLWithPath: "/usr/bin/true")
+            )
+        }
+        let session = BrowserSession(store: store, browser: chrome, youtube: YouTubeDownload(binDirectories: [folder.url.path]))
+        let page = "https://youtu.be/BaW_jenozKc?list=ignored"
+        _ = await session.reply(to: ["type": "save", "kind": "link", "pageURL": .string(page), "title": "Bookmark"])
+        #expect(await finish(in: session)["type"] == "saved")
+
+        let reply = await session.reply(to: ["type": "youtube", "pageURL": .string(page)])?.object
+        #expect(reply?["type"] == "saved")
+        #expect(reply?["thumbnail"]?.string?.hasPrefix("data:image/jpeg;base64,") == true)
+        let items = try store.allItems()
+        #expect(items.count == 2)
+        let video = try #require(items.first { $0.type == .video })
+        #expect(video.inInbox)
+        #expect(video.title == "A YouTube clip")
+        #expect(video.source.url?.absoluteString == "https://www.youtube.com/watch?v=BaW_jenozKc")
+        #expect(video.originalFilename == "original.mp4")
+        let original = try #require(store.originalURL(for: video))
+        #expect(try Data(contentsOf: original) == Data(contentsOf: fixture))
+
+        let duplicate = await session.reply(to: ["type": "youtube", "pageURL": "https://www.youtube.com/shorts/BaW_jenozKc"])?.object
+        #expect(duplicate?["type"] == "duplicate")
+        #expect(duplicate?["id"] == reply?["id"])
+    }
+
+    @Test func aYouTubeDownloadRejectsOtherHostsAndReportsMissingTools() async throws {
+        let session = BrowserSession(store: store, browser: chrome, youtube: YouTubeDownload(binDirectories: []))
+        let invalid = await session.reply(to: ["type": "youtube", "pageURL": "https://youtube.com.example/watch?v=BaW_jenozKc"])
+        #expect(invalid == ["type": "failed", "reason": "invalid"])
+        let missing = await session.reply(to: ["type": "youtube", "pageURL": "https://www.youtube.com/watch?v=BaW_jenozKc"])
+        #expect(missing == ["type": "failed", "reason": "youtubeSetup"])
+        #expect(try store.allItems().isEmpty)
+    }
+
     @Test func videosHaveNoLimit() async throws {
         let file = folder.url.appending(path: "clip.mov")
         try await Fixtures.writeMovie(to: file)

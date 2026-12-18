@@ -14,6 +14,7 @@ import UniformTypeIdentifiers
 ///                                           can send several of, for its other photos
 ///     data   base64, ack                    its next piece. Answered with `more` only if `ack` is true
 ///     end                                   saved, duplicate or failed
+///     youtube   pageURL, title              downloads one YouTube video and saves its MP4
 ///     tags                                  every tag in the library, most used first
 ///     addTag, removeTag                     id, tag: the item's tags after the change
 ///     note                                  id, text: done, unless `known` is given and the note is none of those
@@ -23,6 +24,7 @@ actor BrowserSession {
     private let store: LibraryStore
     private let browser: FrontmostApp?
     private let maxByteCount: Int64
+    private let youtube: YouTubeDownload
     private var incoming: Incoming?
 
     private static let logger = Logger(subsystem: "com.rcurio.Nen", category: "Browser")
@@ -103,10 +105,14 @@ actor BrowserSession {
         case unsupported, tooLarge, library, invalid, changed
     }
 
-    init(store: LibraryStore, browser: FrontmostApp?, maxByteCount: Int64 = PasteboardImport.maxByteCount) {
+    init(
+        store: LibraryStore, browser: FrontmostApp?, maxByteCount: Int64 = PasteboardImport.maxByteCount,
+        youtube: YouTubeDownload = YouTubeDownload()
+    ) {
         self.store = store
         self.browser = browser
         self.maxByteCount = maxByteCount
+        self.youtube = youtube
     }
 
     func reply(to message: JSONValue) async -> JSONValue? {
@@ -124,6 +130,8 @@ actor BrowserSession {
                 return fields["ack"] == true ? ["type": "more"] : nil
             case "end":
                 return try await finish()
+            case "youtube":
+                return try await saveYouTubeVideo(fields)
             case "tags":
                 return ["type": "tags", "tags": .strings(try allTags())]
             case "addTag":
@@ -151,6 +159,8 @@ actor BrowserSession {
             default:
                 throw Failure.invalid
             }
+        } catch let failure as YouTubeDownload.Failure {
+            return ["type": "failed", "reason": .string(failure.rawValue)]
         } catch let failure as Failure {
             return Self.failed(failure)
         } catch {
@@ -263,6 +273,28 @@ actor BrowserSession {
         if current.isScreenshot, candidate.item.type == .image { candidate.item.type = .screenshot }
         let cover = current.files[.cover].flatMap { picture(in: $0) }
         return saved(try await DropImporter.write(candidate, cover: cover, to: store), as: "saved")
+    }
+
+    private func saveYouTubeVideo(_ fields: [String: JSONValue]) async throws -> JSONValue {
+        guard let address = fields["pageURL"]?.string, let url = YouTubeDownload.videoURL(address) else {
+            throw Failure.invalid
+        }
+        let store = self.store
+        let matches: @Sendable (Item) -> Bool = { item in
+            item.type == .video && item.source.url.flatMap { YouTubeDownload.videoURL($0.absoluteString) } == url
+                && store.originalURL(for: item).map { FileManager.default.fileExists(atPath: $0.path) } == true
+        }
+        if let existing = try store.allItems().first(where: matches) { return saved(existing, as: "duplicate") }
+
+        let folder = FileManager.default.temporaryDirectory
+            .appending(path: "Nen-youtube-\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let video = try await youtube.download(url, in: folder)
+        let title = (video.title ?? fields["title"]?.string ?? "").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let item = Item(type: .video, title: String(title.prefix(Self.maxTitleLength)), source: source(url))
+        let created = try await store.create(item, original: video.file, matchingExisting: matches)
+        return saved(created, as: created.id == item.id ? "saved" : "duplicate")
     }
 
     private func finishLink(_ current: Incoming) async throws -> JSONValue {

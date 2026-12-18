@@ -93,9 +93,13 @@ struct LibraryStore: Sendable {
     /// `icon` is a site's icon, for a link without a picture.
     ///
     /// The sidecar is written last, so a folder without `item.json` is an unfinished
-    /// save (or one still syncing) and is ignored by readers.
+    /// save (or one still syncing) and is ignored by readers. If `matchingExisting` finds an item
+    /// at publication time, return that item and discard the new files.
     @discardableResult
-    func create(_ item: Item, original: URL? = nil, cover: URL? = nil, icon: URL? = nil, extras: [URL] = []) async throws -> Item {
+    func create(
+        _ item: Item, original: URL? = nil, cover: URL? = nil, icon: URL? = nil, extras: [URL] = [],
+        matchingExisting: ((Item) -> Bool)? = nil
+    ) async throws -> Item {
         let fileManager = FileManager.default
         let folder = folderURL(for: item.id)
         guard !fileManager.fileExists(atPath: folder.path) else {
@@ -136,7 +140,13 @@ struct LibraryStore: Sendable {
                 try fileManager.copyItem(at: extra, to: folder.appending(path: filename, directoryHint: .notDirectory))
                 item.extraFilenames = (item.extraFilenames ?? []) + [filename]
             }
-            return try write(item)
+            guard let matchingExisting else { return try write(item) }
+            let result = try locked {
+                if let existing = try allItems().first(where: matchingExisting) { return existing }
+                return try write(item)
+            }
+            if result.id != item.id { try fileManager.removeItem(at: folder) }
+            return result
         } catch {
             try? fileManager.removeItem(at: folder)
             throw error

@@ -21,7 +21,7 @@ export async function readPost(pageURL, tabId) {
   let post;
   for (const reader of [readX, readReddit, readBluesky, readHackerNews]) {
     try {
-      post = await reader(host, url);
+      post = await reader(host, url, tabId);
     } catch (error) {
       // Refused or changed. The open page may still say enough.
       console.warn("Nen could not ask for the post", error);
@@ -54,7 +54,7 @@ async function json(address, credentials = "omit") {
 
 // MARK: - X
 
-async function readX(host, url) {
+async function readX(host, url, tabId) {
   if (host !== "x.com" && host !== "twitter.com") return undefined;
   const [, user, id] = url.pathname.match(/^\/([^/]+)\/status(?:es)?\/(\d+)/) ?? [];
   if (!id) return undefined;
@@ -70,16 +70,41 @@ async function readX(host, url) {
     return best ? { url: best.url, isVideo: true, poster: each.media_url_https } : { url: each.media_url_https, isVideo: false };
   });
   const hasMedia = (tweet.mediaDetails ?? []).length > 0;
+  // A long post comes back cut at 280 characters, with only the id of the rest. The open page shows it whole.
+  const whole = tweet.note_tweet && tabId !== undefined ? await run({ tabId, frameIds: [0] }, wholePost, [id]) : undefined;
   return {
     site: "X",
     address: `https://x.com/${tweet.user.screen_name ?? user}/status/${id}`,
     author: tweet.user.name ?? "",
     handle: tweet.user.screen_name ? `@${tweet.user.screen_name}` : undefined,
     // X ends a post that has photos with a link to them, which are saved themselves.
-    text: decoded(hasMedia ? (tweet.text ?? "").replace(/\s*https:\/\/t\.co\/\w+\s*$/, "") : (tweet.text ?? "")),
+    text: whole || decoded(hasMedia ? (tweet.text ?? "").replace(/\s*https:\/\/t\.co\/\w+\s*$/, "") : (tweet.text ?? "")),
     postedAt: tweet.created_at,
     media,
   };
+}
+
+// Copied into the page, so it can't use anything outside itself.
+function wholePost(id) {
+  for (const article of document.querySelectorAll("article")) {
+    const own = [...article.querySelectorAll("a[href*='/status/'] time")].some((time) =>
+      time.closest("a").getAttribute("href").match(/\/status\/(\d+)/)?.[1] === id);
+    if (!own) continue;
+    // Cut short in a timeline, where X offers "Show more". The short text is as good then.
+    if (article.querySelector("[data-testid='tweet-text-show-more-link']")) return undefined;
+    const words = article.querySelector("[data-testid='tweetText']");
+    if (!words) return undefined;
+    // X draws emoji as pictures, which innerText leaves out.
+    const copy = words.cloneNode(true);
+    for (const emoji of copy.querySelectorAll("img[alt]")) emoji.replaceWith(emoji.alt);
+    copy.style.position = "fixed";
+    copy.style.opacity = "0";
+    document.body.append(copy);
+    const text = copy.innerText.trim();
+    copy.remove();
+    return text || undefined;
+  }
+  return undefined;
 }
 
 // MARK: - Reddit

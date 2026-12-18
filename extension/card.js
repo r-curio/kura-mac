@@ -44,15 +44,13 @@
     .mark { position: relative; width: 24px; height: 24px; flex-shrink: 0; }
     .mark > svg { position: absolute; inset: 0; }
     .leaving { position: absolute; top: 0; left: 0; width: 100%; pointer-events: none; }
-    .enso .reveal { stroke-dasharray: 100; animation: enso-draw 1.6s cubic-bezier(0.45, 0.05, 0.35, 1) infinite; }
-    .enso .ink { animation: enso-fade 1.6s linear infinite; }
-    .enso.closed .reveal, .enso.closed .ink { animation: none; stroke-dashoffset: 0; opacity: 1; }
-    @keyframes enso-draw { from { stroke-dashoffset: 100; } 60%, to { stroke-dashoffset: 0; } }
-    @keyframes enso-fade { 0%, 72% { opacity: 1; } 96%, 100% { opacity: 0; } }
+    .enso .ink { transform-origin: 14px 14px; animation: enso-flick 1.3s cubic-bezier(0.55, 0.1, 0.35, 0.95) infinite; }
+    .enso.closed .ink { animation-play-state: paused; }
+    @keyframes enso-flick { to { transform: rotate(360deg); } }
     @keyframes enso-breathe { from { opacity: 1; } to { opacity: 0.35; } }
     @media (prefers-reduced-motion: reduce) {
-      .enso .reveal { animation: none; stroke-dashoffset: 0; }
       .enso .ink { animation: enso-breathe 0.8s ease-in-out infinite alternate; }
+      .enso.closed .ink { animation: none; }
     }
     button { all: unset; box-sizing: border-box; cursor: pointer; font: 500 14px/20px Inter, system-ui, sans-serif; color: #161616; }
     .button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 28px; padding: 0 12px; flex-shrink: 0; border: 1px solid #dadada; border-radius: 6px; }
@@ -119,22 +117,22 @@
     );
   }
 
-  let ensoCount = 0;
-
-  /** A brushed circle that draws itself while Nen saves: thick where the brush lands, thinning to a dry
-   *  tail, with a gap left open. A circle traced around it uncovers the stroke, then the ink fades. */
+  /** The spinner for every save and download: a brushed circle, thick where the brush lands and thinning
+   *  to a dry tail, that keeps turning like a flicked brush, surging then easing off, until Nen answers.
+   *  Mirrored so the heavy landing leads the clockwise turn. */
   function drawEnso() {
-    const id = `nen-enso-${(ensoCount += 1)}`;
-    const reveal = drawSVG("circle", { class: "reveal", cx: 14, cy: 14, r: 9.6, fill: "none", stroke: "#fff", "stroke-width": 8, pathLength: 100, transform: "rotate(-128 14 14)" });
     return drawSVG(
       "svg",
       { class: "enso", width: 24, height: 24, viewBox: "0 0 28 28", "aria-hidden": "true" },
-      drawSVG("mask", { id }, reveal),
       drawSVG(
         "g",
-        { class: "ink", fill: "#12233c", mask: `url(#${id})` },
-        drawSVG("circle", { cx: 9.94, cy: 5.3, r: 1.9 }),
-        drawSVG("path", { d: ENSO }),
+        { class: "ink", fill: "#12233c" },
+        drawSVG(
+          "g",
+          { transform: "translate(28 0) scale(-1 1)" },
+          drawSVG("circle", { cx: 9.94, cy: 5.3, r: 1.9 }),
+          drawSVG("path", { d: ENSO }),
+        ),
       ),
     );
   }
@@ -391,6 +389,7 @@
 
     savingWords() {
       const { count, saved } = this.data;
+      if (this.data.request?.what === "youtube") return ["Downloading YouTube video"];
       return count > 1 ? [`Saving ${count} images`, `${saved ?? 0} of ${count} saved`] : ["Saving to Nen"];
     }
 
@@ -405,7 +404,7 @@
     }
 
     /** Moves from what the card showed to what it shows now: the old words rise away as the new ones
-     *  rise in, the ensō closes and spreads like ink as the logo lands, and the card grows to fit. */
+     *  rise in, the ensō stops turning and spreads like ink as the logo lands, and the card grows to fit. */
     settle(height, oldHead) {
       const still = prefersLessMotion();
       const fade = (node, from, to, options) => node.animate([from, to], { easing: EASE_OUT, fill: "backwards", ...options });
@@ -456,6 +455,7 @@
         const get = DOWNLOAD_URL && button("Get Nen", "button primary", () => open(DOWNLOAD_URL, "_blank", "noopener"));
         return this.message("Nen isn’t on this Mac", ...(get ? [get] : []));
       }
+      if (reason === "youtubeSetup") return el("div", "row message", this.words("YouTube downloader needed", "Run brew install yt-dlp ffmpeg deno in Terminal"));
       if (reason === "unsupported") return this.message(`Nen can’t save this kind of ${what}`);
       if (reason === "tooLarge") return this.message(`This ${what} is over 100 MB`);
       if (reason === "noPicker") return this.message("Chrome only picks colours on https pages");
@@ -468,7 +468,8 @@
         if (answer?.type === "failed") this.card.replaceChildren(this.message("Reload the page to try again"));
         else this.close();
       });
-      return this.message(`Couldn’t save this ${what}`, ...(request && !request.noRetry ? [retry] : []));
+      const text = reason === "youtubeDownload" ? "Couldn’t download this YouTube video" : `Couldn’t save this ${what}`;
+      return this.message(text, ...(request && !request.noRetry ? [retry] : []));
     }
 
     showExtra(...nodes) {
