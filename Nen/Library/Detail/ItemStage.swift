@@ -198,6 +198,8 @@ private struct StagePost: View {
                         StageWebVideo(url: file)
                     } else if UTType(filenameExtension: file.pathExtension)?.conforms(to: .movie) == true {
                         StageVideo(url: file).clipShape(cardShape)
+                    } else if file.pathExtension.lowercased() == "gif" {
+                        StageGIF(url: file)
                     } else {
                         StagePicture(original: file, preview: index == 0 ? preview : nil)
                     }

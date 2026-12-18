@@ -316,7 +316,7 @@ struct BrowserTests {
         let page = "https://bsky.app/profile/jane.bsky.social/post/3abc"
         _ = await session.reply(to: [
             "type": "save", "kind": "post", "title": "Jane", "text": "Three studies in ochre", "pageURL": .string(page),
-            "post": ["site": "Bluesky", "handle": "@jane.bsky.social", "postedAt": "2026-12-01T09:30:00Z"],
+            "post": ["site": "Bluesky", "handle": "@jane.bsky.social", "postedAt": "2026-12-01T09:30:00.000Z"],
         ])
         let photos = try [picture(.jpeg, width: 40), picture(width: 50), picture(width: 60)]
         let reply = await finish([("original", photos[0]), ("extra", photos[1]), ("extra", Data("<html>".utf8)), ("extra", photos[2])], in: session)

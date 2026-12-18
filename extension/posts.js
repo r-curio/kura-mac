@@ -37,7 +37,13 @@ export async function readPost(pageURL, tabId) {
     }
   }
   if (!post || (!post.text && !post.media.length)) return null;
-  return { ...post, text: post.text.trim().slice(0, 100_000), media: post.media.slice(0, MAX_MEDIA) };
+  return {
+    ...post,
+    // The same post is found again however its address was shared, with whatever query or photo number.
+    address: post.address ?? `${url.origin}${url.pathname}`,
+    text: post.text.trim().slice(0, 100_000),
+    media: post.media.slice(0, MAX_MEDIA),
+  };
 }
 
 async function json(address, credentials = "omit") {
@@ -50,7 +56,7 @@ async function json(address, credentials = "omit") {
 
 async function readX(host, url) {
   if (host !== "x.com" && host !== "twitter.com") return undefined;
-  const id = url.pathname.match(/^\/[^/]+\/status(?:es)?\/(\d+)/)?.[1];
+  const [, user, id] = url.pathname.match(/^\/([^/]+)\/status(?:es)?\/(\d+)/) ?? [];
   if (!id) return undefined;
   // The address X's own embeds use, with the token they make from the id.
   const token = ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
@@ -63,12 +69,14 @@ async function readX(host, url) {
       .sort((a, b) => (b.bitrate ?? 0) - (a.bitrate ?? 0))[0];
     return best ? { url: best.url, isVideo: true, poster: each.media_url_https } : { url: each.media_url_https, isVideo: false };
   });
+  const hasMedia = (tweet.mediaDetails ?? []).length > 0;
   return {
     site: "X",
+    address: `https://x.com/${tweet.user.screen_name ?? user}/status/${id}`,
     author: tweet.user.name ?? "",
     handle: tweet.user.screen_name ? `@${tweet.user.screen_name}` : undefined,
-    // Links to the photos, which are saved themselves, come at the end.
-    text: (tweet.text ?? "").replace(/\s*https:\/\/t\.co\/\w+\s*$/, ""),
+    // X ends a post that has photos with a link to them, which are saved themselves.
+    text: decoded(hasMedia ? (tweet.text ?? "").replace(/\s*https:\/\/t\.co\/\w+\s*$/, "") : (tweet.text ?? "")),
     postedAt: tweet.created_at,
     media,
   };
@@ -102,6 +110,7 @@ async function readReddit(host, url) {
   }
   return {
     site: "Reddit",
+    address: post.permalink ? `https://www.reddit.com${post.permalink}` : `https://www.reddit.com/comments/${id}/`,
     author: post.author ? `u/${post.author}` : "",
     handle: post.subreddit_name_prefixed,
     text: [post.title, post.selftext].filter(Boolean).join("\n\n"),
@@ -129,6 +138,7 @@ async function readBluesky(host, url) {
   if (embed?.external?.thumb) media.push({ url: embed.external.thumb, isVideo: false });
   return {
     site: "Bluesky",
+    address: `https://bsky.app/profile/${actor}/post/${rkey}`,
     author: post.author?.displayName || post.author?.handle || "",
     handle: post.author?.handle ? `@${post.author.handle}` : undefined,
     text: post.record?.text ?? "",
@@ -147,6 +157,7 @@ async function readHackerNews(host, url) {
   if (!item || item.deleted || item.dead) return null;
   return {
     site: "Hacker News",
+    address: `https://news.ycombinator.com/item?id=${id}`,
     author: item.by ?? "",
     text: [item.title, item.url, plainText(item.text ?? "")].filter(Boolean).join("\n\n"),
     postedAt: item.time ? new Date(item.time * 1000).toISOString() : undefined,
@@ -156,17 +167,26 @@ async function readHackerNews(host, url) {
 
 /** Hacker News writes its posts in a little HTML. */
 function plainText(html) {
+  return decoded(
+    html
+      .replace(/<p>/gi, "\n\n")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<[^>]+>/g, ""),
+  ).trim();
+}
+
+/** "&amp;" and the like, which X and Hacker News leave in their words. */
+function decoded(text) {
   const names = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-  return html
-    .replace(/<p>/gi, "\n\n")
-    .replace(/<br\s*\/?>/gi, "\n")
-    .replace(/<[^>]+>/g, "")
-    .replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (whole, hex, decimal, name) => {
+  return text.replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]+));/gi, (whole, hex, decimal, name) => {
+    try {
       if (hex) return String.fromCodePoint(parseInt(hex, 16));
       if (decimal) return String.fromCodePoint(Number(decimal));
-      return names[name.toLowerCase()] ?? whole;
-    })
-    .trim();
+    } catch {
+      return whole;
+    }
+    return names[name.toLowerCase()] ?? whole;
+  });
 }
 
 // MARK: - From the page

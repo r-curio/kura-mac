@@ -349,10 +349,19 @@ actor BrowserSession {
         return saved(try await store.create(item, original: media.first, cover: cover, extras: Array(media.dropFirst())), as: "saved")
     }
 
+    /// ISO 8601, with or without fractions of a second, as JavaScript writes it.
+    static func date(_ text: String) -> Date? {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        if let date = formatter.date(from: text) { return date }
+        formatter.formatOptions = [.withInternetDateTime]
+        return formatter.date(from: text)
+    }
+
     private static func post(_ value: JSONValue?) -> PostDetails? {
         guard let fields = value?.object, let site = fields["site"]?.string, !site.isEmpty else { return nil }
         let handle = fields["handle"]?.string.map { String($0.prefix(maxTitleLength)) }
-        let date = fields["postedAt"]?.string.flatMap { try? Date($0, strategy: .iso8601) }
+        let date = fields["postedAt"]?.string.flatMap(Self.date)
             ?? fields["postedAt"]?.number.map { Date(timeIntervalSince1970: $0 / 1000) }
         return PostDetails(site: String(site.prefix(40)), handle: handle?.isEmpty == true ? nil : handle, postedAt: date?.wholeSeconds)
     }
