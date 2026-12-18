@@ -92,9 +92,12 @@ struct LinkReader: Sendable {
         let named = response.textEncodingName ?? start.firstMatch(of: /(?i)charset\s*=\s*["']?([a-z0-9_\-]+)/).map { String($0.output.1) }
         if let named {
             let encoding = CFStringConvertIANACharSetNameToEncoding(named as CFString)
-            if encoding != kCFStringEncodingInvalidId,
-               let text = String(data: data, encoding: String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))) {
-                return text
+            if encoding != kCFStringEncodingInvalidId {
+                let encoding = String.Encoding(rawValue: CFStringConvertEncodingToNSStringEncoding(encoding))
+                // A page cut short can end part way through a character.
+                for cut in 0...3 where data.count > cut {
+                    if let text = String(data: data.dropLast(cut), encoding: encoding) { return text }
+                }
             }
         }
         return String(decoding: data, as: UTF8.self)

@@ -172,6 +172,7 @@ struct BrowserTests {
         _ = await session.reply(to: ["type": "save", "kind": "file"])
         _ = await session.reply(to: ["type": "file", "role": "original"])
         #expect(await session.reply(to: ["type": "data", "base64": "AAAA", "ack": true]) == ["type": "more"])
+        await session.close()
     }
 
     /// macOS can't read WebM, so its picture comes from the page.
@@ -221,6 +222,15 @@ struct BrowserTests {
         #expect(await finish(in: session)["type"] == "saved")
     }
 
+    @Test func aPictureSavedOnItsOwnIsNotTheLinksPicture() async throws {
+        let session = session()
+        let data = try picture(.jpeg)
+        _ = await session.reply(to: ["type": "save", "kind": "link", "title": "Brushes", "pageURL": "https://example.com/brush"])
+        #expect(await finish([("original", data)], in: session)["type"] == "saved")
+        #expect(await save(data, in: session)["type"] == "saved")
+        #expect(try store.allItems().map(\.type).sorted { $0.rawValue < $1.rawValue } == [.image, .link])
+    }
+
     @Test func aLinkWithNoPictureShowsTheSitesIcon() async throws {
         let session = session()
         _ = await session.reply(to: ["type": "save", "kind": "link", "title": "Brushes", "pageURL": "https://example.com/"])
@@ -253,6 +263,9 @@ struct BrowserTests {
         #expect(ItemDetailText.address(try #require(item.source.url)) == "example.com/essay")
         _ = await session.reply(to: quote)
         #expect(await finish(in: session)["type"] == "duplicate")
+        // The same words from another page.
+        _ = await session.reply(to: ["type": "save", "kind": "quote", "text": "Constraints are a gift", "pageURL": "https://example.org/talk"])
+        #expect(await finish(in: session)["type"] == "saved")
         #expect(ItemDetailText.pageNumber(try #require(URL(string: "https://example.com/a.pdf#page=4&zoom=2"))) == 4)
     }
 

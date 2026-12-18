@@ -29,6 +29,7 @@ actor BrowserSession {
     /// Far more than anyone picks from, and keeps the answer well under Chrome's 1 MB limit.
     private static let maxTags = 500
     private static let thumbnailPixelSize = 168
+    private static let linkReadingTime = Duration.seconds(8)
 
     private enum Kind: String {
         /// A picture, GIF, video or PDF. Which one comes from its contents.
@@ -222,14 +223,34 @@ actor BrowserSession {
         let picture = current.files[.original].flatMap { picture(in: $0) }
         let icon = current.files[.icon].flatMap { picture == nil ? self.picture(in: $0) : nil }
         let created = try await store.create(item, original: picture, icon: icon)
-        // A link from a page that wasn't open, so the extension knew nothing about it. Nen reads it.
-        if current.files.isEmpty, !SaveNotifier.isRunningTests { LinkReader.fill(created, in: store) }
-        return saved(created, as: "saved")
+        // A link to a page that wasn't open, so the extension knew nothing about it. Nen reads it now,
+        // since Chrome ends this process soon after the answer.
+        guard current.files.isEmpty, !SaveNotifier.isRunningTests else { return saved(created, as: "saved") }
+        await Self.read(created, in: store)
+        return saved((try? store.item(id: created.id)) ?? created, as: "saved")
+    }
+
+    /// Gives up after a while, leaving the link as it is, so the card isn't kept waiting.
+    private static func read(_ item: Item, in store: LibraryStore) async {
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                do {
+                    try await LinkReader().fill(item, in: store)
+                } catch {
+                    logger.info("Could not read a link's page: \(error)")
+                }
+            }
+            group.addTask { try? await Task.sleep(for: linkReadingTime) }
+            await group.next()
+            group.cancelAll()
+        }
     }
 
     private func finishQuote(_ current: Incoming) async throws -> JSONValue {
         guard !current.text.isEmpty else { throw Failure.invalid }
-        if let existing = try store.allItems().first(where: { $0.type == .quote && $0.text == current.text }) {
+        // The same words on another page are another quote.
+        let isSamePage = { (url: URL?) in current.pageURL.map { page in url.map(Self.isSame(page)) == true } ?? (url == nil) }
+        if let existing = try store.allItems().first(where: { $0.type == .quote && $0.text == current.text && isSamePage($0.source.url) }) {
             return saved(existing, as: "duplicate")
         }
         let item = Item(type: .quote, title: current.title, text: current.text, source: source(current.pageURL))
@@ -334,7 +355,8 @@ extension LibraryStore {
             for ext in extensions {
                 let original = folderURL(for: id).appending(path: "original.\(ext)", directoryHint: .notDirectory)
                 guard size(original) == wanted, fileManager.contentsEqual(atPath: original.path, andPath: file.path) else { continue }
-                if let item = try? item(id: id), !item.isTrashed { return item }
+                // A link's original is its page's picture, not something saved in its own right.
+                if let item = try? item(id: id), !item.isTrashed, item.type != .link { return item }
             }
         }
         return nil

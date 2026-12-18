@@ -66,8 +66,10 @@ export async function ask(message, files = [], timeout) {
     }
     if (message.type === "save") port.postMessage({ type: "end" });
   } catch (error) {
-    // The port closed, and `answer` says why. Anything else means the file couldn't be read.
-    if (!(error instanceof SaveError)) {
+    // The port closed, and `answer` says why: Chrome can tell us just after the next message fails.
+    // Anything else means the file couldn't be read.
+    const closed = error instanceof SaveError || (await Promise.race([answer.then(() => true, () => true), wait(500)]));
+    if (!closed) {
       port.disconnect();
       throw new SaveError("download", String(error));
     }
@@ -82,6 +84,8 @@ export async function ask(message, files = [], timeout) {
   if (reply.type === "failed") throw new SaveError(reply.reason);
   return reply;
 }
+
+const wait = (ms) => new Promise((resolve) => setTimeout(() => resolve(false), ms));
 
 /** Cuts a stream into whole pieces, however the network hands it over. */
 async function sendStream(stream, sendPiece) {
